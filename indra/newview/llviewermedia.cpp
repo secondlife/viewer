@@ -510,7 +510,8 @@ std::string LLViewerMedia::getCurrentUserAgent()
     codec << "SecondLife/";
     codec << LLVersionInfo::instance().getVersion();
     codec << " (" << channel << "; " << skin_name << " skin)";
-    LL_INFOS() << codec.str() << LL_ENDL;
+    // Built for every media source and every media HTTP request that sends it.
+    LL_DEBUGS("Media") << codec.str() << LL_ENDL;
 
     return codec.str();
 }
@@ -5812,7 +5813,7 @@ void LLViewerMediaImpl::setPriority(LLPluginClassMedia::EPriority priority)
 
             unsigned int slot_index = 0;
             const bool has_slot = LLEmbeddedBrowser::getInstance()->getSlotIndex(mEmbeddedBrowserId, slot_index);
-            LL_INFOS("PluginPriority") << "embedded-browser render rate for slot "
+            LL_DEBUGS("PluginPriority") << "embedded-browser render rate for slot "
                 << (has_slot ? std::to_string(slot_index) : std::string("?"))
                 << ": " << LLPluginClassMedia::priorityToString(mPriority)
                 << " (" << (target_fps == 0 ? std::string("unthrottled") : (std::to_string(target_fps) + "fps"))
