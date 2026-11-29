@@ -622,9 +622,24 @@ void LLEmbeddedBrowserTab::update()
 
     pumpAudio();
 
-    std::vector<unsigned char> frame_buf;
+    // The frame is read into a buffer kept across calls. The vector overload of
+    // read_latest() resizes its buffer to the producer's maximum frame size before it
+    // even looks for a new frame, and a fresh vector here meant allocating, zero-filling
+    // (touching every page) and freeing that much memory on every tick of every tab,
+    // even with no new frame: about 70% of a core per tab at 60 ticks a second. This
+    // buffer is left uninitialised and grows to the size of the frames actually sent.
     LLFrameInfo info{};
-    const LLReadResult result = mSub->read_latest(frame_buf, info);
+    LLReadResult result = mSub->read_latest(mFrameBuf.get(), mFrameBufSize, info);
+    // Capped so a size read from a segment that is being torn down (see reset()) can't
+    // ask for an absurd allocation: 64 MB is a 4096x4096 BGRA frame.
+    constexpr std::uint64_t kMaxFrameBytes = 4096ull * 4096ull * 4ull;
+    if (result == LLReadResult::BufferTooSmall && info.payload_bytes > mFrameBufSize &&
+        info.payload_bytes <= kMaxFrameBytes)
+    {
+        mFrameBufSize = (size_t)info.payload_bytes;
+        mFrameBuf.reset(new unsigned char[mFrameBufSize]);
+        result = mSub->read_latest(mFrameBuf.get(), mFrameBufSize, info);
+    }
 
     if (result == LLReadResult::Disconnected)
     {
@@ -700,7 +715,7 @@ void LLEmbeddedBrowserTab::update()
     const size_t row_bytes = (size_t)mWidth * mDepth;
     const size_t x_offset = (size_t)dirty.mX0 * mDepth;
     const size_t copy_bytes = (size_t)(dirty.mX1 - dirty.mX0) * mDepth;
-    const unsigned char* src = frame_buf.data();
+    const unsigned char* src = mFrameBuf.get();
     for (unsigned int y = dirty.mY0; y < dirty.mY1; ++y)
     {
         memcpy(mPixels + (size_t)(mHeight - 1 - y) * row_bytes + x_offset, src + (size_t)y * row_bytes + x_offset, copy_bytes);

@@ -500,6 +500,11 @@ class LLEmbeddedBrowserTab
         static constexpr std::size_t kMaxFrameDirtyRects = 64;
         std::map<std::uint64_t, DirtyRect> mFrameDirtyRects;
         std::uint64_t mLastFrameId = 0;
+
+        // update()'s frame read buffer, kept across calls (see there) and only touched
+        // by this tab's update thread. Grows to the largest frame the producer has sent.
+        std::unique_ptr<unsigned char[]> mFrameBuf;
+        size_t mFrameBufSize = 0;
         // Whether a frame arrived since the last copyNewPixels(), and the part of mPixels it
         // and any others since changed. Under mPixelMutex.
         bool mHasNewFrame = false;
