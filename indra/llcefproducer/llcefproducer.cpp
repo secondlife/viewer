@@ -1059,11 +1059,15 @@ int run_producer(int argc, char** argv)
     std::string cache_dir_arg;
     std::string proxy_server_arg;
     std::string user_agent_tag_arg;
+    std::vector<std::string> chromium_switches;
     int remote_debugging_port = 0;
     const std::string kCacheDirPrefix = "--cache-dir=";
     const std::string kRemoteDebuggingPortPrefix = "--remote-debugging-port=";
     const std::string kProxyServerPrefix = "--proxy-server=";
     const std::string kUserAgentTagPrefix = "--user-agent-tag=";
+    // One extra Chromium switch each, "name" or "name=value" -- see the Viewer's
+    // EmbeddedBrowserExtraSwitches setting.
+    const std::string kChromiumSwitchPrefix = "--chromium-switch=";
     for (int i = 1; i < argc; ++i)
     {
         const std::string arg = argv[i];
@@ -1074,6 +1078,12 @@ int run_producer(int argc, char** argv)
         if (arg.rfind(kRemoteDebuggingPortPrefix, 0) == 0) { remote_debugging_port = std::atoi(arg.c_str() + kRemoteDebuggingPortPrefix.size()); continue; }
         if (arg.rfind(kProxyServerPrefix, 0) == 0) { proxy_server_arg = arg.substr(kProxyServerPrefix.size()); continue; }
         if (arg.rfind(kUserAgentTagPrefix, 0) == 0) { user_agent_tag_arg = arg.substr(kUserAgentTagPrefix.size()); continue; }
+        if (arg.rfind(kChromiumSwitchPrefix, 0) == 0)
+        {
+            const std::string chromium_switch = arg.substr(kChromiumSwitchPrefix.size());
+            if (!chromium_switch.empty()) chromium_switches.push_back(chromium_switch);
+            continue;
+        }
         slot_count = std::atoi(argv[i]);
     }
     if (slot_count <= 0) slot_count = 1;
@@ -1181,6 +1191,16 @@ int run_producer(int argc, char** argv)
     if (!proxy_server_arg.empty())
     {
         init_options.proxyServer = proxy_server_arg;
+    }
+    if (!chromium_switches.empty())
+    {
+        std::string joined;
+        for (const std::string& chromium_switch : chromium_switches)
+        {
+            joined += " " + chromium_switch;
+        }
+        log_info("SLCefProducer: extra Chromium switches:" + joined);
+        init_options.extraCommandLineSwitches = chromium_switches;
     }
 #if defined(__APPLE__)
     // SLCefProducer isn't a real .app bundle (see viewer_manifest.py's own

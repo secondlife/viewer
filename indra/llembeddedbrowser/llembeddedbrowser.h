@@ -773,6 +773,7 @@ class LLEmbeddedBrowser : public LLSingleton<LLEmbeddedBrowser> {
         bool mProxyEnabledCached = false;
         std::string mProxyAddressCached;
         int mProxyPortCached = 0;
+        std::string mExtraSwitchesCached;
 
         // Set once, from init()'s own parameter -- see that method's own comment.
         // Static for the producer's whole lifetime: unlike the legacy plugin path

@@ -110,6 +110,33 @@ namespace {
     // long that can keep failing before it's worth a warning.
     constexpr auto kAudioClaimRetryInterval = std::chrono::milliseconds(100);
     constexpr auto kAudioClaimWarnAfter     = std::chrono::seconds(3);
+
+    // Splits the EmbeddedBrowserExtraSwitches setting into Chromium switches, each "name"
+    // or "name=value": separated by spaces, or by commas before a value ("a,b=c,d" is a and
+    // b=c,d), leading dashes optional.
+    std::vector<std::string> splitExtraSwitches(const std::string& switches)
+    {
+        std::vector<std::string> result;
+        std::string current;
+        for (size_t i = 0; i <= switches.size(); ++i)
+        {
+            const char c = (i < switches.size()) ? switches[i] : ' ';
+            const bool separator = c == ' ' || c == '\t' || c == '\r' || c == '\n'
+                || (c == ',' && current.find('=') == std::string::npos);
+            if (!separator)
+            {
+                current += c;
+                continue;
+            }
+            const size_t start = current.find_first_not_of('-');
+            if (start != std::string::npos && current[start] != '=')
+            {
+                result.push_back(current.substr(start));
+            }
+            current.clear();
+        }
+        return result;
+    }
 }
 
 LLEmbeddedBrowserTab::LLEmbeddedBrowserTab(LLEmbeddedBrowser* browser, unsigned int id, const std::string& url, unsigned int width, unsigned int height, bool isUI, LLEmbeddedBrowserBackend backend, unsigned int maxWidth, unsigned int maxHeight, bool audioCapture, std::shared_ptr<LLEmbeddedBrowserAudioSink> audioSink) :
@@ -1373,6 +1400,7 @@ void LLEmbeddedBrowser::init(const std::string& user_agent_tag)
     mProxyEnabledCached          = gSavedSettings.getBOOL("BrowserProxyEnabled");
     mProxyAddressCached          = gSavedSettings.getString("BrowserProxyAddress");
     mProxyPortCached             = gSavedSettings.getS32("BrowserProxyPort");
+    mExtraSwitchesCached         = gSavedSettings.getString("EmbeddedBrowserExtraSwitches");
 
     if (!mUseEmbeddedBrowserCached)
     {
@@ -1624,6 +1652,14 @@ bool LLEmbeddedBrowser::launchProducer(LLEmbeddedBrowserBackend backend)
                 params.args.add("--proxy-server=" + proxy_address + ":" +
                                  std::to_string(mProxyPortCached));
             }
+        }
+
+        // EmbeddedBrowserExtraSwitches -- extra Chromium switches for testing browser
+        // process options, one --chromium-switch=name[=value] each. Launch-time only, like
+        // the toggles above.
+        for (const std::string& chromium_switch : splitExtraSwitches(mExtraSwitchesCached))
+        {
+            params.args.add("--chromium-switch=" + chromium_switch);
         }
     }
 

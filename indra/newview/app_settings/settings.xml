@@ -13559,6 +13559,17 @@
       <key>Value</key>
       <integer>1</integer>
     </map>
+    <key>EmbeddedBrowserExtraSwitches</key>
+    <map>
+      <key>Comment</key>
+      <string>Extra Chromium command line switches for SLCefProducer's browser, for testing browser process options; takes effect the next time the producer starts. Separated by spaces (or commas before a value: "a,b=c,d" is a and b=c,d), each "name" or "name=value", leading dashes optional. Empty by default. Candidates: in-process-gpu (the GPU process runs inside the browser process, one process less), disable-features=SpareRendererForSitePerProcess (no spare renderer process kept warm)</string>
+      <key>Persist</key>
+      <integer>1</integer>
+      <key>Type</key>
+      <string>String</string>
+      <key>Value</key>
+      <string />
+    </map>
     <key>EmbeddedBrowserInWorldFrameRate</key>
     <map>
       <key>Comment</key>
