@@ -336,6 +336,22 @@ bool LLEmbeddedBrowserTab::connectToProducer()
         mSub->send(kSetMuted, mute_payload, 1);
     }
 
+    // Page zoom and render rate are per-browser state too, and a fresh slot starts at
+    // 1.0 and unthrottled -- replay whatever the caller asked for so far.
+    if (mPageZoom != 1.0f)
+    {
+        std::uint8_t zoom_payload[4];
+        pack_f32(zoom_payload, mPageZoom);
+        mSub->send(kSetPageZoom, zoom_payload, 4);
+    }
+    if (mRenderRateFps != 0 || mRenderRateTier != 0)
+    {
+        std::vector<std::uint8_t> rate_payload(5 + mRenderRateUrl.size());
+        const std::uint32_t n = pack_render_rate(rate_payload.data(), std::uint32_t(mRenderRateFps),
+                                                  std::uint8_t(mRenderRateTier), mRenderRateUrl);
+        mSub->send(kSetRenderRate, rate_payload.data(), n);
+    }
+
     if (!mCurrentUrl.empty())
     {
         mSub->send_text(kSetUrl, mCurrentUrl);
@@ -728,6 +744,10 @@ void LLEmbeddedBrowserTab::resize(unsigned int width, unsigned int height)
 void LLEmbeddedBrowserTab::setPageZoom(float zoom)
 {
     LLMutexLock lock(&mPixelMutex);
+    // Recorded unconditionally and replayed by connectToProducer(), like mVolume: the
+    // caller sets the zoom once, usually right after create(), long before this tab is
+    // connected. See mPageZoom.
+    mPageZoom = zoom;
     if (mSub)
     {
         std::uint8_t payload[4];
@@ -866,6 +886,12 @@ bool LLEmbeddedBrowserTab::isPlaying() const
 void LLEmbeddedBrowserTab::setRenderRate(unsigned int targetFps, unsigned int priorityTier, const std::string& url)
 {
     LLMutexLock lock(&mPixelMutex);
+    // Recorded and replayed by connectToProducer(), like mPageZoom -- the caller only
+    // sends a rate when its tier changes, so one set while this tab was still connecting
+    // (or before a producer relaunch) would otherwise never reach the producer.
+    mRenderRateFps = targetFps;
+    mRenderRateTier = priorityTier;
+    mRenderRateUrl = url;
     if (mSub)
     {
         std::vector<std::uint8_t> payload(5 + url.size());

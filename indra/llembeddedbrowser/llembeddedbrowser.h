@@ -428,6 +428,12 @@ class LLEmbeddedBrowserTab
         // The most recent setMuted() -- recorded and replayed by connectToProducer() the
         // same way as mVolume, under mPixelMutex.
         bool mMuted = false;
+        // The most recent setPageZoom() and setRenderRate() -- recorded and replayed by
+        // connectToProducer() the same way, under mPixelMutex.
+        float mPageZoom = 1.0f;
+        unsigned int mRenderRateFps = 0;
+        unsigned int mRenderRateTier = 0;
+        std::string mRenderRateUrl;
         // LLEmbeddedBrowser's own max-dimension ceiling at the moment this tab was
         // created (a snapshot, not live -- see the constructor's own comment), sent
         // to the producer via kRequestSlot so it can size this slot's shared-memory
