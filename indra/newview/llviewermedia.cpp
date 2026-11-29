@@ -929,6 +929,10 @@ private:
     std::atomic<bool>& mCaptured;
 };
 
+// How often LLViewerMedia::updateMedia() recalculates interest and priorities when
+// nothing it tracks has changed -- see the signature there.
+static const F32 MEDIA_PRIORITY_PASS_INTERVAL = 0.25f;
+
 static LLTrace::BlockTimerStatHandle FTM_MEDIA_UPDATE("Update Media");
 static LLTrace::BlockTimerStatHandle FTM_MEDIA_SPARE_IDLE("Spare Idle");
 static LLTrace::BlockTimerStatHandle FTM_MEDIA_UPDATE_INTEREST("Update/Interest");
@@ -967,18 +971,53 @@ void LLViewerMedia::updateMedia(void *dummy_arg)
     // removing it for now.
     //createSpareBrowserMediaSource();
 
-    mAnyMediaShowing = false;
-    mAnyMediaPlaying = false;
-
     impl_list::iterator iter = sViewerMediaImplList.begin();
     impl_list::iterator end = sViewerMediaImplList.end();
 
+    static LLCachedControl<bool> inworld_media_enabled(gSavedSettings, "AudioStreamingMedia", true);
+    static LLCachedControl<bool> inworld_audio_enabled(gSavedSettings, "AudioStreamingMusic", true);
+
+    // Interest, the priority sort and the priority pass below rarely change from one
+    // frame to the next, so they run every MEDIA_PRIORITY_PASS_INTERVAL seconds -- or at
+    // once when the impl set, any impl's visibility, focus, load or play state, or the
+    // window and media settings change. The signature is an order-independent sum, so
+    // the sort itself never triggers a pass. update() still runs every frame.
+    U64 signature = 0;
+
     {
-        LL_PROFILE_ZONE_NAMED_CATEGORY_MEDIA("media update interest"); //LL_RECORD_BLOCK_TIME(FTM_MEDIA_UPDATE_INTEREST);
+        LL_PROFILE_ZONE_NAMED_CATEGORY_MEDIA("media update"); //LL_RECORD_BLOCK_TIME(FTM_MEDIA_UPDATE_INTEREST);
         for(; iter != end;)
         {
             LLViewerMediaImpl* pimpl = *iter++;
             pimpl->update();
+
+            U64 flags = (pimpl->getVisible() ? 1 : 0)
+                | (pimpl->hasFocus() ? 2 : 0)
+                | (pimpl->getUsedInUI() ? 4 : 0)
+                | (pimpl->hasMedia() ? 8 : 0)
+                | (pimpl->isUsingEmbeddedBrowser() ? 16 : 0)
+                | (pimpl->isMediaPlaying() ? 32 : 0)
+                | (pimpl->mNeedsMuteCheck ? 64 : 0)
+                | (pimpl->isForcedUnloaded() ? 128 : 0);
+            U64 h = ((U64)(uintptr_t)pimpl ^ flags) * 0x9E3779B97F4A7C15ULL;
+            signature += h ^ (h >> 29);
+        }
+    }
+
+    signature += (U64)sViewerMediaImplList.size() * 0xC2B2AE3D27D4EB4FULL;
+    signature ^= (gViewerWindow->getActive() ? 1ULL : 0)
+        | (gFocusMgr.getAppHasFocus() ? 2ULL : 0)
+        | (inworld_media_enabled() ? 4ULL : 0)
+        | (inworld_audio_enabled() ? 8ULL : 0);
+
+    const bool priority_pass = (signature != mPriorityPassSignature) || mPriorityPassTimer.hasExpired();
+    if (priority_pass)
+    {
+        LL_PROFILE_ZONE_NAMED_CATEGORY_MEDIA("media update interest");
+        mPriorityPassSignature = signature;
+        mPriorityPassTimer.resetWithExpiry(MEDIA_PRIORITY_PASS_INTERVAL);
+        for (LLViewerMediaImpl* pimpl : sViewerMediaImplList)
+        {
             pimpl->calculateInterest();
         }
     }
@@ -989,6 +1028,16 @@ void LLViewerMedia::updateMedia(void *dummy_arg)
         LL_PROFILE_ZONE_NAMED_CATEGORY_MEDIA("media spare idle"); //LL_RECORD_BLOCK_TIME(FTM_MEDIA_SPARE_IDLE);
         mSpareBrowserMediaSource->idle();
     }
+
+    if (!priority_pass)
+    {
+        // Priorities, proximity order and the showing/playing flags keep their values
+        // from the last pass.
+        return;
+    }
+
+    mAnyMediaShowing = false;
+    mAnyMediaPlaying = false;
 
     {
         LL_PROFILE_ZONE_NAMED_CATEGORY_MEDIA("media sort"); //LL_RECORD_BLOCK_TIME(FTM_MEDIA_SORT);
@@ -1007,8 +1056,6 @@ void LLViewerMedia::updateMedia(void *dummy_arg)
 
     std::vector<LLViewerMediaImpl*> proximity_order;
 
-    static LLCachedControl<bool> inworld_media_enabled(gSavedSettings, "AudioStreamingMedia", true);
-    static LLCachedControl<bool> inworld_audio_enabled(gSavedSettings, "AudioStreamingMusic", true);
     static LLCachedControl<U32> max_normal(gSavedSettings, "PluginInstancesNormal", 2);
     static LLCachedControl<U32> max_low(gSavedSettings, "PluginInstancesLow", 8);
     static LLCachedControl<F32> max_cpu(gSavedSettings, "PluginInstancesCPULimit", 0.9);

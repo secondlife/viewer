@@ -201,6 +201,10 @@ private:
 
     bool mAnyMediaShowing;
     bool mAnyMediaPlaying;
+    // The throttled interest/priority pass in updateMedia() -- its signature of the impl
+    // set and state as of the last pass, and when it runs next regardless.
+    U64 mPriorityPassSignature = 0;
+    LLFrameTimer mPriorityPassTimer;
     S32 mMaxInstances = 12; // overwritten by the constructor's real default anyway (see MAX_MEDIA_INSTANCES_DEFAULT)
     LLURL mOpenIDURL;
     std::string mOpenIDCookie;
