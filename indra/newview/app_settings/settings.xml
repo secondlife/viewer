@@ -13570,6 +13570,17 @@
       <key>Value</key>
       <string />
     </map>
+    <key>EmbeddedBrowserHalfSizeLowPriority</key>
+    <map>
+      <key>Comment</key>
+      <string>If true, in-world web media that has been at low priority (small or far away on screen) for 10 seconds is rendered at half its size and half the page zoom, keeping the same page layout with a quarter of the pixels; it is back to full size at normal priority or when focused</string>
+      <key>Persist</key>
+      <integer>1</integer>
+      <key>Type</key>
+      <string>Boolean</string>
+      <key>Value</key>
+      <integer>1</integer>
+    </map>
     <key>EmbeddedBrowserInWorldFrameRate</key>
     <map>
       <key>Comment</key>

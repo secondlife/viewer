@@ -2199,6 +2199,12 @@ bool LLViewerMediaImpl::initializeMedia(const std::string& mime_type)
 static const S32 DEFAULT_EMBEDDED_BROWSER_WIDTH = 1024;
 static const S32 DEFAULT_EMBEDDED_BROWSER_HEIGHT = 1024;
 
+// In-world embedded-browser media that has been at low or slideshow priority for this
+// long in a row is rendered at half size -- see updateEmbeddedBrowserHalfSize(). Pages
+// smaller than EMBEDDED_BROWSER_HALF_SIZE_MIN in either dimension are left alone.
+static const F64 EMBEDDED_BROWSER_HALF_SIZE_DELAY = 10.0;
+static const S32 EMBEDDED_BROWSER_HALF_SIZE_MIN = 256;
+
 // LLImageGL::setSize() requires power-of-two dimensions; the embedded browser's pixel
 // buffer is sized to the media's actual (non-power-of-two) dimensions, so the GL texture
 // backing it must be padded up to the next power of two, the same way the CEF plugin's
@@ -2351,8 +2357,10 @@ void LLViewerMediaImpl::createMediaSource()
 
     if (gSavedSettings.getBOOL("UseEmbeddedBrowser"))
     {
-        S32 width = (mMediaWidth > 0) ? mMediaWidth : DEFAULT_EMBEDDED_BROWSER_WIDTH;
-        S32 height = (mMediaHeight > 0) ? mMediaHeight : DEFAULT_EMBEDDED_BROWSER_HEIGHT;
+        S32 width = 0;
+        S32 height = 0;
+        F64 zoom = 1.0;
+        getEmbeddedBrowserSize(width, height, zoom);
 
         LLEmbeddedBrowser::getInstance()->setMaxDimensions(
             gSavedSettings.getU32("EmbeddedBrowserMaxWidth"),
@@ -2419,9 +2427,9 @@ void LLViewerMediaImpl::createMediaSource()
         // existed (e.g. ensureMediaSourceExists()'s own call, which runs right before
         // this) -- apply whatever it currently is now that there's a real tab to send
         // it to, rather than relying on that earlier call having reached anything.
-        if (mZoomFactor != 1.0)
+        if (zoom != 1.0)
         {
-            LLEmbeddedBrowser::getInstance()->setPageZoom(mEmbeddedBrowserId, (float)mZoomFactor);
+            LLEmbeddedBrowser::getInstance()->setPageZoom(mEmbeddedBrowserId, (float)zoom);
         }
         return;
     }
@@ -2799,7 +2807,12 @@ void LLViewerMediaImpl::setSize(int width, int height)
     mMediaHeight = height;
     if (mUseEmbeddedBrowser)
     {
-        if (width > 0 && height > 0)
+        if (width > 0 && height > 0 && mEmbeddedBrowserHalfSize)
+        {
+            // The zoom too: a size under EMBEDDED_BROWSER_HALF_SIZE_MIN isn't halved.
+            applyEmbeddedBrowserSize();
+        }
+        else if (width > 0 && height > 0)
         {
             LLEmbeddedBrowser::getInstance()->resize(mEmbeddedBrowserId, width, height);
         }
@@ -2807,6 +2820,79 @@ void LLViewerMediaImpl::setSize(int width, int height)
     else if(mMediaSource)
     {
         mMediaSource->setSize(width, height);
+    }
+}
+
+//////////////////////////////////////////////////////////////////////////////////////////
+void LLViewerMediaImpl::getEmbeddedBrowserSize(S32& width, S32& height, F64& zoom) const
+{
+    width = (mMediaWidth > 0) ? mMediaWidth : DEFAULT_EMBEDDED_BROWSER_WIDTH;
+    height = (mMediaHeight > 0) ? mMediaHeight : DEFAULT_EMBEDDED_BROWSER_HEIGHT;
+    zoom = mZoomFactor;
+    if (mEmbeddedBrowserHalfSize && width >= EMBEDDED_BROWSER_HALF_SIZE_MIN && height >= EMBEDDED_BROWSER_HALF_SIZE_MIN)
+    {
+        // Half the pixels each way at half the page zoom: the page keeps the same CSS
+        // viewport, so the same layout, with a quarter of the pixels to paint, copy and
+        // upload. Mouse input already maps to the tab's real size (scaleTextureCoords()),
+        // and interest and priority keep using mMediaWidth/mMediaHeight.
+        width /= 2;
+        height /= 2;
+        zoom *= 0.5;
+    }
+}
+
+//////////////////////////////////////////////////////////////////////////////////////////
+void LLViewerMediaImpl::applyEmbeddedBrowserSize()
+{
+    S32 width = 0;
+    S32 height = 0;
+    F64 zoom = 1.0;
+    getEmbeddedBrowserSize(width, height, zoom);
+    LLEmbeddedBrowser::getInstance()->resize(mEmbeddedBrowserId, width, height);
+    LLEmbeddedBrowser::getInstance()->setPageZoom(mEmbeddedBrowserId, (float)zoom);
+}
+
+//////////////////////////////////////////////////////////////////////////////////////////
+void LLViewerMediaImpl::updateEmbeddedBrowserHalfSize(bool in_world)
+{
+    // In-world media at low or slideshow priority (small, far, or beyond the
+    // PluginInstancesNormal budget) for EMBEDDED_BROWSER_HALF_SIZE_DELAY seconds in a row is
+    // rendered at half size and half the page zoom -- see getEmbeddedBrowserSize(). It is
+    // back to full size as soon as it is at normal priority or above or the user focuses
+    // it. Out of view, or while the viewer doesn't have focus (when updateMedia() caps
+    // every media at low priority), it keeps its size, so switching windows doesn't resize
+    // anything. UI and parcel media are never halved.
+    static LLCachedControl<bool> half_size_enabled(gSavedSettings, "EmbeddedBrowserHalfSizeLowPriority", true);
+    bool half_size = mEmbeddedBrowserHalfSize;
+    if (!half_size_enabled() || !in_world || mHasFocus || mPriority >= LLPluginClassMedia::PRIORITY_NORMAL)
+    {
+        mEmbeddedBrowserLowPrioritySince = -1.0;
+        half_size = false;
+    }
+    else if ((mPriority == LLPluginClassMedia::PRIORITY_LOW || mPriority == LLPluginClassMedia::PRIORITY_SLIDESHOW)
+             && gFocusMgr.getAppHasFocus())
+    {
+        const F64 now = LLFrameTimer::getElapsedSeconds();
+        if (mEmbeddedBrowserLowPrioritySince < 0.0)
+        {
+            mEmbeddedBrowserLowPrioritySince = now;
+        }
+        if (now - mEmbeddedBrowserLowPrioritySince >= EMBEDDED_BROWSER_HALF_SIZE_DELAY)
+        {
+            half_size = true;
+        }
+    }
+    else
+    {
+        mEmbeddedBrowserLowPrioritySince = -1.0;
+    }
+
+    if (half_size != mEmbeddedBrowserHalfSize)
+    {
+        mEmbeddedBrowserHalfSize = half_size;
+        LL_DEBUGS("PluginPriority") << "embedded-browser media " << mTextureId
+            << (half_size ? " rendered at half size" : " back to full size") << LL_ENDL;
+        applyEmbeddedBrowserSize();
     }
 }
 
@@ -3245,8 +3331,12 @@ void LLViewerMediaImpl::setPageZoomFactor( double factor )
     {
         // Applied live if the tab already exists; otherwise a no-op here, picked up
         // by the current mZoomFactor applied right after tab creation in
-        // createMediaSource() below.
-        LLEmbeddedBrowser::getInstance()->setPageZoom(mEmbeddedBrowserId, (float)factor);
+        // createMediaSource() below. Halved along with the tab's size, if it is.
+        S32 width = 0;
+        S32 height = 0;
+        F64 zoom = 1.0;
+        getEmbeddedBrowserSize(width, height, zoom);
+        LLEmbeddedBrowser::getInstance()->setPageZoom(mEmbeddedBrowserId, (float)zoom);
     }
     else if (mMediaSource)
     {
@@ -6048,6 +6138,8 @@ void LLViewerMediaImpl::setPriority(LLPluginClassMedia::EPriority priority)
                 << (hidden ? ", hidden" : "")
                 << ") - " << url << LL_ENDL;
         };
+
+        updateEmbeddedBrowserHalfSize(is_debounced_embedded_browser);
 
         if (rank > mEmbeddedBrowserAppliedRank)
         {

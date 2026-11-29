@@ -488,6 +488,12 @@ public:
     // mProximityCamera, and that object's position for spatial audio. Called by
     // calculateInterest() and every frame by updateVolume().
     void updateEarDistance();
+    // The size and page zoom the embedded-browser tab renders at: mMediaWidth/mMediaHeight
+    // (or the default size) and mZoomFactor, halved while mEmbeddedBrowserHalfSize.
+    void getEmbeddedBrowserSize(S32& width, S32& height, F64& zoom) const;
+    void applyEmbeddedBrowserSize();
+    // Switches small or far in-world media to half size and back -- see setPriority().
+    void updateEmbeddedBrowserHalfSize(bool in_world);
     S32 getProximity() const { return mProximity; };
     F64 getProximityDistance() const { return mProximityDistance; };
 
@@ -632,6 +638,10 @@ private:
     // hidden (LLEmbeddedBrowser::setHidden()) -- see setPriority().
     unsigned int mEmbeddedBrowserAppliedRank = 0;
     bool mEmbeddedBrowserHidden = false;
+    // Whether the tab renders at half size (see updateEmbeddedBrowserHalfSize()), kept for a
+    // new tab of the same media, and since when it has been at low priority (-1: not).
+    bool mEmbeddedBrowserHalfSize = false;
+    F64 mEmbeddedBrowserLowPrioritySince = -1.0;
     // A newly computed rank higher than mEmbeddedBrowserAppliedRank is a demotion
     // and goes through these; anything else applies immediately.
     // Debounces a render-rate DEMOTION only (see EMBEDDED_BROWSER_RENDER_RATE_
