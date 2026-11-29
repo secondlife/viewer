@@ -5095,6 +5095,19 @@ void LLViewerMediaImpl::updateEmbeddedBrowserEvents()
                 break;
             }
 
+            case LLEmbeddedBrowserEventType::RenderProcessTerminated:
+            {
+                // The producer's browser library reloads the page by itself, waiting longer
+                // each time for a page that keeps crashing -- just make it visible in the log.
+                LLURI uri(getCurrentMediaURL());
+                std::string url = uri.query().empty() ? getCurrentMediaURL() :
+                    uri.scheme() + "://" + uri.authority() + uri.path(); // without the query
+                LL_WARNS("Media") << "Embedded-browser renderer process terminated (status " << event.mValue
+                    << ", error " << event.mErrorCode << "), id=" << mTextureId << ", url=" << url
+                    << " -- the page reloads by itself" << LL_ENDL;
+                break;
+            }
+
             case LLEmbeddedBrowserEventType::BeforeBrowse:
                 // See isUserInitiatedNavigation(). A server redirect keeps the gesture of the
                 // navigation it redirects.

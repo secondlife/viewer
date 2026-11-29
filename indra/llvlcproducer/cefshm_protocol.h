@@ -241,6 +241,8 @@ namespace cefshm_demo
         kEventFrameDirtyRect = 56,
         // 56 (kEventBeforeBrowse) is CEF only -- never sent here.
         kEventBeforeBrowse = 57,
+        // 57 (kEventRenderProcessTerminated) is CEF only -- never sent here.
+        kEventRenderProcessTerminated = 58,
     };
 
     inline std::uint32_t pack_u32(std::uint8_t* d, std::uint32_t v)

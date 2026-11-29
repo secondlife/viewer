@@ -828,6 +828,17 @@ bool allocate_slot(Slot& s, int index, LLConfig cfg, llCefBrowserManager& manage
             slot->pub->send(kEventClickLinkNoFollow, payload.data(), n);
         }
     });
+    // llcefbrowser reloads a page whose renderer died by itself -- this only makes it
+    // visible, in this log and the consumer's (see kEventRenderProcessTerminated).
+    manager.SetOnRenderProcessTerminatedCallback(handle, [slot, index](int status, int errorCode) {
+        log_error("slot " + std::to_string(index) + ": renderer process terminated (status " +
+                  std::to_string(status) + ", error " + std::to_string(errorCode) + ")");
+        if (slot->pub) {
+            std::uint8_t payload[8];
+            const std::uint32_t n = pack_render_process_terminated(payload, std::int32_t(status), std::int32_t(errorCode));
+            slot->pub->send(kEventRenderProcessTerminated, payload, n);
+        }
+    });
     manager.SetOnBeforeBrowseCallback(handle, [slot](const std::string& url, bool userGesture, bool isRedirect) {
         if (slot->pub) {
             std::vector<std::uint8_t> payload(1 + url.size());

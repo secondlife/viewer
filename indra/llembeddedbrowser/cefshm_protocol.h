@@ -458,6 +458,14 @@ namespace cefshm_demo
         // it made on its own (a timer, a script redirect). Sent before the navigation's
         // kEventAddressChanged. See LLViewerMediaImpl::isUserInitiatedNavigation().
         kEventBeforeBrowse = 57,
+
+        // producer -> consumer, per-view channel -- CEF only. data =
+        // pack_render_process_terminated(...): {int32 status, int32 errorCode} -- this slot's
+        // renderer process ended abnormally (crash, kill, out of memory; status is CEF's
+        // cef_termination_status_t), see llCefBrowserManager::
+        // SetOnRenderProcessTerminatedCallback. llcefbrowser reloads the page itself, with a
+        // growing delay for a page that keeps crashing, so this is informational only.
+        kEventRenderProcessTerminated = 58,
     };
 
     // kKeyEvent's own type/modifier tags -- deliberately our own small enums, not CEF's
@@ -869,6 +877,23 @@ namespace cefshm_demo
         if (n < 24 || !unpack_i64(d, n, frameId)) return false;
         return unpack_u32(d + 8, 4, x) && unpack_u32(d + 12, 4, y) &&
                unpack_u32(d + 16, 4, width) && unpack_u32(d + 20, 4, height);
+    }
+
+    inline std::uint32_t pack_render_process_terminated(std::uint8_t* d, std::int32_t status, std::int32_t errorCode)
+    {
+        std::uint32_t n = pack_u32(d, std::uint32_t(status));
+        n += pack_u32(d + n, std::uint32_t(errorCode));
+        return n;
+    }
+
+    inline bool unpack_render_process_terminated(const std::uint8_t* d, std::size_t n, std::int32_t& status,
+                                                  std::int32_t& errorCode)
+    {
+        std::uint32_t s = 0, e = 0;
+        if (n < 8 || !unpack_u32(d, n, s) || !unpack_u32(d + 4, n - 4, e)) return false;
+        status = std::int32_t(s);
+        errorCode = std::int32_t(e);
+        return true;
     }
 
     inline std::uint32_t pack_render_rate(std::uint8_t* d, std::uint32_t targetFps, std::uint8_t priorityTier,

@@ -83,6 +83,9 @@ enum class LLEmbeddedBrowserEventType
                            // string); mDialogId = the query id to echo back to
                            // respondToQuery(); mPersistent mirrors CEF's own cefQuery
                            // persistent flag (see llCefBrowserJavaScriptBridge::OnQuery).
+    RenderProcessTerminated, // the page's renderer process ended abnormally: mValue = CEF's
+                           // cef_termination_status_t, mErrorCode = its error code. The page is
+                           // reloaded producer-side, nothing needs to be done about it.
     BeforeBrowse,          // a main-frame navigation is about to start: mText = url, mUserGesture
                            // = the page started it from a click or key press, mIsRedirect = it's
                            // a server redirect. Arrives before that navigation's AddressChanged.
@@ -141,6 +144,7 @@ struct LLEmbeddedBrowserEvent
     bool mIsRedirect = false;
     long long mDialogId = 0;
     bool mPersistent = false; // JSQuery only -- see its own comment above
+    int mErrorCode = 0;       // RenderProcessTerminated only
 };
 
 // Receives a tab's audio when the producer delivers it as PCM instead of playing it itself
