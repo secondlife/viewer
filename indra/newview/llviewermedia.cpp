@@ -840,16 +840,16 @@ static const F32 EMBEDDED_BROWSER_UNLOAD_GRACE_PERIOD = 3.0f;
 // and mis-assigned priority was suspected as a possible cause -- UI's render
 // rate must stay structurally independent of this shared priority signal,
 // not just happen to come out right.
-// PRIORITY_LOW is reachable just by losing focus, not just by real distance --
+// PRIORITY_NORMAL and PRIORITY_LOW come from the EmbeddedBrowserInWorldFrameRate
+// and EmbeddedBrowserLowPriorityFrameRate settings (30 and 10 by default), and
+// media the user has focused (PRIORITY_HIGH) is unthrottled. PRIORITY_LOW is
+// reachable just by losing focus, not just by real distance --
 // LLViewerMediaFocus's own auto-zoom moves the camera in on focus and back out
 // on defocus, so clicking off a media face genuinely shrinks its on-screen
 // footprint (see the media_is_small heuristic above) even standing in the same
-// spot still watching it. 30fps (versus a harsher 15) keeps that specific,
-// very common case looking closer to full rate -- tune this against
-// EMBEDDED_BROWSER_FPS_SLIDESHOW/HIDDEN below, which stay much lower since
-// those tiers require either real distance/CPU pressure or actually being out
-// of view, not just a momentary defocus.
-static const unsigned int EMBEDDED_BROWSER_FPS_LOW       = 30; // PRIORITY_LOW
+// spot still watching it; the demotion grace period below keeps that from
+// dropping the rate the moment the camera moves out. Out of view
+// (PRIORITY_HIDDEN) the tab is also hidden, so the producer stops painting it.
 static const unsigned int EMBEDDED_BROWSER_FPS_SLIDESHOW = 2;  // PRIORITY_SLIDESHOW
 static const unsigned int EMBEDDED_BROWSER_FPS_HIDDEN    = 1;  // PRIORITY_HIDDEN
 
@@ -2492,6 +2492,8 @@ void LLViewerMediaImpl::destroyMediaSource()
         // first real setRenderRate() call a future createMediaSource() needs.
         mEmbeddedBrowserTargetFps = 0;
         mEmbeddedBrowserAppliedTier = 0;
+        mEmbeddedBrowserAppliedRank = 0;
+        mEmbeddedBrowserHidden = false;
         mEmbeddedBrowserRenderRateDemotionPending = false;
         // A freshly created tab has no pending-unload grace period running
         // yet either -- clear this so a stale timer from a previous life
@@ -5849,40 +5851,69 @@ void LLViewerMediaImpl::setPriority(LLPluginClassMedia::EPriority priority)
         // target_fps stays 0 (unthrottled) for UI and parcel media unconditionally --
         // only the debounced, non-UI/non-parcel population's render rate is ever
         // reduced. See EMBEDDED_BROWSER_FPS_* and this function's own comment above.
-        // priority_tier is the same tier as a small, wire-friendly number (0=Normal/
-        // High, 1=Low, 2=Slideshow, 3=Hidden) -- see kSetRenderRate's own comment.
+        // In-world media follows how it is being looked at: unthrottled while the user
+        // has it focused, EmbeddedBrowserInWorldFrameRate at normal priority,
+        // EmbeddedBrowserLowPriorityFrameRate when small or far, and out of view it is
+        // hidden -- the producer stops painting it while its audio keeps playing.
+        // priority_tier is the tier as a small, wire-friendly number (0=Normal/High,
+        // 1=Low, 2=Slideshow, 3=Hidden) for the producer's log -- see kSetRenderRate's
+        // own comment. rank orders the states from best (0, unthrottled) to worst.
         unsigned int target_fps = 0;
         unsigned int priority_tier = 0;
+        unsigned int rank = 0;
+        bool hidden = false;
         if (is_debounced_embedded_browser)
         {
+            static LLCachedControl<U32> inworld_fps(gSavedSettings, "EmbeddedBrowserInWorldFrameRate", 30);
+            static LLCachedControl<U32> low_priority_fps(gSavedSettings, "EmbeddedBrowserLowPriorityFrameRate", 10);
+            const unsigned int max_fps = 60;
             switch (mPriority)
             {
+                case LLPluginClassMedia::PRIORITY_NORMAL:
+                    target_fps = llmin((unsigned int)inworld_fps(), max_fps);
+                    rank = 1;
+                    break;
                 case LLPluginClassMedia::PRIORITY_LOW:
-                    target_fps = EMBEDDED_BROWSER_FPS_LOW;
+                    // While the viewer doesn't have focus updateMedia() caps every media at
+                    // PRIORITY_LOW, so media being watched on another screen keeps the
+                    // normal in-world rate then.
+                    target_fps = llmin((unsigned int)(gFocusMgr.getAppHasFocus() ? low_priority_fps() : inworld_fps()), max_fps);
                     priority_tier = 1;
+                    rank = 2;
                     break;
                 case LLPluginClassMedia::PRIORITY_SLIDESHOW:
                     target_fps = EMBEDDED_BROWSER_FPS_SLIDESHOW;
                     priority_tier = 2;
+                    rank = 3;
                     break;
                 case LLPluginClassMedia::PRIORITY_HIDDEN:
                     target_fps = EMBEDDED_BROWSER_FPS_HIDDEN;
                     priority_tier = 3;
+                    rank = 4;
+                    hidden = true;
                     break;
                 default:
-                    break; // NORMAL/HIGH (and UNLOADED/STOPPED, moot -- about to be torn down)
+                    break; // HIGH (the user's focus), and UNLOADED/STOPPED, moot -- about to be torn down
             }
         }
-        // priority_tier doubles as an ordinal rank here: 0 is always the best
-        // (unthrottled), 3 the worst -- a tier numerically higher than what's
-        // currently applied is a demotion and gets debounced below; anything
-        // else (an improvement, or no real change) applies right away.
-        auto apply_render_rate = [this, target_fps, priority_tier]()
+        // A rank higher than what's currently applied is a demotion and gets debounced
+        // below; anything else (an improvement, or the same state at a changed rate)
+        // applies right away.
+        auto apply_render_rate = [this, target_fps, priority_tier, rank, hidden]()
         {
+            const std::string url = getCurrentMediaURL();
+            if (target_fps != mEmbeddedBrowserTargetFps || priority_tier != mEmbeddedBrowserAppliedTier)
+            {
+                LLEmbeddedBrowser::getInstance()->setRenderRate(mEmbeddedBrowserId, target_fps, priority_tier, url);
+            }
+            if (hidden != mEmbeddedBrowserHidden)
+            {
+                LLEmbeddedBrowser::getInstance()->setHidden(mEmbeddedBrowserId, hidden);
+            }
             mEmbeddedBrowserTargetFps = target_fps;
             mEmbeddedBrowserAppliedTier = priority_tier;
-            const std::string url = getCurrentMediaURL();
-            LLEmbeddedBrowser::getInstance()->setRenderRate(mEmbeddedBrowserId, target_fps, priority_tier, url);
+            mEmbeddedBrowserAppliedRank = rank;
+            mEmbeddedBrowserHidden = hidden;
 
             unsigned int slot_index = 0;
             const bool has_slot = LLEmbeddedBrowser::getInstance()->getSlotIndex(mEmbeddedBrowserId, slot_index);
@@ -5890,10 +5921,11 @@ void LLViewerMediaImpl::setPriority(LLPluginClassMedia::EPriority priority)
                 << (has_slot ? std::to_string(slot_index) : std::string("?"))
                 << ": " << LLPluginClassMedia::priorityToString(mPriority)
                 << " (" << (target_fps == 0 ? std::string("unthrottled") : (std::to_string(target_fps) + "fps"))
+                << (hidden ? ", hidden" : "")
                 << ") - " << url << LL_ENDL;
         };
 
-        if (priority_tier > mEmbeddedBrowserAppliedTier)
+        if (rank > mEmbeddedBrowserAppliedRank)
         {
             // Demotion -- see EMBEDDED_BROWSER_RENDER_RATE_DEMOTION_GRACE_PERIOD's
             // own comment for why this specifically (and only this direction)
@@ -5915,7 +5947,7 @@ void LLViewerMediaImpl::setPriority(LLPluginClassMedia::EPriority priority)
             // An improvement (or no change) always applies immediately, and
             // cancels any demotion that was still waiting out its grace period.
             mEmbeddedBrowserRenderRateDemotionPending = false;
-            if (priority_tier != mEmbeddedBrowserAppliedTier)
+            if (rank != mEmbeddedBrowserAppliedRank || target_fps != mEmbeddedBrowserTargetFps)
             {
                 apply_render_rate();
             }

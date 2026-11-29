@@ -13559,6 +13559,28 @@
       <key>Value</key>
       <integer>1</integer>
     </map>
+    <key>EmbeddedBrowserInWorldFrameRate</key>
+    <map>
+      <key>Comment</key>
+      <string>Frame rate (1-60) the embedded browser renders in-world web media at while it has normal priority and isn't focused; focused, UI and parcel media are always rendered at the full rate (0 for the full rate)</string>
+      <key>Persist</key>
+      <integer>1</integer>
+      <key>Type</key>
+      <string>U32</string>
+      <key>Value</key>
+      <integer>30</integer>
+    </map>
+    <key>EmbeddedBrowserLowPriorityFrameRate</key>
+    <map>
+      <key>Comment</key>
+      <string>Frame rate (1-60) the embedded browser renders in-world web media at while it has low priority (small or far away on screen) (0 for the full rate)</string>
+      <key>Persist</key>
+      <integer>1</integer>
+      <key>Type</key>
+      <string>U32</string>
+      <key>Value</key>
+      <integer>10</integer>
+    </map>
     <key>UseEnergy</key>
     <map>
       <key>Comment</key>

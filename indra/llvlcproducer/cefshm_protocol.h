@@ -232,6 +232,10 @@ namespace cefshm_demo
         // CEF only, no LibVLC equivalent -- see indra/llcefproducer/cefshm_protocol.h's
         // own comment.
         kDeleteCookiesForUrl = 54,
+
+        // 54 (kSetHidden) is CEF only, no LibVLC equivalent -- ignored here. See
+        // indra/llcefproducer/cefshm_protocol.h's own comment.
+        kSetHidden = 55,
     };
 
     inline std::uint32_t pack_u32(std::uint8_t* d, std::uint32_t v)

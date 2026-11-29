@@ -621,12 +621,17 @@ private:
     // UI/parcel media -- see setPriority()'s own comment on why that's not just
     // whatever the shared priority computation happens to produce).
     unsigned int mEmbeddedBrowserTargetFps = 0;
-    // The render-rate tier actually applied/sent so far (0=Normal/High i.e.
-    // unthrottled, 1=Low, 2=Slideshow, 3=Hidden -- see kSetRenderRate's own
-    // comment in cefshm_protocol.h). A newly computed tier numerically higher
-    // than this is a demotion and goes through mEmbeddedBrowserRenderRateDemotion*
-    // below; anything else (an improvement, or no change) applies immediately.
+    // The render-rate tier actually applied/sent so far (0=Normal/High, 1=Low,
+    // 2=Slideshow, 3=Hidden -- see kSetRenderRate's own comment in
+    // cefshm_protocol.h).
     unsigned int mEmbeddedBrowserAppliedTier = 0;
+    // The rank of the render-rate state applied so far (0=focused/UI/parcel, i.e.
+    // unthrottled, 1=Normal, 2=Low, 3=Slideshow, 4=Hidden) and whether the tab was
+    // hidden (LLEmbeddedBrowser::setHidden()) -- see setPriority().
+    unsigned int mEmbeddedBrowserAppliedRank = 0;
+    bool mEmbeddedBrowserHidden = false;
+    // A newly computed rank higher than mEmbeddedBrowserAppliedRank is a demotion
+    // and goes through these; anything else applies immediately.
     // Debounces a render-rate DEMOTION only (see EMBEDDED_BROWSER_RENDER_RATE_
     // DEMOTION_GRACE_PERIOD's own comment) -- same true-from-first-frame-until-
     // grace-period-elapses-or-cancelled pattern as mEmbeddedBrowserUnloadPending

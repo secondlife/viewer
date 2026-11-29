@@ -252,6 +252,9 @@ struct Slot
     // itself due rather than waiting a full interval first.
     std::uint32_t                 target_fps = 0;
     std::chrono::steady_clock::time_point last_repaint_request;
+    // Last kSetHidden state applied to this slot's browser (see llCefBrowserManager::
+    // SetHidden()) -- only for logging the change once.
+    bool                          hidden = false;
 
     // This slot's audio channel (see kAudioChannelPrefix) -- null unless the consumer asked
     // for audio capture and this producer granted it. Only ever sent on from the main loop,
@@ -1518,6 +1521,10 @@ int run_producer(int argc, char** argv)
                     std::string url;
                     if (unpack_render_rate(cmd.data.data(), cmd.data.size(), fps, tier, url)) {
                         s.target_fps = fps;
+                        // The library's begin-frame loop is what actually paints, at its own
+                        // per-browser rate once started (see the RequestRepaint() call site
+                        // below) -- this is what lowers it. 0 means the library's default.
+                        manager->SetRepaintRate(s.cefHandle, int(fps));
                         log_priority("slot " + std::to_string(i) + " render rate: " + priority_tier_label(tier) +
                                      " (" + (fps == 0 ? std::string("unthrottled") : (std::to_string(fps) + "fps")) +
                                      ") - " + url + active_slot_suffix(slots));
@@ -1627,6 +1634,20 @@ int run_producer(int argc, char** argv)
                     }
                     break;
                 }
+                case kSetHidden: {
+                    // See kSetHidden's own comment in cefshm_protocol.h -- painting stops,
+                    // audio keeps playing.
+                    if (!cmd.data.empty()) {
+                        const bool hidden = cmd.data[0] != 0;
+                        manager->SetHidden(s.cefHandle, hidden);
+                        if (hidden != s.hidden) {
+                            s.hidden = hidden;
+                            log_priority("slot " + std::to_string(i) + (hidden ? " hidden" : " shown") +
+                                         active_slot_suffix(slots));
+                        }
+                    }
+                    break;
+                }
                 case kSetPageZoom: {
                     float zoom;
                     if (unpack_f32(cmd.data.data(), cmd.data.size(), zoom)) {
@@ -1722,9 +1743,10 @@ int run_producer(int argc, char** argv)
             // SendExternalBeginFrame(), since external_begin_frame_enabled is back
             // on as of 2026-11-12 -- see that field's own comment in
             // llCefBrowserLibInitOptions.h for the full history). With that mode
-            // on, this call is the *only* thing driving any repaint at all, so
-            // gating it per-tier here is the real CPU/GPU-saving throttle, not
-            // just an optional extra on top of CEF's own internal timer.
+            // on, this call is what starts the library's begin-frame loop, which
+            // then keeps repainting at the browser's own rate (see the
+            // SetRepaintRate() call in the kSetRenderRate handler above, the
+            // per-tier CPU/GPU-saving throttle) however often this is called.
             static constexpr std::uint32_t kUnthrottledRepaintFps = 60;
             const std::uint32_t effective_fps = (s.target_fps == 0) ? kUnthrottledRepaintFps : s.target_fps;
             const bool repaint_due =

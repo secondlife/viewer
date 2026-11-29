@@ -324,6 +324,10 @@ class LLEmbeddedBrowserTab
         // see kSetRenderRate's own comment in cefshm_protocol.h. priorityTier and url
         // are diagnostic only, echoed in the producer's own console/log output.
         void setRenderRate(unsigned int targetFps, unsigned int priorityTier, const std::string& url);
+        // Stops (true) or resumes (false) the producer painting this tab, without affecting
+        // its audio -- see kSetHidden's own comment in cefshm_protocol.h. Recorded and
+        // replayed on reconnect like setRenderRate().
+        void setHidden(bool hidden);
         // The real producer slot index this tab is connected to (see kSlotAssigned),
         // for correlating a consumer-side log line with the producer's own console
         // output -- false if not yet connected (or disconnected again).
@@ -434,6 +438,7 @@ class LLEmbeddedBrowserTab
         unsigned int mRenderRateFps = 0;
         unsigned int mRenderRateTier = 0;
         std::string mRenderRateUrl;
+        bool mHidden = false;
         // LLEmbeddedBrowser's own max-dimension ceiling at the moment this tab was
         // created (a snapshot, not live -- see the constructor's own comment), sent
         // to the producer via kRequestSlot so it can size this slot's shared-memory
@@ -555,6 +560,7 @@ class LLEmbeddedBrowser : public LLSingleton<LLEmbeddedBrowser> {
         void stop(unsigned int id);
         bool isPlaying(unsigned int id);
         void setRenderRate(unsigned int id, unsigned int targetFps, unsigned int priorityTier, const std::string& url);
+        void setHidden(unsigned int id, bool hidden);
         bool getSlotIndex(unsigned int id, unsigned int& out_index);
         void respondToFileDialog(unsigned int id, long long dialogId, const std::vector<std::string>& filePaths);
         void respondToQuery(unsigned int id, long long queryId, bool success, const std::string& response, int errorCode = 0);

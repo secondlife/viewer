@@ -351,6 +351,11 @@ bool LLEmbeddedBrowserTab::connectToProducer()
                                                   std::uint8_t(mRenderRateTier), mRenderRateUrl);
         mSub->send(kSetRenderRate, rate_payload.data(), n);
     }
+    if (mHidden)
+    {
+        std::uint8_t hidden_payload[1] = { 1 };
+        mSub->send(kSetHidden, hidden_payload, 1);
+    }
 
     if (!mCurrentUrl.empty())
     {
@@ -898,6 +903,17 @@ void LLEmbeddedBrowserTab::setRenderRate(unsigned int targetFps, unsigned int pr
         const std::uint32_t n = pack_render_rate(payload.data(), std::uint32_t(targetFps),
                                                   std::uint8_t(priorityTier), url);
         mSub->send(kSetRenderRate, payload.data(), n);
+    }
+}
+
+void LLEmbeddedBrowserTab::setHidden(bool hidden)
+{
+    LLMutexLock lock(&mPixelMutex);
+    mHidden = hidden; // replayed by connectToProducer(), like mRenderRateFps
+    if (mSub)
+    {
+        std::uint8_t payload[1] = { hidden ? std::uint8_t(1) : std::uint8_t(0) };
+        mSub->send(kSetHidden, payload, 1);
     }
 }
 
@@ -2154,6 +2170,14 @@ void LLEmbeddedBrowser::setRenderRate(unsigned int id, unsigned int targetFps, u
     if (auto tab = findTab(id))
     {
         tab->setRenderRate(targetFps, priorityTier, url);
+    }
+}
+
+void LLEmbeddedBrowser::setHidden(unsigned int id, bool hidden)
+{
+    if (auto tab = findTab(id))
+    {
+        tab->setHidden(hidden);
     }
 }
 

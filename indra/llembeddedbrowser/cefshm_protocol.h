@@ -169,15 +169,11 @@ namespace cefshm_demo
                           // LLViewerMediaImpl::setPriority()'s own EMBEDDED_BROWSER_FPS_*
                           // constants for the tiers this is actually driven from. Never sent as
                           // anything but 0/tier-0 for UI/parcel media -- see that same comment.
-                          // Real effect depends on external_begin_frame_enabled staying on (see
-                          // llCefBrowserManagerImpl::CreateBrowser()) -- with it on (the default
-                          // again as of 2026-11-12), gating RequestRepaint() really does reduce a
-                          // throttled slot's real CEF paint rate, since that call is the only thing
-                          // driving any repaint at all. (2026-11-10/12 history: this mode was
-                          // briefly off to fix a Google Maps hit-test bug, which silently broke
-                          // this throttle's real effect and eventually destabilized the whole
-                          // producer under enough concurrent media -- see that field's own comment
-                          // for the full account.) priorityTier (0=Normal/High, 1=Low,
+                          // SLCefProducer applies the rate through llCefBrowserManager::
+                          // SetRepaintRate() (0 restores the library's default): once started,
+                          // the library's begin-frame loop keeps repainting at its own per-browser
+                          // rate however often RequestRepaint() is called, so gating
+                          // RequestRepaint() alone never lowered a slot's real paint rate. priorityTier (0=Normal/High, 1=Low,
                           // 2=Slideshow, 3=Hidden) and url
                           // are for the producer's own console/log output only (see
                           // log_priority() in llmediaproducer.cpp) -- purely diagnostic, nothing
@@ -432,6 +428,14 @@ namespace cefshm_demo
         // OpenID bridge cookie, which this doesn't touch -- can't persist forward
         // into a different account's login on the same persistent profile.
         kDeleteCookiesForUrl = 54,
+
+        // consumer -> producer, per-view channel -- CEF only (a LibVLC-backed slot ignores
+        // it). data = {uint8 hidden}, straight into llCefBrowserManager::SetHidden(): a
+        // hidden browser stops painting and is throttled like a background tab, while its
+        // audio and video keep playing; shown again, the whole page is repainted at once.
+        // Sent for in-world media that is out of view -- see LLViewerMediaImpl::
+        // setPriority(). Like kSetRenderRate, the consumer replays it on reconnect.
+        kSetHidden = 55,
     };
 
     // kKeyEvent's own type/modifier tags -- deliberately our own small enums, not CEF's
