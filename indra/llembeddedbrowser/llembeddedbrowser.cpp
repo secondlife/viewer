@@ -414,6 +414,11 @@ void LLEmbeddedBrowserTab::drainCommands()
                 unpack_click_nofollow(cmd.data.data(), cmd.data.size(), event.mText,
                                       event.mUserGesture, event.mIsRedirect);
                 break;
+            case kEventBeforeBrowse:
+                event.type = LLEmbeddedBrowserEventType::BeforeBrowse;
+                unpack_click_nofollow(cmd.data.data(), cmd.data.size(), event.mText,
+                                      event.mUserGesture, event.mIsRedirect);
+                break;
             case kEventLoadError:
                 event.type = LLEmbeddedBrowserEventType::LoadError;
                 unpack_load_error(cmd.data.data(), cmd.data.size(), event.mValue, event.mText);

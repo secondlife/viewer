@@ -746,6 +746,11 @@ private:
     // isUserInitiatedNavigation(). Forgotten by a server-directed navigateTo().
     F64 mLastUserInputTime = -1000.0;
     F64 mLastUserNavigateTime = -1000.0;
+    // Whether the last main-frame navigation of the embedded browser (not counting server
+    // redirects) came from a user gesture in the page, and whether the producer reported
+    // that at all -- see isUserInitiatedNavigation().
+    bool mEmbeddedNavigationGestureKnown = false;
+    bool mEmbeddedNavigationUserGesture = false;
     bool mMediaSourceFailed;
     // Debounces LLEmbeddedBrowserEventType::ProducerDisconnected -- see
     // EMBEDDED_BROWSER_DISCONNECT_GRACE_PERIOD's own comment in llviewermedia.cpp.

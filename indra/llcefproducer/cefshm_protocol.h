@@ -477,6 +477,15 @@ namespace cefshm_demo
         // frame since the last one it copied (a dropped command, a reconnect, a frame of
         // another size) -- that is always correct, the rects only save copying.
         kEventFrameDirtyRect = 56,
+
+        // producer -> consumer, per-view channel -- CEF only. data = {uint8 flags (bit0=
+        // userGesture, bit1=isRedirect), url bytes (remainder)}, the same layout as
+        // kEventClickLinkNoFollow (pack_click_nofollow()/unpack_click_nofollow()). A main-frame
+        // navigation is about to start, see llCefBrowserManager::SetOnBeforeBrowseCallback --
+        // userGesture tells a navigation the page made after a click or key press from one
+        // it made on its own (a timer, a script redirect). Sent before the navigation's
+        // kEventAddressChanged. See LLViewerMediaImpl::isUserInitiatedNavigation().
+        kEventBeforeBrowse = 57,
     };
 
     // kKeyEvent's own type/modifier tags -- deliberately our own small enums, not CEF's

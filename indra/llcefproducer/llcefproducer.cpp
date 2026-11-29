@@ -828,6 +828,13 @@ bool allocate_slot(Slot& s, int index, LLConfig cfg, llCefBrowserManager& manage
             slot->pub->send(kEventClickLinkNoFollow, payload.data(), n);
         }
     });
+    manager.SetOnBeforeBrowseCallback(handle, [slot](const std::string& url, bool userGesture, bool isRedirect) {
+        if (slot->pub) {
+            std::vector<std::uint8_t> payload(1 + url.size());
+            const std::uint32_t n = pack_click_nofollow(payload.data(), url, userGesture, isRedirect);
+            slot->pub->send(kEventBeforeBrowse, payload.data(), n);
+        }
+    });
     manager.SetOnLoadErrorCallback(handle, [slot](int errorCode, const std::string& /*errorText*/, const std::string& failedUrl) {
         if (slot->pub) {
             std::vector<std::uint8_t> payload(4 + failedUrl.size());

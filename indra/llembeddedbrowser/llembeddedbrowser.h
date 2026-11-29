@@ -83,6 +83,9 @@ enum class LLEmbeddedBrowserEventType
                            // string); mDialogId = the query id to echo back to
                            // respondToQuery(); mPersistent mirrors CEF's own cefQuery
                            // persistent flag (see llCefBrowserJavaScriptBridge::OnQuery).
+    BeforeBrowse,          // a main-frame navigation is about to start: mText = url, mUserGesture
+                           // = the page started it from a click or key press, mIsRedirect = it's
+                           // a server redirect. Arrives before that navigation's AddressChanged.
     AuthRequest            // a server/proxy requested HTTP Basic/Digest/NTLM credentials.
                            // mDialogId = an opaque id to echo back to respondToAuthRequest();
                            // mText = the host; mTarget = the realm (both may be empty, but

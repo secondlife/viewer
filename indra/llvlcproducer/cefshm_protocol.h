@@ -239,6 +239,8 @@ namespace cefshm_demo
         // 55 (kEventFrameDirtyRect) is CEF only -- never sent here. A LibVLC-backed slot
         // sends no rects, so its consumer copies each frame whole.
         kEventFrameDirtyRect = 56,
+        // 56 (kEventBeforeBrowse) is CEF only -- never sent here.
+        kEventBeforeBrowse = 57,
     };
 
     inline std::uint32_t pack_u32(std::uint8_t* d, std::uint32_t v)

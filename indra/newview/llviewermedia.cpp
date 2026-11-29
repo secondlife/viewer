@@ -2495,6 +2495,8 @@ void LLViewerMediaImpl::destroyMediaSource()
         mEmbeddedBrowserAppliedTier = 0;
         mEmbeddedBrowserAppliedRank = 0;
         mEmbeddedBrowserHidden = false;
+        mEmbeddedNavigationGestureKnown = false;
+        mEmbeddedNavigationUserGesture = false;
         mEmbeddedBrowserRenderRateDemotionPending = false;
         // A freshly created tab has no pending-unload grace period running
         // yet either -- clear this so a stale timer from a previous life
@@ -3668,8 +3670,20 @@ void LLViewerMediaImpl::navigateReload()
 bool LLViewerMediaImpl::isUserInitiatedNavigation() const
 {
     const F64 now = LLFrameTimer::getElapsedSeconds();
-    return (now - mLastUserNavigateTime < EMBEDDED_BROWSER_USER_NAVIGATION_TIME) ||
-           (now - mLastUserInputTime < EMBEDDED_BROWSER_USER_NAVIGATION_TIME);
+    if (now - mLastUserNavigateTime < EMBEDDED_BROWSER_USER_NAVIGATION_TIME)
+    {
+        // The Viewer's own controls -- no page gesture needed.
+        return true;
+    }
+    if (now - mLastUserInputTime < EMBEDDED_BROWSER_USER_NAVIGATION_TIME)
+    {
+        // After a click or key press the navigation must also come from a user gesture in
+        // the page, so that e.g. an ad board rotating on its timer just after someone
+        // clicked it isn't reported. A producer that doesn't report gestures (no
+        // BeforeBrowse event yet) leaves the time window alone to decide.
+        return !mEmbeddedNavigationGestureKnown || mEmbeddedNavigationUserGesture;
+    }
+    return false;
 }
 
 //////////////////////////////////////////////////////////////////////////////////////////
@@ -5080,6 +5094,16 @@ void LLViewerMediaImpl::updateEmbeddedBrowserEvents()
                 LLNotifications::instance().add(auth_request_params);
                 break;
             }
+
+            case LLEmbeddedBrowserEventType::BeforeBrowse:
+                // See isUserInitiatedNavigation(). A server redirect keeps the gesture of the
+                // navigation it redirects.
+                if (!event.mIsRedirect)
+                {
+                    mEmbeddedNavigationGestureKnown = true;
+                    mEmbeddedNavigationUserGesture = event.mUserGesture;
+                }
+                break;
 
             case LLEmbeddedBrowserEventType::StatusTextChanged:
                 mEmbeddedStatusText = event.mText;
