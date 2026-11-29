@@ -464,6 +464,19 @@ namespace cefshm_demo
         // Sent for in-world media that is out of view -- see LLViewerMediaImpl::
         // setPriority(). Like kSetRenderRate, the consumer replays it on reconnect.
         kSetHidden = 55,
+
+        // producer -> consumer, per-view channel -- CEF only. data = pack_frame_dirty_rect(...):
+        // {int64 frameId, uint32 x, uint32 y, uint32 width, uint32 height} -- the part of frame
+        // frameId (the llshmframe frame_id that frame is published with, see LLFrameInfo) that
+        // differs from the previous published frame, top-down canvas pixels, from
+        // llCefBrowserManager::CopyLatestFrame()'s dirty rect. Sent right before that frame is
+        // published, so a consumer that has read frame N always finds the rects of every frame
+        // up to N in its command ring. A rect may cover more than what changed (a frame whose
+        // publish failed is re-sent with the union under the same id, so union rects that share
+        // an id), never less. A consumer must copy a frame whole when it lacks the rect of any
+        // frame since the last one it copied (a dropped command, a reconnect, a frame of
+        // another size) -- that is always correct, the rects only save copying.
+        kEventFrameDirtyRect = 56,
     };
 
     // kKeyEvent's own type/modifier tags -- deliberately our own small enums, not CEF's
@@ -961,6 +974,26 @@ namespace cefshm_demo
         }
         samples = d + kAudioPacketHeaderBytes;
         return true;
+    }
+
+    inline std::uint32_t pack_frame_dirty_rect(std::uint8_t* d, std::int64_t frameId, std::uint32_t x,
+                                                std::uint32_t y, std::uint32_t width, std::uint32_t height)
+    {
+        std::uint32_t n = pack_i64(d, frameId);
+        n += pack_u32(d + n, x);
+        n += pack_u32(d + n, y);
+        n += pack_u32(d + n, width);
+        n += pack_u32(d + n, height);
+        return n;
+    }
+
+    inline bool unpack_frame_dirty_rect(const std::uint8_t* d, std::size_t n, std::int64_t& frameId,
+                                         std::uint32_t& x, std::uint32_t& y, std::uint32_t& width,
+                                         std::uint32_t& height)
+    {
+        if (n < 24 || !unpack_i64(d, n, frameId)) return false;
+        return unpack_u32(d + 8, 4, x) && unpack_u32(d + 12, 4, y) &&
+               unpack_u32(d + 16, 4, width) && unpack_u32(d + 20, 4, height);
     }
 
     inline std::uint32_t pack_render_rate(std::uint8_t* d, std::uint32_t targetFps, std::uint8_t priorityTier,

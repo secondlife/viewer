@@ -236,6 +236,9 @@ namespace cefshm_demo
         // 54 (kSetHidden) is CEF only, no LibVLC equivalent -- ignored here. See
         // indra/llcefproducer/cefshm_protocol.h's own comment.
         kSetHidden = 55,
+        // 55 (kEventFrameDirtyRect) is CEF only -- never sent here. A LibVLC-backed slot
+        // sends no rects, so its consumer copies each frame whole.
+        kEventFrameDirtyRect = 56,
     };
 
     inline std::uint32_t pack_u32(std::uint8_t* d, std::uint32_t v)

@@ -2445,6 +2445,7 @@ void LLViewerMediaImpl::destroyMediaSource()
 {
     LL_PROFILE_ZONE_SCOPED_CATEGORY_MEDIA;
     mNeedsNewTexture = true;
+    mLastMediaTexName = 0; // the next source starts with a whole texture update
 
     // Tell the viewer media texture it's no longer active
     LLViewerMediaTexture* oldImage = LLViewerTextureManager::findMediaTexture( mTextureId );
@@ -4314,6 +4315,15 @@ void LLViewerMediaImpl::update()
         // mEmbeddedBrowserFrameSnapshot gets reassigned to by a later frame -- see its
         // declaration in llviewermedia.h. [=, this] below captures this local by value.
         auto embedded_frame_snapshot = mEmbeddedBrowserFrameSnapshot;
+        // When only part of the page changed and the GL texture is still the one the
+        // previous update made, on the same thread (so that upload is ordered before this
+        // one), doMediaTexUpdate() copies the rest of the page from it on the GPU and
+        // uploads only the changed part. Anything else -- a new or resized texture, or one
+        // replaced by someone else -- gets a whole upload.
+        LLImageGL* gl_tex = media_tex->getGLTexture();
+        const U32 copy_from = (mLastMediaTexName != 0 && gl_tex && gl_tex->getTexName() == mLastMediaTexName
+                               && mLastMediaTexOnWorker == (main_queue != nullptr)) ? mLastMediaTexName : 0;
+        mLastMediaTexName = 0;
         if (main_queue)
         {
             mTextureUpdatePending = true;
@@ -4328,7 +4338,7 @@ void LLViewerMediaImpl::update()
 #if LL_IMAGEGL_THREAD_CHECK
                     media_tex->getGLTexture()->mActiveThread = LLThread::currentID();
 #endif
-                    doMediaTexUpdate(media_tex, data, data_width, data_height, x_pos, y_pos, width, height, true);
+                    doMediaTexUpdate(media_tex, data, data_width, data_height, x_pos, y_pos, width, height, true, copy_from);
                 },
                 [=, this, media_source = std::move(media_source)]() // callback to main thread
                 {
@@ -4336,13 +4346,19 @@ void LLViewerMediaImpl::update()
                     media_tex->getGLTexture()->mActiveThread = LLThread::currentID();
 #endif
                     mTextureUpdatePending = false;
+                    // The texture name swap was queued before this callback, so the
+                    // texture has the new name by now.
+                    mLastMediaTexName = mPendingMediaTexName;
+                    mLastMediaTexOnWorker = true;
                     media_tex->unref();
                     unref();
                 });
         }
         else
         {
-            doMediaTexUpdate(media_tex, data, data_width, data_height, x_pos, y_pos, width, height, false); // otherwise, update on main thread
+            doMediaTexUpdate(media_tex, data, data_width, data_height, x_pos, y_pos, width, height, false, copy_from); // otherwise, update on main thread
+            mLastMediaTexName = mPendingMediaTexName;
+            mLastMediaTexOnWorker = false;
         }
     }
 }
@@ -4373,10 +4389,36 @@ bool LLViewerMediaImpl::preMediaTexUpdate(LLViewerMediaTexture*& media_tex, U8*&
             // data actually snapshotted moments later -- a real race, confirmed by
             // testing, that only ever showed up while continuously dragging a floater's
             // resize handle and produced severe, non-recovering pixel corruption.
+            //
+            // Only when the tab got a new frame since the last update, and then only the
+            // part of the page that changed is uploaded (see doMediaTexUpdate()) -- a page
+            // that isn't repainting costs no copy and no upload at all. The whole current
+            // page is taken anyway when the GL texture doesn't hold the last upload (new,
+            // recreated or replaced texture, nothing uploaded yet).
             auto snapshot = std::make_shared<std::vector<U8>>();
             unsigned int media_width = 0;
             unsigned int media_height = 0;
-            bool copied = LLEmbeddedBrowser::getInstance()->copyPixels(mEmbeddedBrowserId, *snapshot, media_width, media_height);
+            unsigned int dirty_x = 0;
+            unsigned int dirty_y = 0;
+            unsigned int dirty_width = 0;
+            unsigned int dirty_height = 0;
+            bool copied = LLEmbeddedBrowser::getInstance()->copyNewPixels(mEmbeddedBrowserId, *snapshot, media_width, media_height,
+                                                                         dirty_x, dirty_y, dirty_width, dirty_height, false);
+            if (!copied)
+            {
+                LLViewerMediaTexture* current_tex = LLViewerTextureManager::findMediaTexture(mTextureId);
+                LLImageGL* current_gl_tex = current_tex ? current_tex->getGLTexture() : nullptr;
+                if (!mNeedsNewTexture && current_gl_tex && mLastMediaTexName != 0
+                    && current_gl_tex->getTexName() == mLastMediaTexName)
+                {
+                    // Nothing new to upload, but faces added since still need switching
+                    // to the media texture (see LLViewerMediaTexture::setPlaying()).
+                    current_tex->setPlaying(true);
+                    return false;
+                }
+                copied = LLEmbeddedBrowser::getInstance()->copyNewPixels(mEmbeddedBrowserId, *snapshot, media_width, media_height,
+                                                                        dirty_x, dirty_y, dirty_width, dirty_height, true);
+            }
 
             media_tex = updateMediaImage((S32)media_width, (S32)media_height);
 
@@ -4385,12 +4427,10 @@ bool LLViewerMediaImpl::preMediaTexUpdate(LLViewerMediaTexture*& media_tex, U8*&
                 // Since we're updating this texture, we know it's playing.  Tell the texture to do its replacement magic so it gets rendered.
                 media_tex->setPlaying(true);
 
-                // The placeholder redraws its entire buffer every frame, so treat
-                // the whole buffer as the dirty rect rather than tracking partial updates.
-                x_pos = 0;
-                y_pos = 0;
-                width = (S32)media_width;
-                height = (S32)media_height;
+                x_pos = (S32)dirty_x;
+                y_pos = (S32)dirty_y;
+                width = (S32)dirty_width;
+                height = (S32)dirty_height;
                 data_width = (S32)media_width;
                 data_height = (S32)media_height;
 
@@ -4447,7 +4487,7 @@ bool LLViewerMediaImpl::preMediaTexUpdate(LLViewerMediaTexture*& media_tex, U8*&
 }
 
 //////////////////////////////////////////////////////////////////////////////////////////
-void LLViewerMediaImpl::doMediaTexUpdate(LLViewerMediaTexture* media_tex, U8* data, S32 data_width, S32 data_height, S32 x_pos, S32 y_pos, S32 width, S32 height, bool sync)
+void LLViewerMediaImpl::doMediaTexUpdate(LLViewerMediaTexture* media_tex, U8* data, S32 data_width, S32 data_height, S32 x_pos, S32 y_pos, S32 width, S32 height, bool sync, U32 copy_from)
 {
     LL_PROFILE_ZONE_SCOPED_CATEGORY_MEDIA;
     LLCoros::LockType lock(mLock); // don't allow media source tear-down during update
@@ -4465,6 +4505,51 @@ void LLViewerMediaImpl::doMediaTexUpdate(LLViewerMediaTexture* media_tex, U8* da
     if (!media_tex->createGLTexture(0, raw, 0, true, LLGLTexture::OTHER, true, &tex_name))
     {
         LL_WARNS("Media") << "Failed to create media texture" << LL_ENDL;
+    }
+
+    // The new texture starts out undefined. When only part of the page changed, the
+    // previous texture (copy_from, see update()) is copied into it on the GPU, which costs
+    // no CPU time and no bus transfer, and only the changed part is uploaded; otherwise
+    // the whole page is. The dirty rect is in the same (bottom-up) rows as the data and
+    // the texture.
+    {
+        const S32 tex_width = media_tex->getWidth();
+        const S32 tex_height = media_tex->getHeight();
+        const S32 full_width = llmin(data_width, tex_width);
+        const S32 full_height = llmin(data_height, tex_height);
+        if (x_pos > 0 || y_pos > 0 || width < full_width || height < full_height)
+        {
+            bool copied = false;
+#if !LL_DARWIN // glCopyImageSubData needs OpenGL 4.3
+            if (copy_from != 0 && tex_name != 0 && copy_from != tex_name && glCopyImageSubData)
+            {
+                glCopyImageSubData(copy_from, GL_TEXTURE_2D, 0, 0, 0, 0, tex_name, GL_TEXTURE_2D, 0, 0, 0, 0, tex_width, tex_height, 1);
+                copied = true;
+                // On the main thread setSubImage() may upload a partial width line by
+                // line (see should_stagger_image_set()): a tall change goes as whole rows
+                // in batches of 32 lines instead.
+                if (!sync && height > 64)
+                {
+                    x_pos = 0;
+                    width = full_width;
+                    const S32 height32 = (height + 31) & ~31;
+                    if (height32 <= full_height)
+                    {
+                        y_pos = llmin(y_pos, full_height - height32);
+                        height = height32;
+                    }
+                }
+            }
+#endif
+            if (!copied)
+            {
+                x_pos = 0;
+                y_pos = 0;
+                width = full_width;
+                height = full_height;
+            }
+        }
+        mPendingMediaTexName = tex_name;
     }
 
     // copy just the subimage covered by the image raw to GL
@@ -4555,6 +4640,7 @@ LLViewerMediaTexture* LLViewerMediaImpl::updateMediaImage(S32 embedded_browser_w
             }
 
             mNeedsNewTexture = false;
+            mLastMediaTexName = 0; // the next update fills the new texture whole
             mTextureUsedWidth = media_width;
             mTextureUsedHeight = media_height;
         }
@@ -4602,6 +4688,7 @@ LLViewerMediaTexture* LLViewerMediaImpl::updateMediaImage(S32 embedded_browser_w
         // FIXME
 //      media_tex->mIsMediaTexture = true;
         mNeedsNewTexture = false;
+        mLastMediaTexName = 0; // the next update fills the new texture whole
 
         // If the amount of the texture being drawn by the media goes down in either width or height,
         // recreate the texture to avoid leaving parts of the old image behind.

@@ -304,7 +304,9 @@ public:
 
     void update();
     bool preMediaTexUpdate(LLViewerMediaTexture*& media_tex, U8*& data, S32& data_width, S32& data_height, S32& x_pos, S32& y_pos, S32& width, S32& height);
-    void doMediaTexUpdate(LLViewerMediaTexture* media_tex, U8* data, S32 data_width, S32 data_height, S32 x_pos, S32 y_pos, S32 width, S32 height, bool sync);
+    // copy_from: the GL texture the previous update made, which holds the page outside the
+    // dirty rect -- see update().
+    void doMediaTexUpdate(LLViewerMediaTexture* media_tex, U8* data, S32 data_width, S32 data_height, S32 x_pos, S32 y_pos, S32 width, S32 height, bool sync, U32 copy_from = 0);
     void updateImagesMediaStreams();
     LLUUID getMediaTextureID() const;
 
@@ -723,6 +725,13 @@ private:
     S32 mTextureUsedHeight;
     bool mSuspendUpdates;
     bool mTextureUpdatePending = false;
+    // Partial texture updates: the GL texture name the last completed update made and
+    // whether that was on the media update thread (main thread only), and the one the
+    // update in progress makes (written by doMediaTexUpdate(), read on the main thread
+    // once it is done). See update().
+    U32 mLastMediaTexName = 0;
+    bool mLastMediaTexOnWorker = false;
+    U32 mPendingMediaTexName = 0;
     bool mVisible;
     ECursorType mLastSetCursor;
     EMediaNavState mMediaNavState;

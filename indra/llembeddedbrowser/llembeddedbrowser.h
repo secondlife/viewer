@@ -231,6 +231,14 @@ class LLEmbeddedBrowserTab
         // valid even if this tab is resized or destroyed immediately afterward (e.g.
         // when handed off to an async GL upload on another thread).
         bool copyPixels(std::vector<unsigned char>& out_pixels, unsigned int& out_width, unsigned int& out_height);
+        // Like copyPixels(), but only when a frame arrived since the last call (returns
+        // false otherwise, leaving the outputs untouched), and also reports the part of the
+        // buffer that changed since then -- in the buffer's own bottom-up rows, the same as
+        // the pixels. force copies the current buffer even without a new frame and reports
+        // all of it as changed (e.g. for a texture that was just recreated).
+        bool copyNewPixels(std::vector<unsigned char>& out_pixels, unsigned int& out_width, unsigned int& out_height,
+                           unsigned int& out_dirty_x, unsigned int& out_dirty_y, unsigned int& out_dirty_width,
+                           unsigned int& out_dirty_height, bool force);
         void navigate(const std::string& url);
         // Back/forward/stop, straight into llCefBrowserManager::GoBack()/GoForward()/
         // StopLoad(). Fire-and-forget, same as cut()/copy()/paste().
@@ -381,6 +389,22 @@ class LLEmbeddedBrowserTab
         // Drains mAudioSub into mAudioSink. Update thread only.
         void pumpAudio();
 
+        // A rectangle of the pixel buffer, [mX0, mX1) x [mY0, mY1).
+        struct DirtyRect
+        {
+            unsigned int mX0 = 0;
+            unsigned int mY0 = 0;
+            unsigned int mX1 = 0;
+            unsigned int mY1 = 0;
+        };
+
+        // Drains mSub's commands into mEvents and the cached state below. Update thread only.
+        void drainCommands();
+        // The union of the producer's dirty rects (top-down) for every frame after
+        // mLastFrameId up to frame_id -- false if any is missing, so that frame has to be
+        // copied whole. Update thread only.
+        bool getFrameDirtyRect(std::uint64_t frame_id, DirtyRect& out_rect) const;
+
         mutable LLMutex mPixelMutex;
         std::unique_ptr<LLEmbeddedBrowserUpdateThread> mUpdateThread;
         std::unique_ptr<LLSubscriber> mSub;
@@ -461,6 +485,18 @@ class LLEmbeddedBrowserTab
         // mPixelMutex like mCanGoBack/mCanGoForward -- see isPlaying().
         bool mIsPlaying = true;
         std::deque<LLEmbeddedBrowserEvent> mEvents;
+
+        // Partial frame copies -- see kEventFrameDirtyRect in cefshm_protocol.h. The producer's
+        // dirty rect per frame id not read yet, and the id of the last frame copied into
+        // mPixels (0: none since connecting, so the next one is copied whole). Update thread
+        // only.
+        static constexpr std::size_t kMaxFrameDirtyRects = 64;
+        std::map<std::uint64_t, DirtyRect> mFrameDirtyRects;
+        std::uint64_t mLastFrameId = 0;
+        // Whether a frame arrived since the last copyNewPixels(), and the part of mPixels it
+        // and any others since changed. Under mPixelMutex.
+        bool mHasNewFrame = false;
+        DirtyRect mNewFrameDirty;
 };
 
 class LLEmbeddedBrowser : public LLSingleton<LLEmbeddedBrowser> {
@@ -528,6 +564,9 @@ class LLEmbeddedBrowser : public LLSingleton<LLEmbeddedBrowser> {
         void updateAll();
         const unsigned char* getPixels(unsigned int id);
         bool copyPixels(unsigned int id, std::vector<unsigned char>& out_pixels, unsigned int& out_width, unsigned int& out_height);
+        bool copyNewPixels(unsigned int id, std::vector<unsigned char>& out_pixels, unsigned int& out_width,
+                           unsigned int& out_height, unsigned int& out_dirty_x, unsigned int& out_dirty_y,
+                           unsigned int& out_dirty_width, unsigned int& out_dirty_height, bool force);
         unsigned int getWidth(unsigned int id);
         unsigned int getHeight(unsigned int id);
         void navigate(unsigned int id, const std::string& url);

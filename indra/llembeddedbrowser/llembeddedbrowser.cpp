@@ -378,14 +378,8 @@ bool LLEmbeddedBrowserTab::connectToProducer()
     return true;
 }
 
-void LLEmbeddedBrowserTab::update()
+void LLEmbeddedBrowserTab::drainCommands()
 {
-    if (!mSub)
-    {
-        connectToProducer(); // best-effort; failure just leaves the current buffer and retries next tick
-        return;
-    }
-
     LLShmCommand cmd;
     while (mSub->receive(cmd))
     {
@@ -494,6 +488,39 @@ void LLEmbeddedBrowserTab::update()
                     mIsPlaying = cmd.data[0] != 0;
                 }
                 continue;
+            case kEventFrameDirtyRect: {
+                // Not an event either: kept until the frame it belongs to is read -- see
+                // update() and kEventFrameDirtyRect's own comment in cefshm_protocol.h.
+                std::int64_t frame_id = 0;
+                std::uint32_t x = 0, y = 0, width = 0, height = 0;
+                if (unpack_frame_dirty_rect(cmd.data.data(), cmd.data.size(), frame_id, x, y, width, height) &&
+                    frame_id > 0)
+                {
+                    DirtyRect rect{ x, y, x + width, y + height };
+                    auto found = mFrameDirtyRects.find((std::uint64_t)frame_id);
+                    if (found != mFrameDirtyRects.end() && (rect.mX1 <= rect.mX0 || rect.mY1 <= rect.mY0))
+                    {
+                        rect = found->second; // an empty rect adds nothing
+                    }
+                    else if (found != mFrameDirtyRects.end() && found->second.mX1 > found->second.mX0 &&
+                             found->second.mY1 > found->second.mY0)
+                    {
+                        // A frame whose publish failed was re-sent under the same id.
+                        rect.mX0 = llmin(rect.mX0, found->second.mX0);
+                        rect.mY0 = llmin(rect.mY0, found->second.mY0);
+                        rect.mX1 = llmax(rect.mX1, found->second.mX1);
+                        rect.mY1 = llmax(rect.mY1, found->second.mY1);
+                    }
+                    mFrameDirtyRects[(std::uint64_t)frame_id] = rect;
+                    while (mFrameDirtyRects.size() > kMaxFrameDirtyRects)
+                    {
+                        // Only ever reached if frames stop being read -- forgetting the
+                        // oldest just means that frame gets copied whole.
+                        mFrameDirtyRects.erase(mFrameDirtyRects.begin());
+                    }
+                }
+                continue;
+            }
             default:
                 continue; // not an event opcode this tab understands
         }
@@ -501,6 +528,57 @@ void LLEmbeddedBrowserTab::update()
         LLMutexLock lock(&mPixelMutex);
         mEvents.push_back(event);
     }
+}
+
+bool LLEmbeddedBrowserTab::getFrameDirtyRect(std::uint64_t frame_id, DirtyRect& out_rect) const
+{
+    // Every frame since the last one copied needs its rect: a missing one means the
+    // change it describes is unknown.
+    if (mLastFrameId == 0 || frame_id <= mLastFrameId || frame_id - mLastFrameId > kMaxFrameDirtyRects)
+    {
+        return false;
+    }
+    bool any = false;
+    for (std::uint64_t id = mLastFrameId + 1; id <= frame_id; ++id)
+    {
+        auto found = mFrameDirtyRects.find(id);
+        if (found == mFrameDirtyRects.end())
+        {
+            return false;
+        }
+        if (found->second.mX1 <= found->second.mX0 || found->second.mY1 <= found->second.mY0)
+        {
+            continue; // nothing changed in that frame
+        }
+        if (!any)
+        {
+            out_rect = found->second;
+            any = true;
+        }
+        else
+        {
+            out_rect.mX0 = llmin(out_rect.mX0, found->second.mX0);
+            out_rect.mY0 = llmin(out_rect.mY0, found->second.mY0);
+            out_rect.mX1 = llmax(out_rect.mX1, found->second.mX1);
+            out_rect.mY1 = llmax(out_rect.mY1, found->second.mY1);
+        }
+    }
+    if (!any)
+    {
+        out_rect = DirtyRect{}; // known, and empty
+    }
+    return true;
+}
+
+void LLEmbeddedBrowserTab::update()
+{
+    if (!mSub)
+    {
+        connectToProducer(); // best-effort; failure just leaves the current buffer and retries next tick
+        return;
+    }
+
+    drainCommands();
 
     pumpAudio();
 
@@ -515,6 +593,8 @@ void LLEmbeddedBrowserTab::update()
         mAudioSub.reset(); // the reconnect negotiates capture afresh
         mAudioClaimed.store(false);
         mHasSlotIndex = false; // stale once disconnected -- a reconnect may land on a different slot
+        mLastFrameId = 0; // a reconnect starts from a whole frame -- see getFrameDirtyRect()
+        mFrameDirtyRects.clear();
         if (!mHadDisconnected)
         {
             mHadDisconnected = true;
@@ -530,6 +610,20 @@ void LLEmbeddedBrowserTab::update()
         return; // NoNewFrame/Contended/Throttled/BufferTooSmall -- nothing to display yet
     }
 
+    // Which part of this frame changed since the last one copied (top-down, as the
+    // producer reports it). The producer sends each frame's rect before publishing the
+    // frame, so a rect not drained above can only have arrived since -- drain once more
+    // before giving up and copying the whole frame.
+    DirtyRect dirty{ 0, 0, info.width, info.height };
+    bool partial = getFrameDirtyRect(info.frame_id, dirty);
+    if (!partial && mLastFrameId != 0 && info.frame_id > mLastFrameId)
+    {
+        drainCommands();
+        partial = getFrameDirtyRect(info.frame_id, dirty);
+    }
+    mLastFrameId = info.frame_id;
+    mFrameDirtyRects.erase(mFrameDirtyRects.begin(), mFrameDirtyRects.upper_bound(info.frame_id));
+
     LLMutexLock lock(&mPixelMutex);
     if (info.width != mWidth || info.height != mHeight)
     {
@@ -537,6 +631,23 @@ void LLEmbeddedBrowserTab::update()
         mWidth = info.width;
         mHeight = info.height;
         mPixels = new unsigned char[(size_t)mWidth * mHeight * mDepth];
+        partial = false; // a new buffer has nothing in it to keep
+    }
+
+    if (partial)
+    {
+        dirty.mX0 = llmin(dirty.mX0, mWidth);
+        dirty.mX1 = llmin(dirty.mX1, mWidth);
+        dirty.mY0 = llmin(dirty.mY0, mHeight);
+        dirty.mY1 = llmin(dirty.mY1, mHeight);
+        if (dirty.mX1 <= dirty.mX0 || dirty.mY1 <= dirty.mY0)
+        {
+            return; // nothing changed
+        }
+    }
+    else
+    {
+        dirty = DirtyRect{ 0, 0, mWidth, mHeight };
     }
 
     // CEF's OnPaint (and this whole shm pipeline) hands back top-down rows, but prim-face
@@ -545,11 +656,30 @@ void LLEmbeddedBrowserTab::update()
     // coordinate convention) -- it just trusts mPixels' row order to already match what
     // the CEF media plugin has always supplied for prim faces (bottom-up), so this flips
     // on the way in rather than leaving that to a UV fix that doesn't exist for prims.
+    // Only the changed rows and columns are copied.
     const size_t row_bytes = (size_t)mWidth * mDepth;
+    const size_t x_offset = (size_t)dirty.mX0 * mDepth;
+    const size_t copy_bytes = (size_t)(dirty.mX1 - dirty.mX0) * mDepth;
     const unsigned char* src = frame_buf.data();
-    for (unsigned int y = 0; y < mHeight; ++y)
+    for (unsigned int y = dirty.mY0; y < dirty.mY1; ++y)
     {
-        memcpy(mPixels + (size_t)y * row_bytes, src + (size_t)(mHeight - 1 - y) * row_bytes, row_bytes);
+        memcpy(mPixels + (size_t)(mHeight - 1 - y) * row_bytes + x_offset, src + (size_t)y * row_bytes + x_offset, copy_bytes);
+    }
+
+    // What copyNewPixels() reports, in mPixels' own bottom-up rows, accumulated until it
+    // is next called.
+    const DirtyRect flipped{ dirty.mX0, mHeight - dirty.mY1, dirty.mX1, mHeight - dirty.mY0 };
+    if (mHasNewFrame)
+    {
+        mNewFrameDirty.mX0 = llmin(mNewFrameDirty.mX0, flipped.mX0);
+        mNewFrameDirty.mY0 = llmin(mNewFrameDirty.mY0, flipped.mY0);
+        mNewFrameDirty.mX1 = llmax(mNewFrameDirty.mX1, flipped.mX1);
+        mNewFrameDirty.mY1 = llmax(mNewFrameDirty.mY1, flipped.mY1);
+    }
+    else
+    {
+        mNewFrameDirty = flipped;
+        mHasNewFrame = true;
     }
 }
 
@@ -681,6 +811,37 @@ bool LLEmbeddedBrowserTab::copyPixels(std::vector<unsigned char>& out_pixels, un
     out_width = mWidth;
     out_height = mHeight;
     out_pixels.assign(mPixels, mPixels + (size_t)mWidth * mHeight * mDepth);
+    return true;
+}
+
+bool LLEmbeddedBrowserTab::copyNewPixels(std::vector<unsigned char>& out_pixels, unsigned int& out_width,
+                                         unsigned int& out_height, unsigned int& out_dirty_x, unsigned int& out_dirty_y,
+                                         unsigned int& out_dirty_width, unsigned int& out_dirty_height, bool force)
+{
+    LLMutexLock lock(&mPixelMutex);
+
+    if (!mHasNewFrame && !force)
+    {
+        return false;
+    }
+
+    out_width = mWidth;
+    out_height = mHeight;
+    out_pixels.assign(mPixels, mPixels + (size_t)mWidth * mHeight * mDepth);
+
+    DirtyRect dirty{ 0, 0, mWidth, mHeight };
+    if (mHasNewFrame && !force)
+    {
+        dirty.mX0 = llmin(mNewFrameDirty.mX0, mWidth);
+        dirty.mY0 = llmin(mNewFrameDirty.mY0, mHeight);
+        dirty.mX1 = llmin(mNewFrameDirty.mX1, mWidth);
+        dirty.mY1 = llmin(mNewFrameDirty.mY1, mHeight);
+    }
+    out_dirty_x = dirty.mX0;
+    out_dirty_y = dirty.mY0;
+    out_dirty_width = (dirty.mX1 > dirty.mX0) ? dirty.mX1 - dirty.mX0 : 0;
+    out_dirty_height = (dirty.mY1 > dirty.mY0) ? dirty.mY1 - dirty.mY0 : 0;
+    mHasNewFrame = false;
     return true;
 }
 
@@ -1954,6 +2115,18 @@ const unsigned char* LLEmbeddedBrowser::getPixels(unsigned int id)
         return tab->getPixels();
     }
     return nullptr;
+}
+
+bool LLEmbeddedBrowser::copyNewPixels(unsigned int id, std::vector<unsigned char>& out_pixels, unsigned int& out_width,
+                                      unsigned int& out_height, unsigned int& out_dirty_x, unsigned int& out_dirty_y,
+                                      unsigned int& out_dirty_width, unsigned int& out_dirty_height, bool force)
+{
+    if (auto tab = findTab(id))
+    {
+        return tab->copyNewPixels(out_pixels, out_width, out_height, out_dirty_x, out_dirty_y,
+                                  out_dirty_width, out_dirty_height, force);
+    }
+    return false;
 }
 
 bool LLEmbeddedBrowser::copyPixels(unsigned int id, std::vector<unsigned char>& out_pixels, unsigned int& out_width, unsigned int& out_height)
