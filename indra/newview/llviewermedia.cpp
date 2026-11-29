@@ -2976,6 +2976,11 @@ void LLViewerMediaImpl::updateVolume()
         // only-audible-texture override -- before any global media volume is applied.
         F32 local_volume = mRequestedVolume;
 
+        // Measured now rather than taken from the last priority pass, which runs at
+        // about 4 Hz -- the rolloff (and the audio position) would otherwise step while
+        // the camera moves.
+        updateEarDistance();
+
         if (mProximityCamera > 0)
         {
             static LLCachedControl<F32> media_rolloff_min(gSavedSettings, "MediaRollOffMin");
@@ -5593,8 +5598,6 @@ void LLViewerMediaImpl::calculateInterest()
 
     // Calculate distance from the avatar, for use in the proximity calculation.
     mProximityDistance = 0.0f;
-    mProximityCamera = 0.0f;
-    mEmbeddedBrowserAudioHasPosition = false;
     if(!mObjectList.empty())
     {
         // Just use the first object in the list.  We could go through the list and find the closest object, but this should work well enough.
@@ -5602,34 +5605,17 @@ void LLViewerMediaImpl::calculateInterest()
         LLVOVolume* objp = *iter ;
         llassert_always(objp != NULL) ;
 
-        // The distance calculation is invalid for HUD attachments -- leave both mProximityDistance and mProximityCamera at 0 for them.
+        // The distance calculation is invalid for HUD attachments -- leave mProximityDistance at 0 for them.
         if(!objp->isHUDAttachment())
         {
             LLVector3d obj_global = objp->getPositionGlobal() ;
             LLVector3d agent_global = gAgent.getPositionGlobal() ;
             LLVector3d global_delta = agent_global - obj_global ;
             mProximityDistance = global_delta.magVecSquared();  // use distance-squared because it's cheaper and sorts the same.
-
-            static LLUICachedControl<S32> mEarLocation("MediaSoundsEarLocation", 0);
-            LLVector3d ear_position;
-            switch(mEarLocation)
-            {
-            case 0:
-            default:
-                ear_position = gAgentCamera.getCameraPositionGlobal();
-                break;
-
-            case 1:
-                ear_position = agent_global;
-                break;
-            }
-            LLVector3d camera_delta = ear_position - obj_global;
-            mProximityCamera = camera_delta.magVec();
-
-            mEmbeddedBrowserAudioPositionGlobal = obj_global;
-            mEmbeddedBrowserAudioHasPosition = true;
         }
     }
+
+    updateEarDistance();
 
     if(mNeedsMuteCheck)
     {
@@ -5665,6 +5651,46 @@ void LLViewerMediaImpl::calculateInterest()
 
         mNeedsMuteCheck = false;
     }
+}
+
+void LLViewerMediaImpl::updateEarDistance()
+{
+    mProximityCamera = 0.0f;
+    mEmbeddedBrowserAudioHasPosition = false;
+    if (mObjectList.empty())
+    {
+        return;
+    }
+
+    // The same object calculateInterest() measures from.
+    LLVOVolume* objp = mObjectList.front();
+
+    // The distance calculation is invalid for HUD attachments -- leave mProximityCamera at 0 for them.
+    if (!objp || objp->isHUDAttachment())
+    {
+        return;
+    }
+
+    LLVector3d obj_global = objp->getPositionGlobal();
+
+    static LLUICachedControl<S32> ear_location("MediaSoundsEarLocation", 0);
+    LLVector3d ear_position;
+    switch (ear_location)
+    {
+    case 0:
+    default:
+        ear_position = gAgentCamera.getCameraPositionGlobal();
+        break;
+
+    case 1:
+        ear_position = gAgent.getPositionGlobal();
+        break;
+    }
+    LLVector3d camera_delta = ear_position - obj_global;
+    mProximityCamera = camera_delta.magVec();
+
+    mEmbeddedBrowserAudioPositionGlobal = obj_global;
+    mEmbeddedBrowserAudioHasPosition = true;
 }
 
 F64 LLViewerMediaImpl::getApproximateTextureInterest()

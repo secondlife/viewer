@@ -482,6 +482,10 @@ public:
     void calculateInterest();
     F64 getInterest() const { return mInterest; };
     F64 getApproximateTextureInterest();
+    // Distance from the ear position (MediaSoundsEarLocation) to this media's object, into
+    // mProximityCamera, and that object's position for spatial audio. Called by
+    // calculateInterest() and every frame by updateVolume().
+    void updateEarDistance();
     S32 getProximity() const { return mProximity; };
     F64 getProximityDistance() const { return mProximityDistance; };
 
@@ -604,7 +608,7 @@ private:
     std::atomic<bool> mEmbeddedBrowserAudioCaptured{false};
     // Rate-limits updateVolume()'s periodic MediaAudio diagnostic line.
     LLFrameTimer mEmbeddedBrowserAudioLogTimer;
-    // Where mEmbeddedBrowserAudio should sound from, refreshed by calculateInterest() from
+    // Where mEmbeddedBrowserAudio should sound from, refreshed by updateEarDistance() from
     // the same object it measures mProximityCamera against -- so panning and distance
     // falloff always agree. False when there's no such object, or it's a HUD attachment
     // (no meaningful world position); the stream then plays from the listener instead.
