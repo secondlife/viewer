@@ -284,6 +284,10 @@ public:
     bool canNavigateBack();
     std::string getMediaURL() const { return mMediaURL; }
     std::string getCurrentMediaURL();
+    // Whether an embedded-browser URL change happened shortly after the user interacted
+    // with this media or navigated it from the Viewer (see mLastUserInputTime), and so
+    // may be reported to the simulator -- see updateEmbeddedBrowserEvents().
+    bool isUserInitiatedNavigation() const;
     std::string getHomeURL() { return mHomeURL; }
     std::string getMediaEntryURL() { return mMediaEntryURL; }
     void setHomeURL(const std::string& home_url, const std::string& mime_type = LLStringUtil::null) { mHomeURL = home_url; mHomeMimeType = mime_type;};
@@ -715,6 +719,11 @@ private:
     LLPluginClassMedia::EPriority mPriority;
     bool mNavigateRediscoverType;
     bool mNavigateServerRequest;
+    // When the user last clicked or typed into this media, and last navigated it from
+    // the Viewer's own controls (address bar, back, forward, reload, home) -- see
+    // isUserInitiatedNavigation(). Forgotten by a server-directed navigateTo().
+    F64 mLastUserInputTime = -1000.0;
+    F64 mLastUserNavigateTime = -1000.0;
     bool mMediaSourceFailed;
     // Debounces LLEmbeddedBrowserEventType::ProducerDisconnected -- see
     // EMBEDDED_BROWSER_DISCONNECT_GRACE_PERIOD's own comment in llviewermedia.cpp.

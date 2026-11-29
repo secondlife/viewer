@@ -872,6 +872,33 @@ static const F32 EMBEDDED_BROWSER_RENDER_RATE_DEMOTION_GRACE_PERIOD = 2.0f;
 // sending (below the deadband) and leave a permanent faint trickle of audio.
 static const F32 EMBEDDED_BROWSER_VOLUME_EPSILON = 0.01f;
 
+// How long after the user clicks or types into an embedded-browser media, or navigates it
+// from the Viewer's controls, a URL change still counts as one the user made -- see
+// LLViewerMediaImpl::isUserInitiatedNavigation(). Long enough for a slow page load
+// after a click.
+static const F64 EMBEDDED_BROWSER_USER_NAVIGATION_TIME = 10.0;
+
+// URLs of the browser's own pages (error pages, blank pages, page-made data:/blob: URLs)
+// mean nothing to other residents' Viewers and are never reported to the simulator as a
+// face's current URL.
+static bool isBrowserInternalURL(const std::string& url)
+{
+    static const char* const internal_schemes[] = { "about:", "data:", "blob:", "javascript:", "chrome:",
+                                                    "chrome-error:", "chrome-extension:", "devtools:",
+                                                    "view-source:", "file:" };
+    std::string prefix = url.substr(0, 24);
+    LLStringUtil::trimHead(prefix);
+    LLStringUtil::toLower(prefix);
+    for (const char* scheme : internal_schemes)
+    {
+        if (prefix.rfind(scheme, 0) == 0)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
 // Hands a tab's captured audio (see LLEmbeddedBrowserAudioSink) straight to its Viewer-side
 // stream -- called on the tab's own update thread, which LLStreamedAudioSource::pushPCM()
 // is built to accept.
@@ -3172,6 +3199,7 @@ void LLViewerMediaImpl::setPageZoomFactor( double factor )
 //////////////////////////////////////////////////////////////////////////////////////////
 void LLViewerMediaImpl::mouseDown(S32 x, S32 y, MASK mask, S32 button)
 {
+    mLastUserInputTime = LLFrameTimer::getElapsedSeconds(); // see isUserInitiatedNavigation()
     scaleMouse(&x, &y);
     mLastMouseX = x;
     mLastMouseY = y;
@@ -3210,6 +3238,7 @@ void LLViewerMediaImpl::mouseDown(S32 x, S32 y, MASK mask, S32 button)
 //////////////////////////////////////////////////////////////////////////////////////////
 void LLViewerMediaImpl::mouseUp(S32 x, S32 y, MASK mask, S32 button)
 {
+    mLastUserInputTime = LLFrameTimer::getElapsedSeconds(); // see isUserInitiatedNavigation()
     scaleMouse(&x, &y);
     mLastMouseX = x;
     mLastMouseY = y;
@@ -3344,6 +3373,7 @@ void LLViewerMediaImpl::mouseDoubleClick(const LLVector2& texture_coords, MASK m
 //////////////////////////////////////////////////////////////////////////////////////////
 void LLViewerMediaImpl::mouseDoubleClick(S32 x, S32 y, MASK mask, S32 button)
 {
+    mLastUserInputTime = LLFrameTimer::getElapsedSeconds(); // see isUserInitiatedNavigation()
     scaleMouse(&x, &y);
     mLastMouseX = x;
     mLastMouseY = y;
@@ -3533,6 +3563,7 @@ const std::string& LLViewerMediaImpl::getName() const
 //////////////////////////////////////////////////////////////////////////////////////////
 void LLViewerMediaImpl::navigateBack()
 {
+    mLastUserNavigateTime = LLFrameTimer::getElapsedSeconds(); // see isUserInitiatedNavigation()
     if (mMediaSource)
     {
         mMediaSource->browse_back();
@@ -3546,6 +3577,7 @@ void LLViewerMediaImpl::navigateBack()
 //////////////////////////////////////////////////////////////////////////////////////////
 void LLViewerMediaImpl::navigateForward()
 {
+    mLastUserNavigateTime = LLFrameTimer::getElapsedSeconds(); // see isUserInitiatedNavigation()
     if (mMediaSource)
     {
         mMediaSource->browse_forward();
@@ -3559,6 +3591,7 @@ void LLViewerMediaImpl::navigateForward()
 //////////////////////////////////////////////////////////////////////////////////////////
 void LLViewerMediaImpl::navigateReload()
 {
+    mLastUserNavigateTime = LLFrameTimer::getElapsedSeconds(); // see isUserInitiatedNavigation()
     if (mMediaSource)
     {
         // ignore_cache = true: a hard refresh, matching what every reload call site in the
@@ -3573,6 +3606,14 @@ void LLViewerMediaImpl::navigateReload()
     {
         navigateTo(getCurrentMediaURL(), "", true, false);
     }
+}
+
+//////////////////////////////////////////////////////////////////////////////////////////
+bool LLViewerMediaImpl::isUserInitiatedNavigation() const
+{
+    const F64 now = LLFrameTimer::getElapsedSeconds();
+    return (now - mLastUserNavigateTime < EMBEDDED_BROWSER_USER_NAVIGATION_TIME) ||
+           (now - mLastUserInputTime < EMBEDDED_BROWSER_USER_NAVIGATION_TIME);
 }
 
 //////////////////////////////////////////////////////////////////////////////////////////
@@ -3627,6 +3668,20 @@ void LLViewerMediaImpl::navigateTo(const std::string& url, const std::string& mi
 
     // and if this was a server request, the navigate on load will also need to be one.
     mNavigateServerRequest = server_request;
+
+    // See isUserInitiatedNavigation(): a navigate the simulator asked for (someone else
+    // changed this face's URL, or the media is being loaded from its media data) is not
+    // the user's, whatever they clicked just before; anything else came from the Viewer's
+    // own controls (address bar, home, focusing media that has no page yet).
+    if (server_request)
+    {
+        mLastUserInputTime = -1000.0;
+        mLastUserNavigateTime = -1000.0;
+    }
+    else
+    {
+        mLastUserNavigateTime = LLFrameTimer::getElapsedSeconds();
+    }
 
     // An explicit navigate resets the "failed" flag.
     mMediaSourceFailed = false;
@@ -3893,6 +3948,7 @@ void LLViewerMediaImpl::navigateStop()
 bool LLViewerMediaImpl::handleKeyHere(KEY key, MASK mask)
 {
     bool result = false;
+    mLastUserInputTime = LLFrameTimer::getElapsedSeconds(); // see isUserInitiatedNavigation()
 
     if (mMediaSource || mUseEmbeddedBrowser)
     {
@@ -3997,6 +4053,7 @@ bool LLViewerMediaImpl::handleKeyUpHere(KEY key, MASK mask)
 bool LLViewerMediaImpl::handleUnicodeCharHere(llwchar uni_char)
 {
     bool result = false;
+    mLastUserInputTime = LLFrameTimer::getElapsedSeconds(); // see isUserInitiatedNavigation()
 
     if (mMediaSource || mUseEmbeddedBrowser)
     {
@@ -4751,7 +4808,19 @@ void LLViewerMediaImpl::updateEmbeddedBrowserEvents()
                 // mediaNavigated() directly instead of trying to route through that
                 // plugin-shaped state machine -- its body only ever uses impl/
                 // new_location, never the plugin pointer, so nullptr is safe here.
-                if (url_changed)
+                //
+                // Only for a URL change the user made, though: every Viewer that has this
+                // media loaded sees the same URL changes, and the legacy path's mNavState
+                // only ever reported the first location change of a navigation that wasn't
+                // server-directed. Without that, every bystander's Viewer sent the page's
+                // own script redirects, ad rotations and error pages to the simulator as
+                // the face's URL, echoed back URLs the simulator itself had just sent
+                // (navigateTo() clears mCurrentMediaURL, so even the server-directed load
+                // counts as a change), and for a bystander without interact permission a
+                // home/current URL that redirects bounced back and reloaded in a loop
+                // (mediaNavigated() -> mediaNavigateBounceBack() -> navigateTo() ->
+                // redirect -> AddressChanged again).
+                if (url_changed && isUserInitiatedNavigation() && !isBrowserInternalURL(mCurrentMediaURL))
                 {
                     for (LLVOVolume* obj : mObjectList)
                     {
