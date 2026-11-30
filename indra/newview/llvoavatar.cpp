@@ -2333,6 +2333,7 @@ void LLVOAvatar::resetSkeleton(bool reset_animations)
         updateMeshVisibility();
     }
     updateVisualParams();
+    mBakedDensityFrame = 0;
 
     // Restore attachment pos overrides
     updateAttachmentOverrides();
@@ -5044,6 +5045,7 @@ void LLVOAvatar::postPelvisSetRecalc()
 {
     mRoot->updateWorldMatrixChildren();
     computeBodySize();
+    mBakedDensityFrame = 0;
     dirtyMesh(2);
 }
 //------------------------------------------------------------------------
@@ -5910,22 +5912,37 @@ void LLVOAvatar::addBakedTextureStats( LLViewerFetchedTexture* imagep, F32 pixel
     updateBakedDensities();
     const S32 bi = (S32)baked_index;
     const bool valid = bi >= 0 && bi < (S32)BAKED_NUM_INDICES;
+
+    U32 seen_frame = 0;
+    LLSpatialGroup* group = nullptr;
+
+    if (mDrawable)
+    {
+        group = mDrawable->getSpatialGroup();
+    }
+
+    if (group)
+    {
+        seen_frame = group->mWorldSeenFrame;
+    }
+
     imagep->setBakeStreamInputs(valid ? mBakedDensity[bi] : 0.f,
                                 llmax(texel_area_ratio, 0.f),
                                 valid ? mBakedWorldArea[bi] : 0.f,
                                 mDrawable ? mDrawable->mDistanceWRTCamera : 0.f,
-                                isSelf());
+                                isSelf(),
+                                seen_frame);
     imagep->setBoostLevel(boost_level);
 }
 
 void LLVOAvatar::updateBakedDensities()
 {
-    const U32 now = LLFrameTimer::getFrameCount();
-    if (mBakedDensityFrame != 0 && now - mBakedDensityFrame < 128)
+    if (mBakedDensityFrame != 0)
     {
         return;
     }
-    mBakedDensityFrame = now;
+
+    mBakedDensityFrame = LLFrameTimer::getFrameCount();
 
     F32 min_z = F32_MAX;
     F32 max_z = -F32_MAX;
@@ -5936,7 +5953,7 @@ void LLVOAvatar::updateBakedDensities()
         for (LLAvatarJointMesh* jm : mBakedTextureDatas[i].mJointMeshes)
         {
             LLPolyMesh* mesh = jm ? jm->getMesh() : nullptr;
-            if (!mesh || !mesh->getCoords() || !mesh->getTexCoords())
+            if (!mesh || mesh->isLOD() || !mesh->getCoords() || !mesh->getTexCoords())
             {
                 continue;
             }
@@ -6211,7 +6228,13 @@ bool LLVOAvatar::processSingleAnimationStateChange( const LLUUID& anim_id, bool 
     // keep appearances in sync, but not so often that animations
     // cause constant jiggling of the body or camera. Possible
     // compromise is to do it on animation changes:
+    const LLVector3 previous_body_size = mBodySize;
     computeBodySize();
+
+    if (mBodySize != previous_body_size)
+    {
+        mBakedDensityFrame = 0;
+    }
 
     bool result = false;
 
@@ -7335,6 +7358,7 @@ void LLVOAvatar::updateVisualParams()
 
     if (mLastSkeletonSerialNum != mSkeletonSerialNum)
     {
+        mBakedDensityFrame = 0;
         computeBodySize();
         mLastSkeletonSerialNum = mSkeletonSerialNum;
         mRoot->updateWorldMatrixChildren();
@@ -10027,6 +10051,7 @@ void LLVOAvatar::applyParsedAppearanceMessage(LLAppearanceMessageContents& conte
                 startAppearanceAnimation();
             }
             updateVisualParams();
+            mBakedDensityFrame = 0;
 
             ESex new_sex = getSex();
             if( old_sex != new_sex )

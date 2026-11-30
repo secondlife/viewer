@@ -2512,11 +2512,26 @@ void LLVOAvatarSelf::addLocalTextureStats( ETextureIndex type, LLViewerFetchedTe
             updateBakedDensities();
             const S32 bi = (S32)baked_index;
             const bool valid = bi >= 0 && bi < (S32)BAKED_NUM_INDICES;
+
+            U32 seen_frame = 0;
+            LLSpatialGroup* group = nullptr;
+
+            if (mDrawable)
+            {
+                group = mDrawable->getSpatialGroup();
+            }
+
+            if (group)
+            {
+                seen_frame = group->mWorldSeenFrame;
+            }
+
             imagep->setBakeStreamInputs(valid ? mBakedDensity[bi] : 0.f,
                                         llmax(texel_area_ratio, 0.f),
                                         valid ? mBakedWorldArea[bi] : 0.f,
                                         mDrawable ? mDrawable->mDistanceWRTCamera : 0.f,
-                                        true);
+                                        true,
+                                        seen_frame);
             imagep->setBoostLevel(getAvatarBoostLevel());
             if (imagep->getDiscardLevel() < 0)
             {

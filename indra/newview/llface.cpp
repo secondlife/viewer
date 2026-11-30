@@ -180,6 +180,9 @@ void LLFace::init(LLDrawable* drawablep, LLViewerObject* objp)
     }
     mPriorityClass = 0;
     mLastTextureUpdate = 0;
+    mSeenFrame = 0;
+    mUnloadRate = 0.f;
+    mStreamCoverage = 0.f;
 }
 
 void LLFace::destroy()

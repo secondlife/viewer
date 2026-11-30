@@ -76,20 +76,6 @@ void LLFetchedGLTFMaterial::bind(LLViewerTexture* media_tex)
     LLViewerTexture* baseColorTex = media_tex ? media_tex : mBaseColorTexture;
     LLViewerTexture* emissiveTex = media_tex ? media_tex : mEmissiveTexture;
 
-    if (media_tex)
-    {
-        // Media hides these but they stay registered for coverage. Stamp them so
-        // the GC doesn't coarsen/refetch them while the media is playing.
-        if (mBaseColorTexture.notNull())
-        {
-            if (LLImageGL* gl_tex = mBaseColorTexture->getGLTexture()) { gl_tex->stampBound(); }
-        }
-        if (mEmissiveTexture.notNull())
-        {
-            if (LLImageGL* gl_tex = mEmissiveTexture->getGLTexture()) { gl_tex->stampBound(); }
-        }
-    }
-
     if (!LLPipeline::sShadowRender || (mAlphaMode == LLGLTFMaterial::ALPHA_MODE_MASK))
     {
         if (mAlphaMode == LLGLTFMaterial::ALPHA_MODE_MASK)
@@ -140,15 +126,6 @@ void LLFetchedGLTFMaterial::bind(LLViewerTexture* media_tex)
     else
     {
         shader->bindTexture(LLShaderMgr::BUMP_MAP, LLViewerFetchedTexture::sFlatNormalImagep);
-        if (mNormalTexture.notNull())
-        {
-            // In use, just not loaded yet - stamp it so the GC doesn't treat
-            // it as unseen and pin it deep before its first real bind.
-            if (LLImageGL* gl_tex = mNormalTexture->getGLTexture())
-            {
-                gl_tex->stampBound();
-            }
-        }
     }
 
     F32 normal_packed[8];

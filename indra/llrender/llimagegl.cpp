@@ -168,7 +168,6 @@ U64 LLImageGL::getTextureBytesAllocated()
 
 U32 LLImageGL::sUniqueCount             = 0;
 std::atomic<U32> LLImageGL::sOOMErrorCount(0);
-thread_local bool LLImageGL::sStampBindFrame = true;
 U32 LLImageGL::sBindCount               = 0;
 S32 LLImageGL::sCount                   = 0;
 
@@ -723,10 +722,7 @@ void LLImageGL::dump()
 //----------------------------------------------------------------------------
 void LLImageGL::forceUpdateBindStats(void) const
 {
-    // Intentionally a no-op: mLastBindTime is written only by real bind
-    // paths so the staleness signal reflects actual GPU use. Callers that
-    // still invoke this (avatar "keep alive" sites, deleted-texture
-    // fallback) no longer falsely refresh staleness.
+    mLastBindTime = sLastFrameTime;
 }
 
 bool LLImageGL::updateBindStats() const
@@ -785,7 +781,6 @@ void LLImageGL::setImage(const LLImageRaw* imageraw)
 bool LLImageGL::setImage(const U8* data_in, bool data_hasmips /* = false */, S32 usename /* = 0 */)
 {
     LL_PROFILE_ZONE_SCOPED_CATEGORY_TEXTURE;
-    LLImageGLStampBypass no_stamp; // upload binds are not visibility
 
     const bool is_compressed = isCompressed();
 
@@ -1673,7 +1668,6 @@ bool LLImageGL::createGLTexture(S32 discard_level, const U8* data_in, bool data_
     LL_PROFILE_ZONE_SCOPED_CATEGORY_TEXTURE;
     LL_PROFILE_GPU_ZONE("createGLTexture");
     checkActiveThread();
-    LLImageGLStampBypass no_stamp; // creation binds are not visibility
 
     bool main_thread = on_main_thread();
 
@@ -2097,25 +2091,6 @@ S32 LLImageGL::dimDerivedMaxDiscard(S32 width, S32 height)
     // max(w,h) - min() caps short on rectangular textures
     // (1024x512 reaches 1x1 at discard 10, not 9).
     return (S32)floorf(log2f((F32)llmax(width, height)));
-}
-
-void LLImageGL::stampBound() const
-{
-    // Both stamps skip same-frame re-binds (bindFast runs per draw). They dedupe
-    // separately, so a non-camera pass touching the time stamp first doesn't stop
-    // a real camera bind from setting the frame stamp later the same frame.
-    if (mLastBindTime != sLastFrameTime)
-    {
-        mLastBindTime = sLastFrameTime;
-    }
-    if (sStampBindFrame)
-    {
-        const U32 frame = LLFrameTimer::getFrameCount();
-        if (mLastBindFrame != frame)
-        {
-            mLastBindFrame = frame;
-        }
-    }
 }
 
 S64 LLImageGL::getBytes(S32 discard_level) const
@@ -2635,12 +2610,6 @@ void LLImageGL::resetCurTexSizebar()
 bool LLImageGL::scaleDown(S32 desired_discard)
 {
     LL_PROFILE_ZONE_SCOPED_CATEGORY_TEXTURE;
-
-    // Don't let eviction re-arm the GC: the glGenerateMipmap re-bind below would
-    // otherwise stamp mLastBindFrame, so the next computeDesiredDiscard treats the
-    // just-evicted texture as freshly drawn, un-floors it, and re-fetches - the
-    // evict/refetch oscillation.
-    LLImageGLStampBypass no_stamp;
 
     if (mTarget != GL_TEXTURE_2D
         || mFormatInternal == -1 // not initialized

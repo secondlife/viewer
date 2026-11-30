@@ -151,13 +151,14 @@ public:
     F32 getChannelTppHigh(S32 bucket) const { return (bucket >= 0 && bucket < 4) ? mChannelTppHigh[bucket] : 0.f; }
 
     // avatars stamp face-equivalent streaming inputs for zero-face textures
-    void setBakeStreamInputs(F32 uv_density, F32 repeat, F32 area, F32 distance, bool is_self)
+    void setBakeStreamInputs(F32 uv_density, F32 repeat, F32 area, F32 distance, bool is_self, U32 seen_frame)
     {
         mBakeUVDensity = uv_density;
         mBakeRepeat = repeat;
         mBakeArea = area;
         mBakeDistance = distance;
         mBakeIsSelf = is_self;
+        mBakeSeenFrame = seen_frame;
     }
 
     LLFrameTimer* getLastReferencedTimer() { return &mLastReferencedTimer; }
@@ -232,6 +233,7 @@ protected:
     F32 mBakeArea = 0.f;
     F32 mBakeDistance = 0.f;
     bool mBakeIsSelf = false;
+    U32 mBakeSeenFrame = 0;
 
     // Any face using this texture projects onto the screen (published alongside
     // the coverage above). Selects the fetch-priority band in updateFetch.
@@ -248,14 +250,12 @@ protected:
     // off-screen unload falloff in computeDesiredDiscard.
     F32 mBehindness = 0.f;
 
-    // Unload ramp rate multiplier published by the sweep from cull reason
-    // (occluded = fastest, behindness taper otherwise); 0 = protected.
+    // Unload ramp pace published by the sweep from cull reason (occluded =
+    // fastest, behindness taper otherwise); 0 = protected.
     F32 mUnloadRate = 0.f;
 
-    // Last frame any measured face's object reported visible per the renderer's
-    // cull verdict (frustum + occlusion queries); stamped by the coverage sweep
-    // and anchored at GL-texture creation; the staleness clock for the occlusion
-    // GC. 0 = never.
+    // Last frame the main camera's cull saw a use of this texture (via spatial
+    // groups), anchored at creation; the unload ramp's clock. 0 = never.
     mutable U32 mLastVisibleFrame = 0;
 
     // Last frame the coverage sweep produced a real measurement for this

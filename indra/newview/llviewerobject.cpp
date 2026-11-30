@@ -5621,7 +5621,6 @@ void LLViewerObject::changeTEImage(S32 index, LLViewerTexture* new_image)
                 && facep->getTexture(LLRender::DIFFUSE_MAP) == mTEImages[index].get())
             {
                 facep->setTexture(LLRender::DIFFUSE_MAP, new_image);
-                facep->dirtyTexture();
             }
         }
     }

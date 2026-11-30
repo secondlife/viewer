@@ -3260,6 +3260,10 @@ void LLPipeline::stateSort(LLCamera& camera, LLCullResult &result)
     //LLVertexBuffer::unbind();
 
     grabReferences(result);
+
+    const bool world_seen = LLViewerCamera::sCurCameraID == LLViewerCamera::CAMERA_WORLD && !gCubeSnapshot && !sShadowRender && !sImpostorRender && !sRenderingHUDs;
+    const U32 seen_frame = LLFrameTimer::getFrameCount();
+
     for (LLCullResult::sg_iterator iter = sCull->beginDrawableGroups(); iter != sCull->endDrawableGroups(); ++iter)
     {
         LLSpatialGroup* group = *iter;
@@ -3275,6 +3279,12 @@ void LLPipeline::stateSort(LLCamera& camera, LLCullResult &result)
         else
         {
             group->setVisible();
+
+            if (world_seen)
+            {
+                group->mWorldSeenFrame = seen_frame;
+            }
+
             for (LLSpatialGroup::element_iter i = group->getDataBegin(); i != group->getDataEnd(); ++i)
             {
                 LLDrawable* drawablep = (LLDrawable*)(*i)->getDrawable();
@@ -3338,6 +3348,12 @@ void LLPipeline::stateSort(LLCamera& camera, LLCullResult &result)
         else
         {
             group->setVisible();
+
+            if (world_seen)
+            {
+                group->mWorldSeenFrame = seen_frame;
+            }
+
             stateSort(group, camera);
 
             { //rebuild mesh as soon as we know it's visible
@@ -10509,9 +10525,6 @@ void LLPipeline::renderShadow(const glm::mat4& view, const glm::mat4& proj, LLCa
     LL_PROFILE_GPU_ZONE("renderShadow");
 
     LLPipeline::sShadowRender = true;
-    // Shadow binds aren't visibility. RAII (not a hardcoded restore) so a shadow
-    // pass nested in a probe render doesn't re-enable stamping for the rest of it.
-    LLImageGLStampBypass stamp_bypass;
 
     U32 draw_calls_start = LLRenderPass::sDrawCalls;
 
@@ -12020,9 +12033,6 @@ void LLPipeline::generateImpostor(LLVOAvatar* avatar, bool preview_avatar, bool 
 
     sShadowRender = true;
     sImpostorRender = true;
-    // Impostor binds aren't visibility. RAII so the nested shadow pass can't
-    // re-enable stamping mid-render.
-    LLImageGLStampBypass stamp_bypass;
 
     LLViewerCamera* viewer_camera = LLViewerCamera::getInstance();
 

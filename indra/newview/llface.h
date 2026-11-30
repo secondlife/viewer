@@ -300,6 +300,10 @@ public:
     // on this face. 0 = degenerate / not measured. See
     // update_face_stream_vsize in llviewertexturelist.cpp.
     F32 mStreamTPP[LLRender::NUM_TEXTURE_CHANNELS] = {};
+    // Refreshed with mStreamTPP: world-seen frame, unload rate, window-clamped footprint px^2.
+    U32 mSeenFrame = 0;
+    F32 mUnloadRate = 0.f;
+    F32 mStreamCoverage = 0.f;
 
 private:
     LLPointer<LLVertexBuffer> mVertexBuffer;

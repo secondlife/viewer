@@ -970,8 +970,9 @@ void LLViewerTextureList::clearFetchingRequests()
 
 extern bool gCubeSnapshot;
 
-// Refresh a face's cached per-channel streaming demand (face->mStreamTPP,
-// image-widths per screen pixel). This is the content density (UV per meter,
+// Refresh a face's cached streaming state: per-channel demand (face->mStreamTPP,
+// image-widths per screen pixel, distance falloff folded in), seen frame, unload
+// rate and coverage. The demand is the content density (UV per meter,
 // with each channel's own repeat source) over pixels per meter at the face's
 // nearest point, computed ONCE per face per update cadence and shared by every
 // texture registered on the face. Doing the material/transform pointer chases
@@ -1070,6 +1071,68 @@ static void update_face_stream_vsize(LLFace* face)
     // computeDesiredDiscard (they're unknown until the first decode).
     F32 tpp_unit = uv_per_m / ppm;
 
+    face->mSeenFrame = 0;
+    LLDrawable* drawablep = face->getDrawable();
+
+    if (drawablep)
+    {
+        LLSpatialGroup* group = drawablep->getSpatialGroup();
+
+        if (group)
+        {
+            face->mSeenFrame = group->mWorldSeenFrame;
+        }
+    }
+
+    static LLCachedControl<F32> unload_bias(gSavedSettings, "TextureOffscreenUnloadBias", 1.0f);
+    static LLCachedControl<F32> edge_slowdown(gSavedSettings, "TextureUnloadEdgeSlowdown", 4.0f);
+    static LLCachedControl<F32> occl_boost(gSavedSettings, "TextureOcclusionUnloadBoost", 2.0f);
+    const F32 rate_floor = 1.f / llmax((F32)edge_slowdown, 1.f);
+    face->mUnloadRate = rate_floor;
+
+    if (face->mBehindness > 0.f)
+    {
+        F32 behind_norm = 1.f;
+
+        if ((F32)unload_bias > 0.f)
+        {
+            behind_norm = llclamp(face->mBehindness / (F32)unload_bias, 0.f, 1.f);
+        }
+
+        face->mUnloadRate = rate_floor + (1.f - rate_floor) * behind_norm;
+    }
+    else if (LLFrameTimer::getFrameCount() - face->mSeenFrame > 1)
+    {
+        // updateImages runs before the main stateSort, so a seen face's stamp is now-1.
+        face->mUnloadRate = llmax((F32)occl_boost, rate_floor);
+    }
+
+    const S32 priority_class = llclamp((S32)face->mPriorityClass, 0, (S32)LLViewerTexture::PRIORITY_CLASS_COUNT - 1);
+    const F32 near_ratio = LLViewerTexture::sEffNearRatio[priority_class];
+    const F32 far_ratio = llclamp(LLViewerTexture::sEffFarRatio[priority_class], 0.0001f, llmax(near_ratio, 0.0001f));
+    F32 falloff_scale = 1.f;
+
+    if (far_ratio < near_ratio)
+    {
+        F32 falloff_exponent = llclamp(LLViewerTexture::sEffFalloffExponent[priority_class], 0.0001f, 8.f);
+        F32 distance_fraction = llclampf(face->mDistanceToCamera / llmax(gAgentCamera.mDrawDistance, 1.f));
+        F32 ratio_at_distance = near_ratio + (far_ratio - near_ratio) * powf(distance_fraction, falloff_exponent);
+        falloff_scale = near_ratio / llmax(ratio_at_distance, 0.0001f);
+    }
+
+    const LLVector4a* coverage_extents = face->mExtents;
+
+    if (face->isState(LLFace::RIGGED))
+    {
+        coverage_extents = face->mRiggedExtents;
+    }
+
+    LLVector4a coverage_diagonal;
+    coverage_diagonal.setSub(coverage_extents[1], coverage_extents[0]);
+    F32 longest_extent = llmax(coverage_diagonal[0], llmax(coverage_diagonal[1], coverage_diagonal[2]));
+    F32 footprint = longest_extent * ppm;
+    face->mStreamCoverage = llmin(footprint * footprint, LLViewerTexture::sWindowPixelArea);
+
     S32 te_offset = face->getTEOffset();  // offset is -1 if not inited
     const LLTextureEntry* te = (te_offset < 0 || te_offset >= objp->getNumTEs()) ? nullptr : objp->getTE(te_offset);
 
@@ -1167,7 +1230,7 @@ static void update_face_stream_vsize(LLFace* face)
         // Measured-zero floors sharp; must never collide with 0 = "skip".
         linear_repeat = llmax(linear_repeat, MIN_LINEAR_REPEAT);
 
-        face->mStreamTPP[ch] = tpp_unit * linear_repeat / boost_linear;
+        face->mStreamTPP[ch] = tpp_unit * linear_repeat / boost_linear * falloff_scale;
     }
 }
 
@@ -1225,13 +1288,8 @@ void LLViewerTextureList::updateImageDecodePriority(LLViewerFetchedTexture* imag
         bool on_screen = false;   // any face's projected disc overlaps the screen
         bool any_face = false;
         F32 min_behindness = FLT_MAX; // least-behind (most on-screen) use across faces
-        bool any_visible = false; // any measured face's object is visible or merely frustum-culled (only occlusion stalls the GC clock)
         F32 unload_rate = FLT_MAX;    // min across faces: most protective use paces the unload ramp
-        static LLCachedControl<F32> unload_bias(gSavedSettings, "TextureOffscreenUnloadBias", 1.0f);
-        static LLCachedControl<F32> edge_slowdown(gSavedSettings, "TextureUnloadEdgeSlowdown", 4.0f);
-        static LLCachedControl<F32> occl_boost(gSavedSettings, "TextureOcclusionUnloadBoost", 2.0f);
-        const F32 rate_floor = 1.f / llmax((F32)edge_slowdown, 1.f);
-
+        U32 seen = 0;
 
         U32 face_count = 0;
         const U32 max_faces_to_check = 1024;
@@ -1265,9 +1323,6 @@ void LLViewerTextureList::updateImageDecodePriority(LLViewerFetchedTexture* imag
                 }
             }
             max_coverage = (F32)MAX_IMAGE_AREA;
-            // Used in too many places to scan - treat as visible so the GC clock
-            // keeps advancing (same full-screen reasoning as the coverage above).
-            any_visible = true;
         }
         else
         {
@@ -1310,47 +1365,12 @@ void LLViewerTextureList::updateImageDecodePriority(LLViewerFetchedTexture* imag
 
                     const S32 fc = llclamp((S32)face->mPriorityClass, 0, (S32)LLViewerTexture::PRIORITY_CLASS_COUNT - 1);
                     prio = llmax(prio, (U8)fc);
-                    if (falloff_active_c[fc])
-                    {
-                        F32 t = llclampf(face->mDistanceToCamera * inv_draw_distance);
-                        F32 r_dist = r_near_c[fc] + (r_far_c[fc] - r_near_c[fc]) * powf(t, falloff_exp_c[fc]);
-                        tpp *= r_near_c[fc] / llmax(r_dist, 0.0001f);
-                    }
 
                     any_face = true;
                     on_screen = on_screen || face->mInFrustum;
                     min_behindness = llmin(min_behindness, face->mBehindness);
-
-                    // GC clock: the world camera's occlusion verdict is the
-                    // only input. The drawable cull stamp is pass-agnostic
-                    // (shadow/probe culls write it too) and must not drive
-                    // residency; the occlusion slot is world-pure. Out of
-                    // frustum the flag is frozen, so those faces always count
-                    // visible - the unload ramp owns them.
-                    LLDrawable* drawablep = face->getDrawable();
-                    bool visible;
-                    F32 face_rate;
-                    if (face->mBehindness > 0.f)
-                    {
-                        visible = true;   // out of frustum - unload ramp territory
-                        // frustum-cull tier: rate tapers from base (dead behind)
-                        // down to the edge floor
-                        F32 behind_norm = ((F32)unload_bias > 0.f)
-                            ? llclamp(face->mBehindness / (F32)unload_bias, 0.f, 1.f) : 1.f;
-                        face_rate = rate_floor + (1.f - rate_floor) * behind_norm;
-                    }
-                    else
-                    {
-                        LLSpatialGroup* group = drawablep ? drawablep->getSpatialGroup() : nullptr;
-                        bool occluded = LLPipeline::sUseOcclusion > 1 && group &&
-                                        group->isOcclusionState(LLSpatialGroup::OCCLUDED);
-                        visible = !occluded;
-                        // occlusion-cull tier is the fastest; a drawn face's floor
-                        // rate is moot - its binds reset the ramp clock every frame
-                        face_rate = occluded ? llmax((F32)occl_boost, rate_floor) : rate_floor;
-                    }
-                    any_visible = any_visible || visible;
-                    unload_rate = llmin(unload_rate, face_rate);
+                    seen = llmax(seen, face->mSeenFrame);
+                    unload_rate = llmin(unload_rate, face->mUnloadRate);
 
                     if (bucket >= 0 && bucket < 4)
                     {
@@ -1358,18 +1378,7 @@ void LLViewerTextureList::updateImageDecodePriority(LLViewerFetchedTexture* imag
                         channel_tpp_high[bucket] = llmax(channel_tpp_high[bucket], tpp);
                     }
 
-                    // Fetch-ordering feed (px^2, big-and-near loads first):
-                    // window-clamped geometric footprint. The clamp keeps this
-                    // well under sMaxVirtualSize so the on/off-screen priority
-                    // tiers can never collide.
-                    const LLVector4a* fext = face->isState(LLFace::RIGGED) ? face->mRiggedExtents : face->mExtents;
-                    LLVector4a fdiag;
-                    fdiag.setSub(fext[1], fext[0]);
-                    F32 flongest = llmax(fdiag[0], llmax(fdiag[1], fdiag[2]));
-                    F32 fppm = LLDrawable::sCurPixelAngle / llmax(face->mDistanceToCamera, 0.01f);
-                    F32 footprint = flongest * fppm;
-                    max_coverage = llmax(max_coverage,
-                                         llmin(footprint * footprint, LLViewerTexture::sWindowPixelArea));
+                    max_coverage = llmax(max_coverage, face->mStreamCoverage);
                 }
             }
         }
@@ -1413,6 +1422,13 @@ void LLViewerTextureList::updateImageDecodePriority(LLViewerFetchedTexture* imag
             F32 draw_distance = llmax(gAgentCamera.mDrawDistance, 1.f);
             F32 near_frac = llclampf(1.f - nearest / draw_distance);
             max_coverage = LLViewerTexture::sWindowPixelArea * llmax(near_frac, 0.05f);
+
+            if (LLSurface::sNearestVisiblePatchDistance < FLT_MAX)
+            {
+                seen = LLFrameTimer::getFrameCount();
+            }
+
+            unload_rate = llmin(unload_rate, 1.f);
         }
         // Avatar-stamped inputs (system bakes, self locals) fold in like a
         // face; mixed use with BoM faces resolves by most-demanding-wins.
@@ -1436,6 +1452,8 @@ void LLViewerTextureList::updateImageDecodePriority(LLViewerFetchedTexture* imag
             F32 footprint = sqrtf(imagep->mBakeArea) * ppm;
             max_coverage = llmax(max_coverage,
                                  llmin(footprint * footprint, LLViewerTexture::sWindowPixelArea));
+            seen = llmax(seen, imagep->mBakeSeenFrame);
+            unload_rate = llmin(unload_rate, 1.f);
         }
 
         // Light projector textures register as LIGHT_TEX volumes, not faces.
@@ -1482,17 +1500,15 @@ void LLViewerTextureList::updateImageDecodePriority(LLViewerFetchedTexture* imag
         // (no penalty), same reasoning as mOnScreen.
         imagep->mBehindness = any_face ? min_behindness : 0.f;
 
-        // Unload ramp rate: 0 = protected (no measured faces, or the >1024-face
-        // pin) - same never-starve rule as mOnScreen/mLastVisibleFrame.
-        imagep->mUnloadRate = (any_face && unload_rate != FLT_MAX) ? unload_rate : 0.f;
+        // Unmeasured (>1024 faces, spotlight-only, no owner) never starves: rate 0, stamped each sweep.
+        imagep->mUnloadRate = 0.f;
 
-        // Stamp the occlusion GC's staleness clock whenever a measured face
-        // passed the cull verdict this sweep. Textures with no scannable faces
-        // (bakes, spotlights, terrain, not-yet-built geometry) count as visible
-        // so the GC never ages out content it can't see - same never-starve rule
-        // as mOnScreen above. computeDesiredDiscard reads LLFrameTimer's frame
-        // count, so stamp from the same source (not gFrameCount).
-        if (any_visible || !any_face)
+        if (unload_rate != FLT_MAX)
+        {
+            imagep->mUnloadRate = unload_rate;
+            imagep->mLastVisibleFrame = llmax(imagep->mLastVisibleFrame, seen);
+        }
+        else
         {
             imagep->mLastVisibleFrame = LLFrameTimer::getFrameCount();
         }

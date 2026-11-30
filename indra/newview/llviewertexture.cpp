@@ -722,7 +722,7 @@ void LLViewerTexture::updateClass()
 
         // Keep the GC-suspend frame current while backgrounded. This suppresses
         // the foreground GC now, and gives it a grace window after we come back so
-        // visible content can re-stamp its bind frames before anything is collected.
+        // the cull can re-stamp visible content before anything is collected.
         if (in_background)
         {
             sGCSuspendedFrame = LLFrameTimer::getFrameCount();
@@ -1682,16 +1682,8 @@ void LLViewerFetchedTexture::postCreateTexture()
 
     setActive();
 
-    // Start the GC staleness clocks at creation. A texture fetched but never
-    // drawn (occluded, or the camera moved on) would otherwise keep its clock at
-    // 0 forever, and the GC skips a 0 clock (the > 0 gate) - it would hold
-    // residency indefinitely. Anchoring here means it ages out on the normal GC
-    // cooldown unless a real sweep stamps it first. mLastVisibleFrame is the
-    // occlusion GC's clock; mLastBindFrame is the unload ramp's clock.
-    if (mGLTexturep.notNull() && mGLTexturep->mLastBindFrame == 0)
-    {
-        mGLTexturep->mLastBindFrame = LLFrameTimer::getFrameCount();
-    }
+    // Anchor the unload clock at creation; a 0 clock is skipped, so a texture
+    // never seen would otherwise hold residency forever.
     if (mLastVisibleFrame == 0)
     {
         mLastVisibleFrame = LLFrameTimer::getFrameCount();
@@ -3318,49 +3310,38 @@ S32 LLViewerLODTexture::computeDesiredDiscard(S32 dim_max_i) const
     mLastMeasuredFrame = LLFrameTimer::getFrameCount();
     mDbgIdealPolicy = ideal;
 
-    // Unload lifecycle: bind-staleness ramp (paced by the sweep's cull-reason
-    // rate) and the occlusion GC's staleness ramp, deeper one wins.
+    // Unload ramp on the visibility clock, paced by the sweep's cull-reason rate.
     {
         static LLCachedControl<F32> gc_step_seconds(gSavedSettings, "TextureGCStepSeconds", 2.f);
         static LLCachedControl<U32> gc_step_mips(gSavedSettings, "TextureGCStepMips", 1);
         const U32 now = LLFrameTimer::getFrameCount();
         const U32 cooldown = llmax((U32)(llmax((F32)gc_step_seconds, 0.1f) / frame_secs), 1u);
         const S32 step_mips = (S32)llmax((U32)gc_step_mips, 1u);
-        // Both signals measure depth from the same policy ideal.
         const F32 range = llmax((F32)dim_max_i - ideal, 0.f);
 
-        // Unload ramp: bindness is the clock (camera-pass draws reset it; probe/
-        // shadow/impostor binds don't count), the sweep's cull-reason rate is the
-        // pace. Depth is uncapped - nearness to the frustum buys time, not permanence.
-        F32 unload_mips = 0.f;
-        const U32 bind_frame = mGLTexturep.notNull() ? mGLTexturep->mLastBindFrame : 0;
-        if (bind_frame > 0 && mUnloadRate > 0.f)
+        constexpr U32 GC_RESUME_GRACE_FRAMES = 10;
+
+        if (mUnloadRate > 0.f
+            && getGLTexture()
+            && mLastVisibleFrame > 0
+            && now - sGCSuspendedFrame > GC_RESUME_GRACE_FRAMES)
         {
-            const U32 unbound = (now >= bind_frame) ? now - bind_frame : 0;
-            if (unbound > dwell)
+            U32 unseen = 0;
+
+            if (now > mLastVisibleFrame)
+            {
+                unseen = now - mLastVisibleFrame;
+            }
+
+            if (unseen > dwell)
             {
                 const U32 eff_cooldown = llmax((U32)((F32)cooldown / mUnloadRate), 1u);
-                const S32 periods = (S32)((unbound - dwell) / eff_cooldown) + 1;
+                const S32 periods = (S32)((unseen - dwell) / eff_cooldown) + 1;
                 // range + 2 slack so the final eviction step clears the
                 // current+1+margin test; the final llclamp on desired bounds it.
-                unload_mips = llclamp((F32)(periods * step_mips), 0.f, range + 2.f);
+                ideal += llclamp((F32)(periods * step_mips), 0.f, range + 2.f);
             }
         }
-
-        F32 gc_mips = 0.f;
-        if (getGLTexture())   // no GL memory = nothing to collect
-        {
-            constexpr U32 GC_RESUME_GRACE_FRAMES = 10;
-            if (mLastVisibleFrame > 0                                    // seen visible, or anchored at creation (postCreateTexture)
-                && now - sGCSuspendedFrame > GC_RESUME_GRACE_FRAMES)     // not just back from background
-            {
-                const U32 stale_frames = now - mLastVisibleFrame;
-                const S32 periods = (stale_frames > dwell) ? (S32)((stale_frames - dwell) / cooldown) + 1 : 0;
-                gc_mips = (F32)(llmax(periods, 0) * step_mips);
-            }
-        }
-
-        ideal += llmax(unload_mips, gc_mips);
     }
 
     // Round toward sharper (floor): a texture stays at a mip level until its

@@ -162,11 +162,6 @@ public:
     // Returns 0 for non-positive inputs.
     static S32 dimDerivedMaxDiscard(S32 width, S32 height);
 
-    // Record the wall-clock bind time - every bind path that touches a
-    // streaming-managed texture must call this, or the staleness signal
-    // sees the texture as never-bound and ramps it toward eviction.
-    void stampBound() const;
-
     // override the current discard level
     // should only be used for local textures where you know exactly what you're doing
     void setDiscardLevel(S32 level) { mCurrentDiscardLevel = level; }
@@ -240,17 +235,8 @@ public:
 public:
     // Various GL/Rendering options
     S64Bytes mTextureMemory;
-    mutable F32  mLastBindTime = 0.f;  // wall-clock time at last stampBound (bind or bind-attempt)
-    mutable U32  mLastBindFrame = 0;   // frame index (LLFrameTimer::getFrameCount) at last CAMERA-pass
-                                       // stampBound; 0 = never. Drives visibility GC + fetch gating.
+    mutable F32  mLastBindTime = 0.f;  // last time this was bound
     F32          mGLCreateTime = 0.f;  // wall-clock time the GL texture was created
-
-    // When false, stampBound skips the mLastBindFrame stamp (mLastBindTime still
-    // updates). Set false around non-camera passes (probes, shadows, impostors)
-    // and administrative binds (upload, scaleDown - via LLImageGLStampBypass) so
-    // those binds don't count as camera visibility. Thread-local so a GL upload
-    // thread can't flip it on the render thread mid-frame.
-    static thread_local bool sStampBindFrame;
 
 private:
     U32 createPickMask(S32 pWidth, S32 pHeight);
@@ -369,19 +355,6 @@ public:
 //End of definitions for texture auditing use only
 //****************************************************************************************************
 
-};
-
-// RAII: suppress the mLastBindFrame stamp for the current scope. Use around
-// administrative binds (upload, create, scaleDown) so they don't count as
-// camera visibility - otherwise the GC's own scaleDown re-stamps what it just
-// aged out and oscillates. Saves/restores, so it nests correctly.
-class LLImageGLStampBypass
-{
-public:
-    LLImageGLStampBypass() : mPrev(LLImageGL::sStampBindFrame) { LLImageGL::sStampBindFrame = false; }
-    ~LLImageGLStampBypass() { LLImageGL::sStampBindFrame = mPrev; }
-private:
-    bool mPrev;
 };
 
 class LLImageGLThread : public LLSimpleton<LLImageGLThread>, LL::ThreadPool

@@ -346,6 +346,7 @@ public:
     F32 mDepth;
     F32 mLastUpdateDistance;
     F32 mLastUpdateTime;
+    U32 mWorldSeenFrame = 0;
 
     F32 mPixelArea;
     F32 mRadius;
