@@ -1139,24 +1139,27 @@ bool LLAppViewer::init()
     gSimLastTime = gRenderStartTime.getElapsedTimeF32();
     gSimFrames = (F32)gFrameCount;
 
-#if LL_WINDOWS || LL_LINUX
+    // Only probe when the joystick is enabled; the joystick preferences floater
+    // also calls init(), so users can still find a device.  Also probe if it was
+    // only switched off because no device was connected, so init() can turn it
+    // back on (see LLViewerJoystick::finishDeviceSetup()).
     // Windows calls init() again on WM_DEVICECHANGE (LLViewerWindow::handleDeviceChange())
     // so a device plugged in later is still found.
     // Linux can't enumerate devices (no getInputDevices()), so init() falls back to
     // ndof_init_first(NULL), which opens the first joystick-like device even if it's a
-    // gamepad and can't close it again.  Only probe when the joystick is enabled; the
-    // joystick preferences floater also calls init(), so users can still find a device.
-    // Also probe if it was only switched off because no device was connected, so
-    // init() can turn it back on (see LLViewerJoystick::finishDeviceSetup()).
-    if (gSavedSettings.getBOOL("JoystickEnabled")
-        || gSavedSettings.getS32("JoystickReenableOnConnect") == JROC_YES)
+    // gamepad and can't close it again.
+    bool probe_joystick = gSavedSettings.getBOOL("JoystickEnabled")
+        || gSavedSettings.getS32("JoystickReenableOnConnect") == JROC_YES;
+#if LL_DARWIN
+    // On macOS the ndof hotplug callbacks only work after init() has called
+    // ndof_libinit(), so also probe if no device was ever set up: init() then
+    // autoenables a 3Dconnexion device found now or plugged in later.  Not for
+    // a user who set one up and switched the joystick off ("None"): init()
+    // wouldn't autoenable for them anyway, and each probe lists the HID devices.
+    probe_joystick = probe_joystick || gSavedSettings.getString("JoystickInitialized").empty();
 #endif
+    if (probe_joystick)
     {
-        // On macOS the ndof hotplug callbacks only work after init() has called
-        // ndof_libinit(), so always look for a 3Dconnexion device at startup.
-        // This doesn't override a user who chose "None": init() only autoenables
-        // if no device was ever set up (JoystickInitialized) or the joystick was
-        // switched off only because no device was connected (JROC_YES).
         LLViewerJoystick::getInstance()->init(false);
     }
 

@@ -545,6 +545,28 @@ static std::vector<LLSD> hid_devices_named(const std::string& manufacturer, cons
     return found;
 }
 
+// How many HID devices (as listed by getInputDevices()) ndof_init_first() could
+// open when asked for these names: it takes the first joystick-like device
+// whose names start with the requested ones, and an empty name matches any.
+static size_t count_hid_devices_ndof_matches(const std::string& manufacturer, const std::string& product)
+{
+    size_t count = 0;
+    if (gViewerWindow && gViewerWindow->getWindow())
+    {
+        auto collect = [&](std::string&, LLSD& data, void*) -> bool
+        {
+            if (data["manufacturer"].asString().starts_with(manufacturer)
+                && data["product"].asString().starts_with(product))
+            {
+                ++count;
+            }
+            return false; // keep looking
+        };
+        gViewerWindow->getWindow()->getInputDevices(0, collect, nullptr, nullptr);
+    }
+    return count;
+}
+
 // Is a device libndofdev opened (or hotplugged) a 3Dconnexion multi-axis
 // interface?  ndof only tells us its names and its number of usable axes, not
 // its USB ids or HID usage, so look it up among the HID devices by those and
@@ -589,14 +611,23 @@ static std::optional<NdofDeviceIdentity> identify_ndof_device(const NDOF_Device*
     return NdofDeviceIdentity{ is_3dconnexion, is_3dconnexion ? candidates.front() : LLSD() };
 }
 
-static bool is_3dconnexion_hotplugged(const NDOF_Device* dev)
+// Is a hotplugged device a 3Dconnexion device?  If so, 'device_id' gets its
+// device data to use as the device id (as acceptInitializedDevice() does), or
+// LLSD() if no HID device has its names.
+static bool is_3dconnexion_hotplugged(const NDOF_Device* dev, LLSD& device_id)
 {
+    device_id = LLSD();
     if (!dev)
     {
         return false;
     }
     std::optional<NdofDeviceIdentity> identified = identify_ndof_device(dev);
-    return identified ? identified->is_3dconnexion : is_3dconnexion_ndof(dev);
+    if (!identified)
+    {
+        return is_3dconnexion_ndof(dev);
+    }
+    device_id = identified->data;
+    return identified->is_3dconnexion;
 }
 #endif // LIB_NDOF
 
@@ -649,16 +680,23 @@ NDOF_HotPlugResult LLViewerJoystick::HotPlugAddCallback(NDOF_Device *dev)
 #if LL_DARWIN
         // The device list changed: a hidden device may be reachable now.
         joystick->mHiddenDevices.clear();
+        LLSD device_id;
 #endif
         if (joystick->mDriverState == JDS_UNINITIALIZED
 #if LL_DARWIN
-            && is_3dconnexion_hotplugged(dev))
+            && is_3dconnexion_hotplugged(dev, device_id))
 #else
             && is_3dconnexion_ndof(dev))
 #endif
         {
             LL_INFOS("Joystick") << "HotPlugAddCallback: will use device: " << (void*)(dev) << LL_ENDL;
             ndof_dump(stderr, dev);
+
+#if LL_DARWIN
+            // Make the device id name the device in use, as the floater shows
+            // and saves it (see acceptInitializedDevice()).
+            joystick->mLastDeviceUUID = device_id;
+#endif
 
             // POTENTIAL LEAK: libndofdev has no per-device free and we belive its memory is
             // only released by ndof_libcleanup().  We don't want to free it ourselves for
@@ -1138,30 +1176,26 @@ int LLViewerJoystick::ndofInitRequested(bool& opened_requested)
     std::string manufacturer = ndof_name(mNdofDev->manufacturer);
     std::string product = ndof_name(mNdofDev->product);
 
-    // libndofdev opens the first joystick-like device whose names start like
-    // the requested ones, which can be the wrong one of several interfaces with
-    // the same names (e.g. a Universal Receiver's mouse instead of its
-    // SpaceMouse), or any device if we have no names (a device whose names
-    // libndofdev couldn't read).  Then also ask for the device's axis count:
-    // ndof_init_first() only opens a device with that many (hu_device_t::axis).
-    // Not otherwise, in case our count ever differed from libndofdev's.
+    // libndofdev opens the first matching device
+    // axes is part of the request, where a value of 0 means "any number is acceptable"
     S32 axes = 0;
     if (mLastDeviceUUID.isMap()
-        && (product.empty() || hid_devices_named(manufacturer, product).size() > 1))
+        && (product.empty() || count_hid_devices_ndof_matches(manufacturer, product) > 1))
     {
         axes = mLastDeviceUUID["axes"].asInteger();
     }
     mNdofDev->axes_count = (short)axes; // 0: any number
 
+    // Check if this device has already been rejected
     std::tuple<std::string, std::string, S32> requested(manufacturer, product, axes);
     if (mHiddenDevices.contains(requested))
     {
-        // It would open the same other device again (see below), and every
-        // rejected device costs an NDOF_Device (see acceptInitializedDevice()).
+        // Every rejection costs a leaked device pointer, so don't try to reload this one.
         LL_DEBUGS("Joystick") << "Not retrying hidden device: '" << product << "'" << LL_ENDL;
         return -1;
     }
 
+    // Try to open it
     int result = ndof_init_first(mNdofDev, nullptr);
     if (result == 0)
     {
@@ -1178,10 +1212,6 @@ int LLViewerJoystick::ndofInitRequested(bool& opened_requested)
                                  << LL_ENDL;
             mHiddenDevices.insert(std::move(requested));
         }
-    }
-    else
-    {
-        mNdofDev->axes_count = 0; // don't constrain the next request
     }
     return result;
 }

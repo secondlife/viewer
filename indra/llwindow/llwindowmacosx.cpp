@@ -2351,7 +2351,6 @@ static void populate_device_info( io_object_t io_obj_p, CFDictionaryRef device_d
 
 HidDevice populate_device( io_object_t io_obj )
 {
-    void* interfacep = nullptr;
     HidDevice device;
     memset( &device, 0, sizeof( HidDevice ) );
     CFMutableDictionaryRef device_dic = 0;
@@ -2360,49 +2359,10 @@ HidDevice populate_device( io_object_t io_obj )
     if ( KERN_SUCCESS == result
         && device_dic )
     {
-        IOReturn io_result = kIOReturnSuccess;
-        HRESULT query_result = S_OK;
-        SInt32 the_score = 0;
-        IOCFPlugInInterface **the_interface = NULL;
-
-
-        io_result = IOCreatePlugInInterfaceForService( io_obj, kIOHIDDeviceUserClientTypeID,
-                                                        kIOCFPlugInInterfaceID, &the_interface, &the_score );
-        if ( io_result == kIOReturnSuccess )
-        {
-            query_result = ( *the_interface )->QueryInterface( the_interface, CFUUIDGetUUIDBytes( kIOHIDDeviceInterfaceID ), ( LPVOID * ) & ( interfacep ) );
-            if ( query_result != S_OK )
-            {
-                LL_WARNS("Joystick") << "QueryInterface failed" << LL_ENDL;
-            }
-            IODestroyPlugInInterface( the_interface );
-        }
-        else
-        {
-            LL_WARNS("Joystick") << "IOCreatePlugInInterfaceForService failed" << LL_ENDL;
-        }
-
-        if ( interfacep )
-        {
-            result = ( *( IOHIDDeviceInterface** )interfacep )->open( interfacep, 0 );
-
-            if ( result != kIOReturnSuccess)
-            {
-                LL_WARNS("Joystick") << "open failed" << LL_ENDL;
-            }
-        }
-        // extract needed fields
+        // Everything is read from the I/O Registry: don't open the device.
+        // This runs on every HID device, keyboards included, and opening those
+        // can need the Input Monitoring permission (and prompt for it).
         populate_device_info( io_obj, device_dic, &device );
-
-        // Release interface
-        if ( interfacep )
-        {
-            ( *( IOHIDDeviceInterface** ) interfacep )->close( interfacep );
-
-            ( *( IOHIDDeviceInterface** ) interfacep )->Release( interfacep );
-
-            interfacep = NULL;
-        }
 
         CFRelease( device_dic );
     }
