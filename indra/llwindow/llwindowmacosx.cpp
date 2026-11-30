@@ -2172,6 +2172,23 @@ static void populate_device_info( io_object_t io_obj_p, CFDictionaryRef device_d
             IOObjectRelease( entry2 );
         }
     }
+    // USB ids and primary usage come from the HID dictionary, so read them even
+    // if the USB parent lookup below fails (e.g. some Bluetooth devices): the
+    // viewer uses them to recognise 3Dconnexion devices and to tell a
+    // multi-axis interface from a receiver's mouse or keyboard interface.
+    auto get_long = [device_dic](CFStringRef key, long* out)
+    {
+        CFTypeRef value = CFDictionaryGetValue( device_dic, key );
+        return value && CFNumberGetValue( (CFNumberRef)value, kCFNumberLongType, out );
+    };
+    get_long( CFSTR( kIOHIDVendorIDKey ), &devicep->mVendorID );
+    get_long( CFSTR( kIOHIDProductIDKey ), &devicep->mProductID );
+    if ( get_long( CFSTR( kIOHIDPrimaryUsagePageKey ), &devicep->mUsagePage )
+        && !get_long( CFSTR( kIOHIDPrimaryUsageKey ), &devicep->mUsage ) )
+    {
+        LL_WARNS("Joystick") << "Failed to populate mUsage" << LL_ENDL;
+    }
+
     if ( KERN_SUCCESS == rc )
     {
         // IORegistryEntryCreateCFProperties() succeeded
@@ -2212,27 +2229,24 @@ static void populate_device_info( io_object_t io_obj_p, CFDictionaryRef device_d
                 }
             }
 
-            // USB ids, so the viewer can recognise 3Dconnexion devices with generic names
-            dict_element = CFDictionaryGetValue( device_dic, CFSTR( kIOHIDVendorIDKey ) );
-            if ( !dict_element )
+            // USB ids, if the HID dictionary didn't have them (read above)
+            if ( !devicep->mVendorID )
             {
                 dict_element = CFDictionaryGetValue( io_properties, CFSTR( "idVendor" ) );
+                if ( dict_element
+                    && !CFNumberGetValue( (CFNumberRef)dict_element, kCFNumberLongType, &devicep->mVendorID ) )
+                {
+                    LL_WARNS("Joystick") << "Failed to populate mVendorID" << LL_ENDL;
+                }
             }
-            if ( dict_element
-                && !CFNumberGetValue( (CFNumberRef)dict_element, kCFNumberLongType, &devicep->mVendorID ) )
-            {
-                LL_WARNS("Joystick") << "Failed to populate mVendorID" << LL_ENDL;
-            }
-
-            dict_element = CFDictionaryGetValue( device_dic, CFSTR( kIOHIDProductIDKey ) );
-            if ( !dict_element )
+            if ( !devicep->mProductID )
             {
                 dict_element = CFDictionaryGetValue( io_properties, CFSTR( "idProduct" ) );
-            }
-            if ( dict_element
-                && !CFNumberGetValue( (CFNumberRef)dict_element, kCFNumberLongType, &devicep->mProductID ) )
-            {
-                LL_WARNS("Joystick") << "Failed to populate mProductID" << LL_ENDL;
+                if ( dict_element
+                    && !CFNumberGetValue( (CFNumberRef)dict_element, kCFNumberLongType, &devicep->mProductID ) )
+                {
+                    LL_WARNS("Joystick") << "Failed to populate mProductID" << LL_ENDL;
+                }
             }
 
             dict_element = CFDictionaryGetValue( device_dic, CFSTR( kIOHIDLocationIDKey ) );
@@ -2246,24 +2260,6 @@ static void populate_device_info( io_object_t io_obj_p, CFDictionaryRef device_d
                 if ( !res )
                 {
                     LL_WARNS("Joystick") << "Failed to populate mLocalID" << LL_ENDL;
-                }
-            }
-
-            dict_element = CFDictionaryGetValue( device_dic, CFSTR( kIOHIDPrimaryUsagePageKey ) );
-            if ( dict_element )
-            {
-                bool res = CFNumberGetValue( (CFNumberRef)dict_element, kCFNumberLongType, &devicep->mUsagePage );
-                if ( !res )
-                {
-                    LL_WARNS("Joystick") << "Failed to populate mUsagePage" << LL_ENDL;
-                }
-                dict_element = CFDictionaryGetValue( device_dic, CFSTR( kIOHIDPrimaryUsageKey ) );
-                if ( dict_element )
-                {
-                    if ( !CFNumberGetValue( (CFNumberRef)dict_element, kCFNumberLongType, &devicep->mUsage ) )
-                    {
-                        LL_WARNS("Joystick") << "Failed to populate mUsage" << LL_ENDL;
-                    }
                 }
             }
 
@@ -2417,12 +2413,15 @@ static void get_devices(std::list<HidDevice> &list_of_devices,
         }
         else
         {
-            LL_DEBUGS("Joystick");
-            list_of_devices.push_back(device);
-            LL_CONT << "Device axes: " << (S32)device.mAxis
-                    << " Device HIDUsepage: " << (S32)device.mUsagePage
-                    << " Device HIDUsage: " << (S32)device.mUsage;
-            LL_ENDL;
+            // Not a joystick-like device: only log it.  (It used to be listed
+            // too, but only with Joystick debug logging on, so logging changed
+            // which devices the viewer would try to open.)
+            LL_DEBUGS("Joystick")
+                << "Skipping device: " << device.mProduct
+                << " axes: " << (S32)device.mAxis
+                << " HIDUsepage: " << (S32)device.mUsagePage
+                << " HIDUsage: " << (S32)device.mUsage
+                << LL_ENDL;
         }
 
 
@@ -2477,6 +2476,10 @@ bool LLWindowMacOSX::getInputDevices(U32 device_type_filter,
             data["product"] = label;
             data["vendor_id"] = LLSD::Integer(iter->mVendorID);
             data["product_id"] = LLSD::Integer(iter->mProductID);
+            // HID primary usage, to tell a multi-axis controller from e.g. the
+            // mouse or keyboard interface of a 3Dconnexion Universal Receiver
+            data["usage_page"] = LLSD::Integer(iter->mUsagePage);
+            data["usage"] = LLSD::Integer(iter->mUsage);
 
             if (osx_callback(label, data, userdata))
             {

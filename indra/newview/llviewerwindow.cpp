@@ -1931,7 +1931,9 @@ bool LLViewerWindow::handleDeviceChange(LLWindow *window, const std::string& cha
         // chose "None" shouldn't get the joystick turned back on.  init() still
         // enables a first-ever device, or one that was only disabled because it
         // wasn't connected (see LLViewerJoystick::finishDeviceSetup()).
-        LLViewerJoystick::getInstance()->init(false);
+        constexpr bool autoenable = false;
+        constexpr bool hotplug = true;
+        LLViewerJoystick::getInstance()->init(autoenable, hotplug);
         return true;
     }
     else

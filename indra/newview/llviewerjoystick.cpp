@@ -54,6 +54,7 @@
 #endif
 
 #if LIB_NDOF && LL_LINUX
+#include "SDL3/SDL.h"
 #include <fcntl.h>
 #include <unistd.h>
 #include <sys/ioctl.h>
@@ -138,22 +139,51 @@ namespace
         return std::ranges::any_of(MODELS, [name](std::string_view model) { return name.starts_with(model); });
     }
 
+    // Is this USB id one of 3Dconnexion's?  Not every 3Dconnexion product is a
+    // 6-axis device: they also make the CadMouse, keyboards and numpads, and a
+    // Universal Receiver (256f:c652) carries a paired SpaceMouse together with
+    // those, each as its own interface with the receiver's id.  Callers must
+    // also check the interface is joystick-like (is_joystick_hid_usage(), or 6
+    // axes) before treating it as a SpaceMouse.  We match the vendor rather than
+    // a list of product ids so new models, e.g. the SpaceMouse Wireless BT
+    // (256f:c63a), work without a viewer update.
     bool is_3dconnexion_usb_id(U16 vendor_id, U16 product_id)
     {
         constexpr U16 VID_3DCONNEXION = 0x256f;
         // Older 3Dconnexion devices (e.g. SpaceNavigator) use Logitech's vendor id
         // with product ids in the 0xc6xx range
         constexpr U16 VID_LOGITECH = 0x046d;
-        // Note: we accept any product_id under the 3Dconnexion vendor id because,
-        // as of this writing, all known 3Dconnexion products are 6-axis devices.
-        // If they ever ship other kinds of devices that enumerate as game
-        // controllers we will need more logic here to tell them apart
-        // (e.g. check product ids or require 6 axes).
         return vendor_id == VID_3DCONNEXION
             || (vendor_id == VID_LOGITECH && (product_id & 0xff00) == 0xc600);
     }
 
+    // HID primary usage of a joystick-like interface: Generic Desktop page,
+    // Joystick, Game Pad or Multi-axis Controller (SpaceMice report the
+    // latter).  Rejects e.g. the Mouse and Keyboard interfaces of a Universal
+    // Receiver.  A usage page of 0 means unknown (not reported, or device data
+    // saved by an older viewer), which is accepted.
+    bool is_joystick_hid_usage(U16 usage_page, U16 usage)
+    {
+        constexpr U16 PAGE_GENERIC_DESKTOP = 0x01;
+        constexpr U16 USAGE_JOYSTICK = 0x04;
+        constexpr U16 USAGE_GAME_PAD = 0x05;
+        constexpr U16 USAGE_MULTI_AXIS_CONTROLLER = 0x08;
+        return usage_page == 0
+            || (usage_page == PAGE_GENERIC_DESKTOP
+                && (usage == USAGE_JOYSTICK || usage == USAGE_GAME_PAD
+                    || usage == USAGE_MULTI_AXIS_CONTROLLER));
+    }
+
 #if LIB_NDOF
+    // Reads one of NDOF_Device's fixed-size name buffers up to its NUL (or the
+    // end of the buffer if strncpy() filled it).  Unlike the two-argument
+    // ll_safe_string(), this doesn't keep the NUL padding.
+    template <size_t N>
+    std::string ndof_name(const char (&buf)[N])
+    {
+        return std::string(buf, strnlen(buf, N));
+    }
+
     // For a device opened by libndofdev, which doesn't expose the USB ids:
     // checks the product name and the manufacturer name.
     bool is_3dconnexion_ndof(const NDOF_Device* dev)
@@ -162,7 +192,7 @@ namespace
         {
             return false;
         }
-        if (is_3dconnexion_name(ll_safe_string(dev->product, sizeof(dev->product))))
+        if (is_3dconnexion_name(ndof_name(dev->product)))
         {
             return true;
         }
@@ -170,7 +200,7 @@ namespace
         // identifies 3Dconnexion devices whose product name doesn't.
         // On Windows the manufacturer is left empty: there the id-based check is
         // done earlier, during DirectInput enumeration (di8_devices_callback).
-        return ll_safe_string(dev->manufacturer, sizeof(dev->manufacturer)).starts_with("3Dconnexion");
+        return ndof_name(dev->manufacturer).starts_with("3Dconnexion");
     }
 
 #if LL_DARWIN
@@ -179,8 +209,8 @@ namespace
     // any device), so check it opened exactly the device we asked for.
     bool ndof_opened_requested(const NDOF_Device* dev, const std::string& manufacturer, const std::string& product)
     {
-        return ll_safe_string(dev->manufacturer, sizeof(dev->manufacturer)) == manufacturer
-            && ll_safe_string(dev->product, sizeof(dev->product)) == product;
+        return ndof_name(dev->manufacturer) == manufacturer
+            && ndof_name(dev->product) == product;
     }
 #endif // LL_DARWIN
 
@@ -210,20 +240,27 @@ namespace
 
     // Does the same search as ndof_init_first(): returns the evdev name of the
     // 3Dconnexion device it would open, or std::nullopt if it would fall back
-    // to SDL.  Like the library, opens each node read-write.
+    // to SDL.  Like the library, opens each node read-write.  Mirrors its quirks
+    // too, so both searches agree: it only takes fd > 0, and it ignores the
+    // EVIOCGID result, so a failed ioctl leaves the previous node's ids.
     std::optional<std::string> find_open_libndofdev_evdev_device()
     {
+        struct input_id id {}; // outside the loop, like the library's
         for (int i = 0; i < 32; ++i)
         {
             std::string path = llformat("/dev/input/event%d", i);
             int fd = open(path.c_str(), O_RDWR | O_NONBLOCK);
-            if (fd < 0)
+            if (fd <= 0)
             {
+                if (fd == 0)
+                {
+                    close(fd); // the library skips (and leaks) it
+                }
                 continue;
             }
             std::optional<std::string> name;
-            struct input_id id {};
-            if (ioctl(fd, EVIOCGID, &id) >= 0 && is_open_libndofdev_evdev_id(id.vendor, id.product))
+            ioctl(fd, EVIOCGID, &id);
+            if (is_open_libndofdev_evdev_id(id.vendor, id.product))
             {
                 char buffer[256] = {};
                 ioctl(fd, EVIOCGNAME(sizeof(buffer) - 1), buffer);
@@ -236,6 +273,59 @@ namespace
             }
         }
         return std::nullopt;
+    }
+
+    // When find_open_libndofdev_evdev_device() finds nothing, ndof_init_first()
+    // opens the first SDL joystick (SDL_GetJoysticks()[0]) instead.  That is
+    // how 3Dconnexion devices missing from the library's id list are opened,
+    // e.g. the SpaceMouse Wireless BT, or a SpaceMouse paired with a Universal
+    // Receiver.  Returns that joystick's name if it's a 3Dconnexion device with
+    // 6 axes, or std::nullopt if the library would open something else (e.g. a
+    // gamepad, which belongs to LLGameControl and which it couldn't close again).
+    // SDL lists only joystick-like interfaces, and the axis count rules out
+    // any other 3Dconnexion interface that gets through.
+    std::optional<std::string> find_open_libndofdev_sdl_device()
+    {
+        // ndof_libinit() initializes SDL's joystick subsystem
+        if (!SDL_WasInit(SDL_INIT_JOYSTICK) || !SDL_HasJoystick())
+        {
+            return std::nullopt;
+        }
+        int count = 0;
+        SDL_JoystickID* ids = SDL_GetJoysticks(&count);
+        if (!ids)
+        {
+            return std::nullopt;
+        }
+        SDL_JoystickID first = (count > 0) ? ids[0] : 0;
+        SDL_free(ids);
+        if (!first)
+        {
+            return std::nullopt;
+        }
+
+        std::string name(ll_safe_string(SDL_GetJoystickNameForID(first)));
+        U16 vendor_id = SDL_GetJoystickVendorForID(first);
+        U16 product_id = SDL_GetJoystickProductForID(first);
+        if (!is_3dconnexion_usb_id(vendor_id, product_id))
+        {
+            LL_INFOS("Joystick") << "First SDL joystick isn't a 3Dconnexion device, not opening: '"
+                                 << name << "' " << llformat("%04x:%04x", vendor_id, product_id) << LL_ENDL;
+            return std::nullopt;
+        }
+        int axes = 0;
+        if (SDL_Joystick* joystick = SDL_OpenJoystick(first))
+        {
+            axes = SDL_GetNumJoystickAxes(joystick);
+            SDL_CloseJoystick(joystick);
+        }
+        if (axes < 6)
+        {
+            LL_INFOS("Joystick") << "3Dconnexion SDL joystick has " << axes << " axes, not opening: '"
+                                 << name << "' " << llformat("%04x:%04x", vendor_id, product_id) << LL_ENDL;
+            return std::nullopt;
+        }
+        return name;
     }
 #endif // LL_LINUX
 #endif // LIB_NDOF
@@ -284,7 +374,16 @@ BOOL CALLBACK di8_devices_callback(LPCDIDEVICEINSTANCE device_instance_ptr, LPVO
         // Only 3Dconnexion devices are handled by ndof: generic game controllers
         // belong to LLGameControl (SDL), and opening them here too would feed the
         // same physical input into the flycam twice.
-        std::optional<std::string> device_name = LLViewerJoystick::get3DConnexionDeviceName(vendor_id, product_id, product_name);
+        // HID primary usage, to skip e.g. the mouse interface of a Universal Receiver
+        U16 usage_page = 0;
+        U16 usage = 0;
+        if (device_instance_ptr->dwDevType & DIDEVTYPE_HID)
+        {
+            usage_page = device_instance_ptr->wUsagePage;
+            usage = device_instance_ptr->wUsage;
+        }
+        std::optional<std::string> device_name =
+            LLViewerJoystick::get3DConnexionDeviceName(vendor_id, product_id, product_name, usage_page, usage);
         if (!device_name)
         {
             LL_DEBUGS("Joystick") << "Skipping non-3Dconnexion device: " << product_name << LL_ENDL;
@@ -305,6 +404,14 @@ BOOL CALLBACK di8_devices_callback(LPCDIDEVICEINSTANCE device_instance_ptr, LPVO
             // It might be better to init space navigator here, but if system doesn't has one,
             // ndof will pick a random device, it is simpler to pick first device now to have an id
             init_device = true;
+        }
+
+        if (init_device && !LLViewerJoystick::getInstance()->hasNdofDevice())
+        {
+            // initDevice() would fail before handing the device to libndofdev,
+            // and so would every other device: don't create any.
+            LL_WARNS("Joystick") << "No NDOF device to initialize, not opening: " << product_name << LL_ENDL;
+            return DIENUM_STOP;
         }
 
         if (init_device)
@@ -418,6 +525,44 @@ bool macos_devices_callback(std::string &product_name, LLSD &data, void* userdat
     return LLViewerJoystick::getInstance()->initDevice(nullptr, product, data, true);
 }
 
+#if LIB_NDOF
+// libndofdev's hotplug callback only gives us the device's names, not its USB
+// ids or HID usage.  Look it up among the HID devices by those names so that it
+// is judged just as at startup by macos_devices_callback(): a 3Dconnexion device
+// recognized only by its ids (generic product name, no "3Dconnexion"
+// manufacturer) is accepted, and a non-joystick interface (e.g. the mouse of a
+// Universal Receiver, whose manufacturer is "3Dconnexion") is rejected.
+static bool is_3dconnexion_hotplugged(const NDOF_Device* dev)
+{
+    if (!dev)
+    {
+        return false;
+    }
+    if (!gViewerWindow || !gViewerWindow->getWindow())
+    {
+        return is_3dconnexion_ndof(dev);
+    }
+    bool matched = false;
+    bool found = false;
+    auto check_device = [dev, &matched, &found](std::string&, LLSD& data, void*) -> bool
+    {
+        if (data["manufacturer"].asString() != ndof_name(dev->manufacturer)
+            || data["product"].asString() != ndof_name(dev->product))
+        {
+            return false; // keep looking
+        }
+        matched = true;
+        found = LLViewerJoystick::is3DConnexionDeviceData(data);
+        // Keep looking if it isn't: another interface with the same names (e.g.
+        // a Universal Receiver's SpaceMouse after its mouse) may be.
+        return found;
+    };
+    gViewerWindow->getWindow()->getInputDevices(0, check_device, nullptr, nullptr);
+    // Not among the HID devices (it shouldn't happen): judge it by its names
+    return matched ? found : is_3dconnexion_ndof(dev);
+}
+#endif // LIB_NDOF
+
 #endif
 
 
@@ -429,9 +574,13 @@ void LLViewerJoystick::updateEnabled(bool autoenable)
         if (gSavedSettings.getBOOL("JoystickEnabled"))
         {
             // Remember that the user had it enabled, so a device that shows up
-            // later (macOS hotplug) can turn it back on; see finishDeviceSetup().
-            mDisabledForMissingDevice = true;
+            // later (macOS hotplug, Windows WM_DEVICECHANGE, or a later session)
+            // can turn it back on; see finishDeviceSetup().  Saved, because
+            // JoystickEnabled=false is too.
+            gSavedSettings.setS32("JoystickReenableOnConnect", JROC_YES);
         }
+        // Otherwise leave JROC_UNKNOWN alone: an older viewer may have switched
+        // JoystickEnabled off because the device was missing.
         gSavedSettings.setBOOL("JoystickEnabled", false);
     }
     else
@@ -460,7 +609,16 @@ NDOF_HotPlugResult LLViewerJoystick::HotPlugAddCallback(NDOF_Device *dev)
     if (dev)
     {
         LLViewerJoystick* joystick(LLViewerJoystick::getInstance());
-        if (joystick->mDriverState == JDS_UNINITIALIZED && is_3dconnexion_ndof(dev))
+#if LL_DARWIN
+        // The device list changed: a hidden device may be reachable now.
+        joystick->mHiddenDevices.clear();
+#endif
+        if (joystick->mDriverState == JDS_UNINITIALIZED
+#if LL_DARWIN
+            && is_3dconnexion_hotplugged(dev))
+#else
+            && is_3dconnexion_ndof(dev))
+#endif
         {
             LL_INFOS("Joystick") << "HotPlugAddCallback: will use device: " << (void*)(dev) << LL_ENDL;
             ndof_dump(stderr, dev);
@@ -472,11 +630,15 @@ NDOF_HotPlugResult LLViewerJoystick::HotPlugAddCallback(NDOF_Device *dev)
 
             joystick->mDriverState = JDS_INITIALIZED;
             // Record it for the viewer stats, as acceptInitializedDevice() does
-            joystick->mSessionDevices.try_emplace(ll_safe_string(dev->product), false);
+            joystick->mSessionDevices.try_emplace(ndof_name(dev->product), false);
             res = NDOF_KEEP_HOTPLUGGED;
+
+            // Same enable rules and first-device setup as init().  Only for a
+            // device we kept: with no device, updateEnabled() would switch
+            // JoystickEnabled off, undoing HotPlugRemovalCallback() leaving
+            // it on so the setting survives an unplug/replug.
+            joystick->finishDeviceSetup(false, true);
         }
-        // Same enable rules and first-device setup as init()
-        joystick->finishDeviceSetup(false);
     }
     return res;
 }
@@ -488,6 +650,10 @@ void LLViewerJoystick::HotPlugRemovalCallback(NDOF_Device *dev)
 {
     // Note: macOS only: hotplug callbacks never fire on Windows or Linux
     LLViewerJoystick* joystick(LLViewerJoystick::getInstance());
+#if LL_DARWIN
+    // The device list changed: a hidden device may be reachable now.
+    joystick->mHiddenDevices.clear();
+#endif
     if (joystick->mNdofDev == dev)
     {
         LL_INFOS("Joystick") << "HotPlugRemovalCallback: joystick->mNdofDev="
@@ -538,12 +704,18 @@ LLViewerJoystick::~LLViewerJoystick()
 
 // -----------------------------------------------------------------------------
 // Shared by init() and HotPlugAddCallback(), after a device was looked for.
-void LLViewerJoystick::finishDeviceSetup(bool autoenable)
+void LLViewerJoystick::finishDeviceSetup(bool autoenable, bool hotplug)
 {
     // Autoenable the joystick for recognized devices if nothing was connected
     // previously, so a user who chose "None" doesn't get it turned back on.
     // Also restore it if it was only disabled because no device was connected.
-    bool restore = (mDriverState == JDS_INITIALIZED && mDisabledForMissingDevice);
+    // If we don't know (settings from an older viewer), behave like it did: it
+    // autoenabled on hotplug, but not at startup or when the floater opened, so
+    // a user who chose "None" with the device connected keeps that choice (and
+    // we record it as JROC_NO below).
+    S32 reenable = gSavedSettings.getS32("JoystickReenableOnConnect");
+    bool restore = (mDriverState == JDS_INITIALIZED
+                    && (reenable == JROC_YES || (hotplug && reenable == JROC_UNKNOWN)));
     if (!autoenable)
     {
         autoenable = restore || gSavedSettings.getString("JoystickInitialized").empty();
@@ -552,7 +724,7 @@ void LLViewerJoystick::finishDeviceSetup(bool autoenable)
 
     if (mDriverState == JDS_INITIALIZED)
     {
-        mDisabledForMissingDevice = false;
+        gSavedSettings.setS32("JoystickReenableOnConnect", JROC_NO);
 
         // A 3Dconnexion device is plugged in (only those are accepted), we have defaults for it.
         if (gSavedSettings.getString("JoystickInitialized") != "SpaceNavigator")
@@ -571,7 +743,7 @@ void LLViewerJoystick::finishDeviceSetup(bool autoenable)
 }
 
 // -----------------------------------------------------------------------------
-void LLViewerJoystick::init(bool autoenable)
+void LLViewerJoystick::init(bool autoenable, bool hotplug)
 {
 #if LIB_NDOF
     mDriverState = JDS_INITIALIZING;
@@ -628,7 +800,8 @@ void LLViewerJoystick::init(bool autoenable)
                 strncpy(mNdofDev->manufacturer, manufacturer.c_str(), sizeof(mNdofDev->manufacturer));
                 strncpy(mNdofDev->product, product.c_str(), sizeof(mNdofDev->product));
 
-                if (ndof_init_first(mNdofDev, nullptr))
+                bool opened_requested = false;
+                if (ndofInitRequested(opened_requested))
                 {
                     mDriverState = JDS_INITIALIZING;
                     // Saved device no longer exist
@@ -639,7 +812,7 @@ void LLViewerJoystick::init(bool autoenable)
                 {
                     // Trust the saved identification only if ndof opened that very device;
                     // otherwise acceptInitializedDevice() checks the names of what it opened.
-                    acceptInitializedDevice(ndof_opened_requested(mNdofDev, manufacturer, product));
+                    acceptInitializedDevice(opened_requested);
                 }
             }
 #endif
@@ -667,7 +840,7 @@ void LLViewerJoystick::init(bool autoenable)
         }
     }
 
-    finishDeviceSetup(autoenable);
+    finishDeviceSetup(autoenable, hotplug);
 
 #endif
 }
@@ -679,12 +852,21 @@ void LLViewerJoystick::initDevice(LLSD &guid)
     U32 device_type = 0;
     void* win_callback = nullptr;
     std::function<bool(std::string&, LLSD&, void*)> osx_callback;
-    mDriverState = JDS_INITIALIZING;
-
+    if (sNdofLibInitialized && !mNdofDev)
+    {
+        // After a hot-unplug (see HotPlugRemovalCallback()) or a failed
+        // ndof_create() in acceptInitializedDevice(), as init() does
+        mNdofDev = ndof_create();
+    }
     if (!mNdofDev)
     {
+        // Don't leave JDS_INITIALIZING behind: HotPlugAddCallback() only takes
+        // a device while JDS_UNINITIALIZED.
+        mDriverState = JDS_UNINITIALIZED;
         return;
     }
+    mDriverState = JDS_INITIALIZING;
+
 #if LL_WINDOWS && !LL_MESA_HEADLESS
     // space navigator is marked as DI8DEVCLASS_GAMECTRL in ndof lib
     device_type = DI8DEVCLASS_GAMECTRL;
@@ -703,7 +885,8 @@ void LLViewerJoystick::initDevice(LLSD &guid)
         strncpy(mNdofDev->manufacturer, manufacturer.c_str(), sizeof(mNdofDev->manufacturer));
         strncpy(mNdofDev->product, product.c_str(), sizeof(mNdofDev->product));
 
-        if (ndof_init_first(mNdofDev, nullptr))
+        bool opened_requested = false;
+        if (ndofInitRequested(opened_requested))
         {
             mDriverState = JDS_INITIALIZING;
             // Saved device no longer exist
@@ -714,7 +897,7 @@ void LLViewerJoystick::initDevice(LLSD &guid)
         {
             // Trust the saved identification only if ndof opened that very device;
             // otherwise acceptInitializedDevice() checks the names of what it opened.
-            acceptInitializedDevice(ndof_opened_requested(mNdofDev, manufacturer, product));
+            acceptInitializedDevice(opened_requested);
         }
     }
 #endif
@@ -828,13 +1011,12 @@ bool LLViewerJoystick::initDevice(void * preffered_device /* LPDIRECTINPUTDEVICE
     // 'product' (di8_devices_callback() checks Acquire() to avoid this).
     // Put a marker in 'product' to detect it.
     constexpr char REQUESTED_MARKER[] = "\x01ll-requested-device";
-    std::string requested_product = ll_safe_string(mNdofDev->product, sizeof(mNdofDev->product));
+    std::string requested_product = ndof_name(mNdofDev->product);
     strncpy(mNdofDev->product, REQUESTED_MARKER, sizeof(mNdofDev->product));
 #elif LL_DARWIN
     // ndof_init_first() opens the first joystick-like device whose names start
     // like these; an empty name matches any device.
-    std::string requested_manufacturer = ll_safe_string(mNdofDev->manufacturer, sizeof(mNdofDev->manufacturer));
-    std::string requested_product = ll_safe_string(mNdofDev->product, sizeof(mNdofDev->product));
+    std::string requested_product = ndof_name(mNdofDev->product);
     if (requested_product.empty() || !(is_3dconnexion || is_3dconnexion_ndof(mNdofDev)))
     {
         LL_INFOS("Joystick") << "Not a 3Dconnexion device, not opening: '" << requested_product << "'" << LL_ENDL;
@@ -842,9 +1024,14 @@ bool LLViewerJoystick::initDevice(void * preffered_device /* LPDIRECTINPUTDEVICE
         return false;
     }
 #elif LL_LINUX
-    // Without a 3Dconnexion evdev device ndof_init_first() opens the first SDL joystick.
-    std::optional<std::string> evdev_name = find_open_libndofdev_evdev_device();
-    if (!evdev_name)
+    // Without a 3Dconnexion evdev device ndof_init_first() opens the first SDL
+    // joystick: allow that only if it's a 3Dconnexion device too.
+    std::optional<std::string> expected_name = find_open_libndofdev_evdev_device();
+    if (!expected_name)
+    {
+        expected_name = find_open_libndofdev_sdl_device();
+    }
+    if (!expected_name)
     {
         LL_INFOS("Joystick") << "No 3Dconnexion device ndof can open" << LL_ENDL;
         mDriverState = JDS_UNINITIALIZED;
@@ -854,7 +1041,12 @@ bool LLViewerJoystick::initDevice(void * preffered_device /* LPDIRECTINPUTDEVICE
 
     // init & use the first suitable NDOF device found on the USB chain
     // On windows preffered_device needs to be a pointer to LPDIRECTINPUTDEVICE8
+#if LL_DARWIN
+    bool opened_requested = false;
+    int ndof_result = ndofInitRequested(opened_requested);
+#else
     int ndof_result = ndof_init_first(mNdofDev, preffered_device);
+#endif
 
 #if LL_WINDOWS && !LL_MESA_HEADLESS
     if (strncmp(mNdofDev->product, REQUESTED_MARKER, sizeof(REQUESTED_MARKER)) == 0)
@@ -867,16 +1059,15 @@ bool LLViewerJoystick::initDevice(void * preffered_device /* LPDIRECTINPUTDEVICE
         // Note: if it's rejected, ndof keeps it acquired (but never reads it):
         // libndofdev can't release a single device.
         LL_WARNS("Joystick") << "ndof opened another device than requested: "
-                             << ll_safe_string(mNdofDev->product, sizeof(mNdofDev->product)) << LL_ENDL;
+                             << ndof_name(mNdofDev->product) << LL_ENDL;
         is_3dconnexion = false;
     }
 #elif LL_DARWIN
     // Trust the caller's identification only if ndof opened that very device
-    is_3dconnexion = is_3dconnexion
-        && ndof_opened_requested(mNdofDev, requested_manufacturer, requested_product);
+    is_3dconnexion = is_3dconnexion && opened_requested;
 #elif LL_LINUX
-    // ndof opened the evdev device found above (rather than falling back to SDL)
-    is_3dconnexion = (ll_safe_string(mNdofDev->product, sizeof(mNdofDev->product)) == *evdev_name);
+    // ndof opened the device found above (evdev, or the SDL fallback)
+    is_3dconnexion = (ndof_name(mNdofDev->product) == *expected_name);
 #endif
 
     if (ndof_result)
@@ -892,6 +1083,41 @@ bool LLViewerJoystick::initDevice(void * preffered_device /* LPDIRECTINPUTDEVICE
     return false;
 }
 
+#if LIB_NDOF && LL_DARWIN
+int LLViewerJoystick::ndofInitRequested(bool& opened_requested)
+{
+    opened_requested = false;
+    std::pair<std::string, std::string> requested(ndof_name(mNdofDev->manufacturer),
+                                                  ndof_name(mNdofDev->product));
+    if (mHiddenDevices.contains(requested))
+    {
+        // It would open the same other device again (see below), and every
+        // rejected device costs an NDOF_Device (see acceptInitializedDevice()).
+        LL_DEBUGS("Joystick") << "Not retrying hidden device: '" << requested.second << "'" << LL_ENDL;
+        return -1;
+    }
+
+    int result = ndof_init_first(mNdofDev, nullptr);
+    if (result == 0)
+    {
+        opened_requested = ndof_opened_requested(mNdofDev, requested.first, requested.second);
+        if (!opened_requested)
+        {
+            // libndofdev opens the first joystick-like device whose names are
+            // prefixes of the requested ones, so a device listed earlier with
+            // empty (or shorter) names, e.g. a generic gamepad, hides ours.
+            LL_WARNS("Joystick") << "Asked ndof for '" << requested.first << "' '" << requested.second
+                                 << "' but it opened '" << ndof_name(mNdofDev->manufacturer) << "' '"
+                                 << ndof_name(mNdofDev->product)
+                                 << "' instead; not retrying until a device is plugged in or removed"
+                                 << LL_ENDL;
+            mHiddenDevices.insert(std::move(requested));
+        }
+    }
+    return result;
+}
+#endif
+
 bool LLViewerJoystick::acceptInitializedDevice(bool is_3dconnexion)
 {
 #if LIB_NDOF
@@ -905,10 +1131,10 @@ bool LLViewerJoystick::acceptInitializedDevice(bool is_3dconnexion)
     if (is_3dconnexion || is_3dconnexion_ndof(mNdofDev))
     {
         mDriverState = JDS_INITIALIZED;
-        mSessionDevices.try_emplace(ll_safe_string(mNdofDev->product), false);
+        mSessionDevices.try_emplace(ndof_name(mNdofDev->product), false);
         return true;
     }
-    LL_INFOS("Joystick") << "Ignoring non-3Dconnexion device: " << ll_safe_string(mNdofDev->product) << LL_ENDL;
+    LL_INFOS("Joystick") << "Ignoring non-3Dconnexion device: " << ndof_name(mNdofDev->product) << LL_ENDL;
     // Leave the state as INITIALIZING so callers still report "no matching device"
     mDriverState = JDS_INITIALIZING;
 
@@ -968,7 +1194,7 @@ void LLViewerJoystick::updateStatus()
                         [](long btn) { return btn != 0; });
         if (used)
         {
-            auto it = mSessionDevices.find(ll_safe_string(mNdofDev->product));
+            auto it = mSessionDevices.find(ndof_name(mNdofDev->product));
             if (it != mSessionDevices.end())
             {
                 it->second = true;
@@ -1828,8 +2054,8 @@ void LLViewerJoystick::loadDeviceIdFromSettings()
     }
     else
     {
-        std::string manufacturer = mLastDeviceUUID["manufacturer"].asString();
-        std::string product = mLastDeviceUUID["product"].asString();
+        std::string manufacturer = dev_id["manufacturer"].asString();
+        std::string product = dev_id["product"].asString();
         LL_DEBUGS("Joystick") << "Looking for device by manufacturer: " << manufacturer << " and product: " << product <<  LL_ENDL;
         // We store this data in LLSD since it can handle both GUID2 and long
         mLastDeviceUUID = dev_id;
@@ -1847,7 +2073,7 @@ std::string LLViewerJoystick::getDescription()
 #if LIB_NDOF
     if (mDriverState == JDS_INITIALIZED && mNdofDev)
     {
-        res = ll_safe_string(mNdofDev->product);
+        res = ndof_name(mNdofDev->product);
     }
 #endif
     return res;
@@ -1862,16 +2088,27 @@ bool LLViewerJoystick::is3DConnexionDeviceData(const LLSD& data)
     }
     U16 vendor_id = (U16)data["vendor_id"].asInteger();
     U16 product_id = (U16)data["product_id"].asInteger();
-    if (get3DConnexionDeviceName(vendor_id, product_id, data["product"].asString()))
+    // Absent (0) in device ids saved by an older viewer
+    U16 usage_page = (U16)data["usage_page"].asInteger();
+    U16 usage = (U16)data["usage"].asInteger();
+    if (get3DConnexionDeviceName(vendor_id, product_id, data["product"].asString(), usage_page, usage))
     {
         return true;
     }
-    return data["manufacturer"].asString().starts_with("3Dconnexion");
+    return is_joystick_hid_usage(usage_page, usage)
+        && data["manufacturer"].asString().starts_with("3Dconnexion");
 }
 
 // static
-std::optional<std::string> LLViewerJoystick::get3DConnexionDeviceName(U16 vendor_id, U16 product_id, const std::string& device_name)
+std::optional<std::string> LLViewerJoystick::get3DConnexionDeviceName(U16 vendor_id, U16 product_id, const std::string& device_name,
+                                                                      U16 usage_page, U16 usage)
 {
+    if (!is_joystick_hid_usage(usage_page, usage))
+    {
+        // e.g. the mouse or keyboard interface of a Universal Receiver, which
+        // shares the receiver's id and names with the paired SpaceMouse
+        return std::nullopt;
+    }
     if (is_3dconnexion_name(device_name))
     {
         return device_name;
@@ -1891,12 +2128,14 @@ LLSD LLViewerJoystick::getSessionStatsAsLLSD() const
 #if LIB_NDOF
     if (mNdofDev != nullptr && mDriverState == JDS_INITIALIZED)
     {
-        current_device = ll_safe_string(mNdofDev->product);
+        current_device = ndof_name(mNdofDev->product);
     }
 #endif
 
     LLSD result;
-    result["enabled"] = gSavedSettings.getBOOL("JoystickEnabled");
+    // JoystickEnabled stays on across a macOS hot-unplug (so a replug restores
+    // it), so also require a device to report the joystick as enabled.
+    result["enabled"] = gSavedSettings.getBOOL("JoystickEnabled") && mDriverState == JDS_INITIALIZED;
     LLSD& devices = result["devices"] = LLSD::emptyArray();
     for (const auto& [name, used] : mSessionDevices)
     {

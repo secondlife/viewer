@@ -1146,13 +1146,17 @@ bool LLAppViewer::init()
     // ndof_init_first(NULL), which opens the first joystick-like device even if it's a
     // gamepad and can't close it again.  Only probe when the joystick is enabled; the
     // joystick preferences floater also calls init(), so users can still find a device.
-    if (gSavedSettings.getBOOL("JoystickEnabled"))
+    // Also probe if it was only switched off because no device was connected, so
+    // init() can turn it back on (see LLViewerJoystick::finishDeviceSetup()).
+    if (gSavedSettings.getBOOL("JoystickEnabled")
+        || gSavedSettings.getS32("JoystickReenableOnConnect") == JROC_YES)
 #endif
     {
         // On macOS the ndof hotplug callbacks only work after init() has called
         // ndof_libinit(), so always look for a 3Dconnexion device at startup.
         // This doesn't override a user who chose "None": init() only autoenables
-        // if no device was ever set up (JoystickInitialized).
+        // if no device was ever set up (JoystickInitialized) or the joystick was
+        // switched off only because no device was connected (JROC_YES).
         LLViewerJoystick::getInstance()->init(false);
     }
 

@@ -31,6 +31,9 @@
 
 #include <map>
 #include <optional>
+#include <set>
+#include <string>
+#include <utility>
 
 #if LIB_NDOF
 #if LL_DARWIN
@@ -49,6 +52,17 @@ typedef enum e_joystick_driver_state
     JDS_INITIALIZING
 } EJoystickDriverState;
 
+// Values of the JoystickReenableOnConnect setting.  The default is
+// JROC_UNKNOWN so that settings saved by a viewer that predates the setting
+// can be told apart: only non-default values are saved, and the viewer moves
+// to one of the other two values as soon as it learns anything.
+enum EJoystickReenableOnConnect
+{
+    JROC_UNKNOWN = -1,      // never set (upgraded from an older viewer): restore like it did
+    JROC_NO = 0,            // don't turn the joystick on when a device shows up
+    JROC_YES = 1            // JoystickEnabled was switched off only because no device was connected
+};
+
 class LLViewerJoystick : public LLSingleton<LLViewerJoystick>
 {
     LLSINGLETON(LLViewerJoystick);
@@ -56,7 +70,9 @@ class LLViewerJoystick : public LLSingleton<LLViewerJoystick>
     LOG_CLASS(LLViewerJoystick);
 
 public:
-    void init(bool autoenable);
+    // hotplug: called because a device was plugged in (Windows WM_DEVICECHANGE);
+    // see finishDeviceSetup()
+    void init(bool autoenable, bool hotplug = false);
     void initDevice(LLSD &guid);
     // is_3dconnexion: caller already identified the device as 3Dconnexion
     // (e.g. by USB vendor id), so don't reject it based on its product name.
@@ -82,6 +98,8 @@ public:
     bool toggleFlycam();
     void setSNDefaults();
     bool isDeviceUUIDSet();
+    // There is an NDOF_Device for initDevice() to hand to libndofdev
+    bool hasNdofDevice() const { return mNdofDev != nullptr; }
     LLSD getDeviceUUID(); //unconverted, OS dependent value wrapped into LLSD, for comparison/search
     std::string getDeviceUUIDString(); // converted readable value for settings
     std::string getDescription();
@@ -92,11 +110,15 @@ public:
     // descriptive substitute (e.g. "3Dconnexion device 256F:C63A") when only
     // the USB ids identify it: some devices (e.g. the SpaceMouse Wireless BT
     // on Windows) report a generic product name such as "6 axis 2 button device".
-    static std::optional<std::string> get3DConnexionDeviceName(U16 vendor_id, U16 product_id, const std::string& device_name);
+    // usage_page/usage: the HID primary usage, if known (0 if not).  If known,
+    // it must be joystick-like, which rejects e.g. the mouse and keyboard
+    // interfaces of a 3Dconnexion Universal Receiver.
+    static std::optional<std::string> get3DConnexionDeviceName(U16 vendor_id, U16 product_id, const std::string& device_name,
+                                                               U16 usage_page = 0, U16 usage = 0);
 
     // macOS: true if a device from LLWindow::getInputDevices() (or a saved
     // JoystickDeviceUUID map) is a 3Dconnexion device, by USB ids, product name
-    // or manufacturer name.
+    // or manufacturer name, and (if the data has it) a joystick-like HID usage.
     static bool is3DConnexionDeviceData(const LLSD& data);
 
     // Summary of 3Dconnexion usage this session, for the viewer stats:
@@ -106,7 +128,7 @@ public:
 
 protected:
     void updateEnabled(bool autoenable);
-    void finishDeviceSetup(bool autoenable);
+    void finishDeviceSetup(bool autoenable, bool hotplug = false);
     void handleRun(F32 inc);
     void agentSlide(F32 inc);
     void agentPush(F32 inc);
@@ -120,6 +142,12 @@ protected:
     // only if the device is a 3Dconnexion one (either is_3dconnexion is true or
     // its product/manufacturer name says so).  Returns true if accepted.
     bool acceptInitializedDevice(bool is_3dconnexion = false);
+#if LIB_NDOF && LL_DARWIN
+    // ndof_init_first() for the device named in mNdofDev, unless an earlier
+    // try opened another device instead (see mHiddenDevices).  Returns its
+    // result; opened_requested tells whether it opened exactly that device.
+    int ndofInitRequested(bool& opened_requested);
+#endif
 #if LIB_NDOF
     static NDOF_HotPlugResult HotPlugAddCallback(NDOF_Device *dev);
     static void HotPlugRemovalCallback(NDOF_Device *dev);
@@ -128,8 +156,12 @@ protected:
 private:
     // 3Dconnexion devices accepted this session (product name -> used), for viewer stats.
     std::map<std::string, bool> mSessionDevices;
-    // JoystickEnabled was switched off only because no device was connected
-    bool mDisabledForMissingDevice { false };
+
+#if LL_DARWIN
+    // (manufacturer, product) of devices that ndof_init_first() couldn't open
+    // because another device matched the names first.  Cleared on hotplug.
+    std::set<std::pair<std::string, std::string>> mHiddenDevices;
+#endif
 
     F32                     mAxes[6];
     long                    mBtn[16];
