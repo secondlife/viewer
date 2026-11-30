@@ -986,6 +986,14 @@ void LLViewerMedia::updateMedia(void *dummy_arg)
     static LLCachedControl<F32> max_cpu(gSavedSettings, "PluginInstancesCPULimit", 0.9);
     // Setting max_cpu to 0.0 disables CPU usage checking.
     bool check_cpu_usage = (max_cpu != 0.0f);
+    // getInterest() (on-screen virtual size) hits zero both when media is
+    // truly out of range and when it's merely outside the current view
+    // frustum/occluded (e.g. camera turned away) while still well within
+    // range -- the renderer only tracks what it actually draws, not real
+    // distance. Used below to tell those two cases apart so only the first
+    // forces media all the way down to PRIORITY_HIDDEN.
+    static LLCachedControl<F32> render_far_clip(gSavedSettings, "RenderFarClip", 256.f);
+    F32 max_media_range_squared = (F32)render_far_clip * (F32)render_far_clip;
 
     LLViewerMediaImpl* lowest_interest_loadable = NULL;
 
@@ -1044,9 +1052,19 @@ void LLViewerMedia::updateMedia(void *dummy_arg)
                     media_is_small = true;
                 }
 
-                if(pimpl->getInterest() == 0.0f)
+                if(pimpl->getInterest() == 0.0f && pimpl->getProximityDistance() > max_media_range_squared)
                 {
-                    // This media is completely invisible, due to being outside the view frustrum or out of range.
+                    // Completely invisible AND genuinely out of range -- hide
+                    // it outright. If it's only out of the view frustum (or
+                    // occluded) while still within range, fall through to the
+                    // normal/low/slideshow competition below instead: that
+                    // logic already falls back to proximityDistance-based
+                    // sorting for zero-interest ties (see priorityComparitor()),
+                    // so the closest still-in-range media wins a reduced tier
+                    // rather than being torn down -- keeping media (e.g. a
+                    // playing video) alive and resuming instantly when the
+                    // camera looks back, instead of reloading from scratch
+                    // every time it leaves frame.
                     new_priority = LLPluginClassMedia::PRIORITY_HIDDEN;
                 }
                 else if(check_cpu_usage && (total_cpu > max_cpu))
