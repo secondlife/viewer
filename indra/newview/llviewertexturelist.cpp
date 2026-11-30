@@ -26,6 +26,7 @@
 
 #include "llviewerprecompiledheaders.h"
 
+#include <algorithm>
 #include <sys/stat.h>
 
 #include "llviewertexturelist.h"
@@ -379,11 +380,8 @@ void LLViewerTextureList::shutdown()
     }
     mFastCacheList.clear();
 
-    for (auto& img : mFastFetchList)
-    {
-        img->mInFastFetchList = false;
-    }
-    mFastFetchList.clear();
+    mFetchCompletions.clear();
+    mFetchCompletionRetries.clear();
 
     mUUIDMap.clear();
 
@@ -837,6 +835,11 @@ void LLViewerTextureList::updateImages(F32 max_time)
 {
     LL_PROFILE_ZONE_SCOPED_CATEGORY_TEXTURE;
     static bool cleared = false;
+
+    // previous frame's refetches, emitted before the teleport early returns
+    LL_PROFILE_PLOT("Tex refetches/frame", (S64)LLViewerTexture::sRefetchesThisFrame);
+    LLViewerTexture::sRefetchesThisFrame = 0;
+
     if(gTeleportDisplay)
     {
         if(!cleared)
@@ -879,38 +882,49 @@ void LLViewerTextureList::updateImages(F32 max_time)
     remaining_time -= updateImagesFetchTextures(remaining_time);
     remaining_time = llmax(remaining_time, min_time);
 
-    // Fast pump: advance every in-flight fetch each frame so results are
-    // collected and creates scheduled the frame they're ready, instead of
-    // one state transition per round-robin visit. Cheap - no face scans -
-    // and bounded by the fetch worker's own concurrency.
-    LLTimer fast_fetch_timer;
-    S32 min_count = 32;
-    for (size_t i = 0; i < mFastFetchList.size(); )
     {
-        LLViewerFetchedTexture* imagep = mFastFetchList[i];
-        if (imagep->getNumRefs() > 1)
+        LL_PROFILE_ZONE_NAMED_CATEGORY_TEXTURE("vtlui - fetch completions");
+
+        LLAppViewer::getTextureFetch()->takeCompleted(mFetchCompletions);
+        S32 completion_count = (S32)mFetchCompletions.size();
+        LL_PROFILE_PLOT("Tex fetch completions/frame", (S64)completion_count);
+
+        mFetchCompletions.insert(mFetchCompletions.end(), mFetchCompletionRetries.begin(), mFetchCompletionRetries.end());
+        mFetchCompletionRetries.clear();
+
+        std::sort(mFetchCompletions.begin(), mFetchCompletions.end());
+        mFetchCompletions.erase(std::unique(mFetchCompletions.begin(), mFetchCompletions.end()), mFetchCompletions.end());
+
+        std::vector<LLViewerFetchedTexture*> textures;
+
+        for (const LLUUID& texture_id : mFetchCompletions)
         {
-            imagep->updateFetch();
-        }
-        if (imagep->getNumRefs() <= 1 || (!imagep->isFetching() && !imagep->hasFetcher()))
-        {
-            imagep->mInFastFetchList = false;
-            mFastFetchList[i] = mFastFetchList.back();
-            mFastFetchList.pop_back();
-        }
-        else
-        {
-            ++i;
+            textures.clear();
+            findTexturesByID(texture_id, textures);
+
+            bool needs_retry = false;
+
+            for (LLViewerFetchedTexture* texture : textures)
+            {
+                if (texture->isFetching() || texture->hasFetcher())
+                {
+                    texture->updateFetch();
+                }
+
+                if (texture->isFetching() && texture->needsCreateTexture())
+                {
+                    needs_retry = true;
+                }
+            }
+
+            if (needs_retry)
+            {
+                mFetchCompletionRetries.push_back(texture_id);
+            }
         }
 
-        if (fast_fetch_timer.getElapsedTimeF32() > remaining_time && --min_count <= 0)
-        {
-            break;
-        }
+        mFetchCompletions.clear();
     }
-
-    remaining_time -= fast_fetch_timer.getElapsedTimeF32();
-    remaining_time = llmax(remaining_time, min_time);
 
     //handle results from decode threads
     updateImagesCreateTextures(remaining_time);
@@ -1618,6 +1632,9 @@ F32 LLViewerTextureList::updateImagesCreateTextures(F32 max_time)
         }
     }
 
+    S32 downscale_count = 0;
+    S64 bytes_freed = 0;
+
     if (!mDownScaleQueue.empty() && gPipeline.mDownResMap.isComplete())
     {
         LLGLDisable blend(GL_BLEND);
@@ -1628,27 +1645,20 @@ F32 LLViewerTextureList::updateImagesCreateTextures(F32 max_time)
         gCopyProgram.bind();
         gPipeline.mScreenTriangleVB->setBuffer();
 
-        // shares max_time with the create loop above; min_count guarantees
-        // drain progress under memory pressure even when creates ate the budget
+        static LLCachedControl<S32> downscale_max_per_frame(gSavedSettings, "TextureDownscaleMaxPerFrame", 8);
+        S32 cap = (S32)((F32)llmax((S32)downscale_max_per_frame, 1) * (1.f + LLViewerTexture::sTexturePressure));
+        S32 popped_count = 0;
 
-        // Drain rate scales with both pending creates and the downscale
-        // queue itself. Without the queue term, a backlog of evictions
-        // could only drain 5/frame regardless of size, and the system
-        // can't actually free VRAM fast enough under pressure.
-        S32 min_count = (S32)mCreateTextureList.size() / 20
-                      + (S32)mDownScaleQueue.size() / 5
-                      + 5;
-
-        while (!mDownScaleQueue.empty())
+        while (!mDownScaleQueue.empty() && popped_count < cap)
         {
             LLViewerFetchedTexture* image = mDownScaleQueue.front();
             llassert(image->mDownScalePending);
 
             LLImageGL* img = image->getGLTexture();
-            if (img && img->getHasGLTexture())
+            if (img)
             {
                 // release this entry's committed savings from the tighten
-                // predictor's tally - the free is now real, not pending
+                // predictor's tally, whether or not it gets scaled below
                 S64 freed = img->getMipBytes(img->getDiscardLevel())
                           - img->getMipBytes(image->getDesiredDiscardLevel());
                 if (freed > 0)
@@ -1657,21 +1667,34 @@ F32 LLViewerTextureList::updateImagesCreateTextures(F32 max_time)
                     LLViewerTexture::sPendingFreeBytes =
                         (LLViewerTexture::sPendingFreeBytes > f) ? LLViewerTexture::sPendingFreeBytes - f : 0;
                 }
-                img->scaleDown(image->getDesiredDiscardLevel());
+            }
+
+            if (img && img->getHasGLTexture() && !image->needsCreateTexture())
+            {
+                S32 old_discard = img->getDiscardLevel();
+
+                if (img->scaleDown(image->getDesiredDiscardLevel()))
+                {
+                    image->mWasDownScaled = true;
+                    downscale_count++;
+
+                    bytes_freed += img->getMipBytes(old_discard) - img->getMipBytes(img->getDiscardLevel());
+                }
             }
 
             image->mDownScalePending = false;
             mDownScaleQueue.pop();
-
-            if (create_timer.getElapsedTimeF32() > max_time && --min_count <= 0)
-            {
-                break;
-            }
+            popped_count++;
         }
 
         gCopyProgram.unbind();
         gPipeline.mDownResMap.flush();
     }
+
+    LL_PROFILE_PLOT("Tex downscales/frame", (S64)downscale_count);
+    LL_PROFILE_PLOT("Tex downscale queue", (S64)mDownScaleQueue.size());
+    LL_PROFILE_PLOT("Tex create queue", (S64)mCreateTextureList.size());
+    LL_PROFILE_PLOT("Tex bytes freed/frame", bytes_freed);
 
     return create_timer.getElapsedTimeF32();
 }
@@ -1781,18 +1804,6 @@ F32 LLViewerTextureList::updateImagesFetchTextures(F32 max_time)
         {
             updateImageDecodePriority(imagep);
             imagep->updateFetch();
-
-            // Fast-pump membership: textures with an active fetch get
-            // updateFetch every frame (in updateImages) instead of waiting
-            // ~a sweep period per state transition - that wait, times the
-            // 2-4 transitions a load needs, was the measured throughput
-            // ceiling. Purely additive: the sweep still pumps everything,
-            // so fetches started by any other path can never strand.
-            if ((imagep->isFetching() || imagep->hasFetcher()) && !imagep->mInFastFetchList)
-            {
-                imagep->mInFastFetchList = true;
-                mFastFetchList.push_back(imagep);
-            }
         }
 
         if (timer.getElapsedTimeF32() > max_time)

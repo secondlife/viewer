@@ -88,6 +88,7 @@ S32 LLViewerTexture::sRawCount = 0;
 S32 LLViewerTexture::sAuxCount = 0;
 LLFrameTimer LLViewerTexture::sEvaluationTimer;
 F32 LLViewerTexture::sTexturePressure = 0.f;
+U32 LLViewerTexture::sRefetchesThisFrame = 0;
 F32 LLViewerTexture::sEffFarRatio[LLViewerTexture::PRIORITY_CLASS_COUNT] = { 1.f, 1.f, 1.f };
 F32 LLViewerTexture::sEffFalloffExponent[LLViewerTexture::PRIORITY_CLASS_COUNT] = { 1.f, 1.f, 1.f };
 F32 LLViewerTexture::sEffChannelSpecular[LLViewerTexture::PRIORITY_CLASS_COUNT] = { 1.f, 1.f, 1.f };
@@ -2242,7 +2243,7 @@ bool LLViewerFetchedTexture::updateFetch()
     // Progressive refinement: when resident data is much coarser than desired,
     // fetch in steps of TextureFetchStepMips instead of jumping straight to the
     // final discard. Each step is small, decodes fast, and shows on screen
-    // while the next chains behind it (the per-frame fast pump makes chaining
+    // while the next chains behind it (the fetch completion queue makes chaining
     // nearly free). Without this, seen-before textures (dims known, so the
     // coarse first-fetch fallback never applies) sat blurry for the whole
     // full-file read+decode, then popped. Boosted/pinned content still jumps.
@@ -2347,6 +2348,12 @@ bool LLViewerFetchedTexture::updateFetch()
 
             mFetchState = LLAppViewer::getTextureFetch()->getFetchState(mID, mDownloadProgress, mRequestedDownloadPriority,
                 mFetchPriority, mFetchDeltaTime, mRequestDeltaTime, mCanUseHTTP);
+
+            if (mWasDownScaled)
+            {
+                sRefetchesThisFrame++;
+                mWasDownScaled = false;
+            }
         }
         else if (fetch_request_response == LLTextureFetch::CREATE_REQUEST_ERROR_TRANSITION)
         {
@@ -3498,6 +3505,11 @@ bool LLViewerLODTexture::scaleDown()
 
     // Structural blocks only; per-texture policy lives in processTextureStats.
     if (!mUseMipMaps || mDontDiscard || mBoostLevel >= LLGLTexture::BOOST_HIGH)
+    {
+        return false;
+    }
+
+    if (getDiscardLevel() >= getMaxDiscardLevel())
     {
         return false;
     }

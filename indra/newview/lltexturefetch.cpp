@@ -2096,6 +2096,8 @@ void LLTextureFetchWorker::finishWork(S32 param, bool completed)
         mFetcher->mTextureCache->writeComplete(mCacheWriteHandle, true);
         mCacheWriteHandle = LLTextureCache::nullHandle();
     }
+
+    mFetcher->addCompleted(mID);
 }
 
 // LLQueuedThread's update() method is asking if it's okay to
@@ -2451,6 +2453,7 @@ LLTextureFetch::LLTextureFetch(LLTextureCache* cache, bool threaded, bool qa_mod
       mDebugPause(false),
       mQueueMutex(),
       mNetworkQueueMutex(),
+      mCompletedMutex(),
       mTextureCache(cache),
       mTextureBandwidth(0),
       mHTTPTextureBits(0),
@@ -2668,6 +2671,24 @@ void LLTextureFetch::removeFromHTTPQueue(const LLUUID& id, S32Bytes received_siz
     mHTTPTextureQueue.erase(id);
     mHTTPTextureBits += received_size; // Approximate - does not include header bits
 }                                                                       // -Mfnq
+
+// Threads:  T*
+//
+// protected
+void LLTextureFetch::addCompleted(const LLUUID& id)
+{
+    LL_PROFILE_ZONE_SCOPED;
+    LLMutexLock lock(&mCompletedMutex);                                 // +Mfc
+    mCompleted.push_back(id);
+}                                                                       // -Mfc
+
+// Threads:  Tmain
+void LLTextureFetch::takeCompleted(std::vector<LLUUID>& completed)
+{
+    LL_PROFILE_ZONE_SCOPED;
+    LLMutexLock lock(&mCompletedMutex);                                 // +Mfc
+    completed.swap(mCompleted);
+}                                                                       // -Mfc
 
 // NB:  If you change deleteRequest() you should probably make
 // parallel changes in removeRequest().  They're functionally
@@ -3116,6 +3137,11 @@ void LLTextureFetchWorker::setState(e_state new_state)
 
     mStateTimer.reset();
     mState = new_state;
+
+    if (new_state == WAIT_ON_WRITE)
+    {
+        mFetcher->addCompleted(mID);
+    }
 }
 
 LLViewerRegion* LLTextureFetchWorker::getRegion()

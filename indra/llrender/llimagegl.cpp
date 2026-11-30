@@ -39,6 +39,7 @@
 #include "llgl.h"
 #include "llglslshader.h"
 #include "llrender.h"
+#include "llrendertarget.h"
 #include "llwindow.h"
 #include "llframetimer.h"
 #include <unordered_set>
@@ -193,6 +194,7 @@ S32 LLImageGL::sMaxCategories = 1 ;
 bool LLImageGL::sSkipAnalyzeAlpha;
 U32  LLImageGL::sScratchPBO = 0;
 U32  LLImageGL::sScratchPBOSize = 0;
+U32  LLImageGL::sScratchReadFBO = 0;
 U32* LLImageGL::sManualScratch = nullptr;
 
 
@@ -322,6 +324,12 @@ void LLImageGL::cleanupClass()
         glDeleteBuffers(1, &sScratchPBO);
         sScratchPBO = 0;
         sScratchPBOSize = 0;
+    }
+
+    if (sScratchReadFBO != 0)
+    {
+        glDeleteFramebuffers(1, &sScratchReadFBO);
+        sScratchReadFBO = 0;
     }
 
     delete[] sManualScratch;
@@ -2651,6 +2659,80 @@ bool LLImageGL::scaleDown(S32 desired_discard)
     if (desired_discard <= mCurrentDiscardLevel)
     {
         return false;
+    }
+
+    bool use_copy = false;
+    if (gGLManager.mDownScaleMethod == 0 && mHasMipMaps && !isCompressed() && !(sCompressTextures && mAllowCompression))
+    {
+        use_copy = true;
+    }
+
+    if (use_copy)
+    {
+        LL_PROFILE_ZONE_NAMED_CATEGORY_TEXTURE("scaleDown - copy");
+
+        // Levels past the resident chain's floor are dropped, never regenerated.
+        S32 copy_discard = llmin(desired_discard, (S32)mMaxDiscardLevel);
+        if (copy_discard <= mCurrentDiscardLevel)
+        {
+            return false;
+        }
+
+        if (sScratchReadFBO == 0)
+        {
+            glGenFramebuffers(1, &sScratchReadFBO);
+        }
+
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, sScratchReadFBO);
+        glReadBuffer(GL_COLOR_ATTACHMENT0);
+
+        S32 source_offset = copy_discard - mCurrentDiscardLevel;
+        glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, mTarget, mTexName, source_offset);
+
+        if (glCheckFramebufferStatus(GL_READ_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE)
+        {
+            LLGLuint new_texname = 0;
+            LLImageGL::generateTextures(1, &new_texname);
+            gGL.getTexUnit(0)->bind(this, false, false, new_texname);
+            glTexParameteri(LLTexUnit::getInternalType(mBindTarget), GL_TEXTURE_BASE_LEVEL, 0);
+            glTexParameteri(LLTexUnit::getInternalType(mBindTarget), GL_TEXTURE_MAX_LEVEL, mMaxDiscardLevel - copy_discard);
+
+            S32 level_count = mMaxDiscardLevel - copy_discard + 1;
+
+            for (S32 level = 0; level < level_count; ++level)
+            {
+                S32 level_width = getWidth(copy_discard + level);
+                S32 level_height = getHeight(copy_discard + level);
+                LLImageGL::setManualImage(mTarget, level, mFormatInternal, level_width, level_height, mFormatPrimary, mFormatType, nullptr, mAllowCompression);
+
+                if (level > 0)
+                {
+                    glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, mTarget, mTexName, source_offset + level);
+                }
+
+                glCopyTexSubImage2D(mTarget, level, 0, 0, 0, 0, level_width, level_height);
+            }
+
+            glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, mTarget, 0, 0);
+            glBindFramebuffer(GL_READ_FRAMEBUFFER, LLRenderTarget::sCurFBO);
+            stop_glerror();
+
+            gGL.getTexUnit(0)->setHasMipMaps(mHasMipMaps);
+            gGL.getTexUnit(0)->setTextureAddressMode(mAddressMode);
+            gGL.getTexUnit(0)->setTextureFilteringOption(mFilterOption);
+
+            free_tex_image(mTexName);
+            LLImageGL::deleteTextures(1, &mTexName);
+            mTexName = new_texname;
+            mTexOptionsDirty = true;
+            gGL.getTexUnit(0)->unbind(LLTexUnit::TT_TEXTURE);
+
+            mCurrentDiscardLevel = copy_discard;
+            return true;
+        }
+
+        glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, mTarget, 0, 0);
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, LLRenderTarget::sCurFBO);
     }
 
     S32 mip = desired_discard - mCurrentDiscardLevel;

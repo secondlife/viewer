@@ -270,9 +270,6 @@ protected:
     mutable F32 mDbgIdealPolicy = -1.f;
     mutable F32 mDbgIdealFinal = -1.f;
 
-    // Membership flag for LLViewerTextureList::mFastFetchList (dedup).
-    bool mInFastFetchList = false;
-
     ll_face_list_t    mFaceList[LLRender::NUM_TEXTURE_CHANNELS]; //reverse pointer pointing to the faces using this image as texture
     U32               mNumFaces[LLRender::NUM_TEXTURE_CHANNELS];
     LLFrameTimer      mLastFaceListUpdateTimer ;
@@ -335,6 +332,7 @@ public:
     // executed). The tighten predictor subtracts these so pressure never
     // tightens for bytes that are already being freed (main-thread only).
     static U64 sPendingFreeBytes;
+    static U32 sRefetchesThisFrame;
 
     // Frame index the GC was last suspended (kept current while backgrounded).
     // The foreground GC only runs once getFrameCount() is a grace window past
@@ -509,6 +507,7 @@ public:
 
     bool        hasFetcher() const { return mHasFetcher;}
     bool        isFetching() const { return mIsFetching;}
+    bool        needsCreateTexture() const { return mNeedsCreateTexture.CurrentValue(); }
     void        setCanUseHTTP(bool can_use_http) {mCanUseHTTP = can_use_http;}
 
     void        forceToDeleteRequest();
@@ -522,6 +521,7 @@ public:
 
     bool mCreatePending = false;    // if true, this is in gTextureList.mCreateTextureList
     mutable bool mDownScalePending = false; // if true, this is in gTextureList.mDownScaleQueue
+    bool mWasDownScaled = false;
 
 protected:
     S32 getCurrentDiscardLevelForFetching() ;

@@ -109,6 +109,9 @@ public:
                             LLCore::HttpStatus& last_http_get_status,
                             S32& codec_levels);
 
+    // Threads:  Tmain
+    void takeCompleted(std::vector<LLUUID>& completed);
+
     // Threads:  T*
     bool updateRequestPriority(const LLUUID& id, F32 priority);
 
@@ -244,6 +247,9 @@ protected:
     // Threads:  T*
     void addToHTTPQueue(const LLUUID& id);
 
+    // Threads:  T*
+    void addCompleted(const LLUUID& id);
+
     // XXX possible delete
     // Threads:  T*
     void removeFromHTTPQueue(const LLUUID& id, S32Bytes received_size);
@@ -323,6 +329,7 @@ public:
 private:
     LLMutex mQueueMutex;        //to protect mRequestMap and mCommands only
     LLMutex mNetworkQueueMutex; //to protect mHTTPTextureQueue
+    LLMutex mCompletedMutex;    //to protect mCompleted
 
     LLTextureCache* mTextureCache;
 
@@ -333,6 +340,7 @@ private:
     // Set of requests that require network data
     typedef std::set<LLUUID> queue_t;
     queue_t mHTTPTextureQueue;                                          // Mfnq
+    std::vector<LLUUID> mCompleted;                                     // Mfc
     typedef std::map<LLHost,std::set<LLUUID> > cancel_queue_t;
     F32 mTextureBandwidth;                                              // <none>
     F32 mMaxBandwidth;                                                  // Mfnq

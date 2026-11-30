@@ -12544,6 +12544,17 @@
       <key>Value</key>
       <integer>1</integer>
     </map>
+    <key>TextureDownscaleMaxPerFrame</key>
+    <map>
+      <key>Comment</key>
+      <string>Base number of textures the downscale queue processes per frame. Scaled up by texture pressure (1x at no pressure to 6x at full pressure).</string>
+      <key>Persist</key>
+      <integer>1</integer>
+      <key>Type</key>
+      <string>S32</string>
+      <key>Value</key>
+      <integer>8</integer>
+    </map>
     <key>TextureLoadTargetFPS</key>
     <map>
       <key>Comment</key>

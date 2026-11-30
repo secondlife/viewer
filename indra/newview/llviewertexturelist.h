@@ -227,10 +227,6 @@ public:
     image_list_t mCallbackList;
     image_list_t mFastCacheList;
 
-    // In-flight fetches pumped every frame (additive to the round-robin
-    // sweep, which remains the universal pump). See updateImages.
-    std::vector<LLPointer<LLViewerFetchedTexture> > mFastFetchList;
-
     bool mForceResetTextureStats;
 
     // to make "for (auto& imagep : gTextureList)" work
@@ -241,6 +237,8 @@ private:
     typedef std::map< LLTextureKey, LLPointer<LLViewerFetchedTexture> > uuid_map_t;
     uuid_map_t mUUIDMap;
     LLTextureKey mLastUpdateKey;
+    std::vector<LLUUID> mFetchCompletions;
+    std::vector<LLUUID> mFetchCompletionRetries;
 
     image_list_t mImageList;
 
