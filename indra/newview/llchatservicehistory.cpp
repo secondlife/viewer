@@ -219,7 +219,7 @@ struct Runtime
     // Login-scoped capability, storage, and identity inputs.
     CapabilityContext context;
     // LLDir supplies a trailing separator for captured account filenames.
-    std::string account_dir;
+    std::string account_chat_dir;
     LLUUID agent_id;
 
     // One active resident plus a coalesced priority/background queue.
@@ -1293,7 +1293,7 @@ void requestList(const CapabilityContext& context, U32 epoch)
 
 bool prepareResidentArchive(const LLUUID& id, U32 epoch)
 {
-    const std::string path = archivePath(sRuntime.account_dir, id);
+    const std::string path = archivePath(sRuntime.account_chat_dir, id);
     const LLUUID agent_id = sRuntime.agent_id;
     const U64 boundary = sRuntime.deleted_before_ticks;
     const ArchivePreparation preparation = runStorage(epoch,
@@ -1526,7 +1526,7 @@ void syncResident(const LLUUID& id, const CapabilityContext& context, U32 epoch)
     if (!staged.empty())
     {
         const bool append = resident.summary.state == ARCHIVE_VALID && resident.summary.has_oldest;
-        const std::string path = archivePath(sRuntime.account_dir, id);
+        const std::string path = archivePath(sRuntime.account_chat_dir, id);
         const ArchivePublication publication = runStorage(epoch,
             [path, staged, append, summary = resident.summary]()
         {
@@ -1670,7 +1670,7 @@ void finishDelete(bool success)
 
 void runDelete(U32 epoch)
 {
-    const std::string state_path = sRuntime.account_dir + STATE_NAME;
+    const std::string state_path = sRuntime.account_chat_dir + STATE_NAME;
     U64 boundary = sRuntime.delete_click_ticks;
 
     // Publish the inclusive cutoff as pending before invalidating views or removing
@@ -1754,7 +1754,7 @@ void runDelete(U32 epoch)
     const std::string chat_logs_dir =
         gDirUtilp ? gDirUtilp->getPerAccountChatLogsDir() : std::string();
     const bool swept = runStorage(epoch,
-        [chat_logs_dir, directory = sRuntime.account_dir, state_path]()
+        [chat_logs_dir, directory = sRuntime.account_chat_dir, state_path]()
         {
             return !chat_logs_dir.empty() && LLLogChat::deleteTranscriptContent(chat_logs_dir) &&
                    sweepServiceArtifacts(directory, state_path);
@@ -1787,7 +1787,7 @@ void initializeArchives(U32 epoch)
 {
     // Discover account-local artifacts off the main thread; individual archives are
     // prepared incrementally by the manager so startup remains bounded.
-    const auto artifacts = runStorage(epoch, [directory = sRuntime.account_dir]()
+    const auto artifacts = runStorage(epoch, [directory = sRuntime.account_chat_dir]()
     {
         return enumerateArchives(directory);
     });
@@ -1843,7 +1843,7 @@ bool updateIndex(U32 epoch)
         }
     }
     const bool updated = runStorage(epoch,
-        [archives, directory = sRuntime.account_dir]()
+        [archives, directory = sRuntime.account_chat_dir]()
         {
             return regenerateIndex(archives, directory);
         });
@@ -1954,7 +1954,7 @@ void manager(U32 epoch)
         if (sRuntime.state_safety == STATE_UNKNOWN)
         {
             // Load privacy state before archives, views, or network work become eligible.
-            const std::string state_path = sRuntime.account_dir + STATE_NAME;
+            const std::string state_path = sRuntime.account_chat_dir + STATE_NAME;
             const StateResult state = runStorage(epoch, [state_path]()
             {
                 LLMutexLock lock(&sStorageMutex);
@@ -2279,8 +2279,8 @@ void LLChatServiceHistory::start()
     ++sRuntime.epoch;
     sRuntime.running = true;
     sRuntime.rollout = gSavedSettings.getBOOL(ENABLED_SETTING);
-    sRuntime.account_dir = gDirUtilp
-        ? gDirUtilp->getExpandedFilename(LL_PATH_PER_SL_ACCOUNT, "") : std::string();
+    sRuntime.account_chat_dir = gDirUtilp
+        ? gDirUtilp->getExpandedFilename(LL_PATH_PER_ACCOUNT_CHAT_LOGS, "") : std::string();
     sRuntime.agent_id = gAgentID;
     sRuntime.state_safety = STATE_UNKNOWN;
     sRuntime.next_list = 0.0;
@@ -2623,7 +2623,7 @@ bool LLChatServiceHistory::loadStitchedHistory(
     const std::vector<Row> preview = include_service
         ? resident.snapshot.head_preview : std::vector<Row>();
     const LLUUID agent_id = sRuntime.agent_id;
-    const std::string archive_path = archivePath(sRuntime.account_dir, id);
+    const std::string archive_path = archivePath(sRuntime.account_chat_dir, id);
     std::vector<std::string> legacy_paths;
     LLLogChat::getTranscriptFamily(legacy_stem, legacy_paths);
 
