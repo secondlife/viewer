@@ -44,6 +44,7 @@
 #include "llformat.h"
 
 #include <algorithm>
+#include <mutex>
 #include <string_view>
 #include <vector>
 
@@ -546,17 +547,24 @@ static std::vector<LLSD> hid_devices_named(const std::string& manufacturer, cons
 }
 
 // How many HID devices (as listed by getInputDevices()) ndof_init_first() could
-// open when asked for these names: it takes the first joystick-like device
-// whose names start with the requested ones, and an empty name matches any.
+// open when asked for these names.  It compares only as many characters as the
+// device's own name has (strncmp(requested, device, strlen(device))), so it
+// takes the first joystick-like device whose names are prefixes of the
+// requested ones: a device with an empty name matches any request.  An empty
+// requested name also matches any device.
 static size_t count_hid_devices_ndof_matches(const std::string& manufacturer, const std::string& product)
 {
     size_t count = 0;
     if (gViewerWindow && gViewerWindow->getWindow())
     {
+        auto ndof_name_matches = [](const std::string& requested, const std::string& device_name)
+        {
+            return requested.empty() || requested.starts_with(device_name);
+        };
         auto collect = [&](std::string&, LLSD& data, void*) -> bool
         {
-            if (data["manufacturer"].asString().starts_with(manufacturer)
-                && data["product"].asString().starts_with(product))
+            if (ndof_name_matches(manufacturer, data["manufacturer"].asString())
+                && ndof_name_matches(product, data["product"].asString()))
             {
                 ++count;
             }
@@ -670,77 +678,140 @@ bool LLViewerJoystick::getOverrideCamera()
 
 // -----------------------------------------------------------------------------
 #if LIB_NDOF
+// The hotplug callbacks run on libndofdev's own thread (on macOS a dispatch
+// queue running a CFRunLoop; they never fire on Windows or Linux), so they only
+// queue the event here.  processHotplugEvents() handles them on the main thread,
+// in order, which may touch the device lists, settings and the camera.
+namespace
+{
+    struct NdofHotplugEvent
+    {
+        bool added;
+        NDOF_Device* dev;
+    };
+    std::mutex sNdofHotplugMutex;
+    std::vector<NdofHotplugEvent> sNdofHotplugEvents;
+
+    void queue_ndof_hotplug_event(bool added, NDOF_Device* dev)
+    {
+        std::lock_guard<std::mutex> lock(sNdofHotplugMutex);
+        sNdofHotplugEvents.push_back({ added, dev });
+    }
+}
+
 NDOF_HotPlugResult LLViewerJoystick::HotPlugAddCallback(NDOF_Device *dev)
 {
-    // Note: macOS only: hotplug callbacks never fire on Windows or Linux
-    NDOF_HotPlugResult res = NDOF_DISCARD_HOTPLUGGED;
-    if (dev)
+    // Note: hotplug thread.  Whether to use the device is decided on the main
+    // thread, so keep it either way: libndofdev only offers joystick-like
+    // devices, reuses a kept device's struct when it is replugged, and frees
+    // them all in ndof_libcleanup().  (Discarding would have libndofdev free
+    // the struct right away, before the main thread got to look at it.)
+    if (!dev)
     {
-        LLViewerJoystick* joystick(LLViewerJoystick::getInstance());
-#if LL_DARWIN
-        // The device list changed: a hidden device may be reachable now.
-        joystick->mHiddenDevices.clear();
-        LLSD device_id;
-#endif
-        if (joystick->mDriverState == JDS_UNINITIALIZED
-#if LL_DARWIN
-            && is_3dconnexion_hotplugged(dev, device_id))
-#else
-            && is_3dconnexion_ndof(dev))
-#endif
-        {
-            LL_INFOS("Joystick") << "HotPlugAddCallback: will use device: " << (void*)(dev) << LL_ENDL;
-            ndof_dump(stderr, dev);
-
-#if LL_DARWIN
-            // Make the device id name the device in use, as the floater shows
-            // and saves it (see acceptInitializedDevice()).
-            joystick->mLastDeviceUUID = device_id;
-#endif
-
-            // POTENTIAL LEAK: libndofdev has no per-device free and we belive its memory is
-            // only released by ndof_libcleanup().  We don't want to free it ourselves for
-            // worry it might still be used later, so we drop it.
-            joystick->mNdofDev = dev;
-
-            joystick->mDriverState = JDS_INITIALIZED;
-            // Record it for the viewer stats, as acceptInitializedDevice() does
-            joystick->mSessionDevices.try_emplace(ndof_name(dev->product), false);
-            res = NDOF_KEEP_HOTPLUGGED;
-
-            // Same enable rules and first-device setup as init().  Only for a
-            // device we kept: with no device, updateEnabled() would switch
-            // JoystickEnabled off, undoing HotPlugRemovalCallback() leaving
-            // it on so the setting survives an unplug/replug.
-            joystick->finishDeviceSetup(false, true);
-        }
+        return NDOF_DISCARD_HOTPLUGGED;
     }
-    return res;
+    queue_ndof_hotplug_event(true, dev);
+    return NDOF_KEEP_HOTPLUGGED;
+}
+
+void LLViewerJoystick::HotPlugRemovalCallback(NDOF_Device *dev)
+{
+    // Note: hotplug thread; see processHotplugEvents()
+    queue_ndof_hotplug_event(false, dev);
 }
 #endif
 
 // -----------------------------------------------------------------------------
+void LLViewerJoystick::processHotplugEvents()
+{
 #if LIB_NDOF
-void LLViewerJoystick::HotPlugRemovalCallback(NDOF_Device *dev)
+    std::vector<NdofHotplugEvent> events;
+    {
+        std::lock_guard<std::mutex> lock(sNdofHotplugMutex);
+        events.swap(sNdofHotplugEvents);
+    }
+    for (const NdofHotplugEvent& event : events)
+    {
+        if (event.added)
+        {
+            handleHotplugAdded(event.dev);
+        }
+        else
+        {
+            handleHotplugRemoved(event.dev);
+        }
+    }
+#endif
+}
+
+#if LIB_NDOF
+// -----------------------------------------------------------------------------
+void LLViewerJoystick::handleHotplugAdded(NDOF_Device *dev)
 {
     // Note: macOS only: hotplug callbacks never fire on Windows or Linux
-    LLViewerJoystick* joystick(LLViewerJoystick::getInstance());
+    if (!dev)
+    {
+        return;
+    }
 #if LL_DARWIN
     // The device list changed: a hidden device may be reachable now.
-    joystick->mHiddenDevices.clear();
+    mHiddenDevices.clear();
+    LLSD device_id;
 #endif
-    if (joystick->mNdofDev == dev)
+    if (mDriverState == JDS_UNINITIALIZED
+#if LL_DARWIN
+        && is_3dconnexion_hotplugged(dev, device_id))
+#else
+        && is_3dconnexion_ndof(dev))
+#endif
     {
-        LL_INFOS("Joystick") << "HotPlugRemovalCallback: joystick->mNdofDev="
-                << joystick->mNdofDev << "; removed device:" << LL_ENDL;
+        LL_INFOS("Joystick") << "Hotplugged device, will use it: " << (void*)(dev) << LL_ENDL;
         ndof_dump(stderr, dev);
-        joystick->mDriverState = JDS_UNINITIALIZED;
+
+#if LL_DARWIN
+        // Make the device id name the device in use, as the floater shows
+        // and saves it (see acceptInitializedDevice()).
+        mLastDeviceUUID = device_id;
+#endif
+
+        // POTENTIAL LEAK: libndofdev has no per-device free and we belive its memory is
+        // only released by ndof_libcleanup().  We don't want to free it ourselves for
+        // worry it might still be used later, so we drop it.
+        mNdofDev = dev;
+
+        mDriverState = JDS_INITIALIZED;
+        // Record it for the viewer stats, as acceptInitializedDevice() does
+        mSessionDevices.try_emplace(ndof_name(dev->product), false);
+
+        // Same enable rules and first-device setup as init().  Only for a
+        // device we use: with no device, updateEnabled() would switch
+        // JoystickEnabled off, undoing handleHotplugRemoved() leaving it on
+        // so the setting survives an unplug/replug.
+        finishDeviceSetup(false, true);
+    }
+    // Otherwise libndofdev keeps the device (see HotPlugAddCallback()) and we
+    // just don't use it.
+}
+
+// -----------------------------------------------------------------------------
+void LLViewerJoystick::handleHotplugRemoved(NDOF_Device *dev)
+{
+    // Note: macOS only: hotplug callbacks never fire on Windows or Linux
+#if LL_DARWIN
+    // The device list changed: a hidden device may be reachable now.
+    mHiddenDevices.clear();
+#endif
+    if (dev && mNdofDev == dev)
+    {
+        LL_INFOS("Joystick") << "Removed device in use: mNdofDev=" << mNdofDev << LL_ENDL;
+        ndof_dump(stderr, dev);
+        mDriverState = JDS_UNINITIALIZED;
 
         // POTENTIAL LEAK: ndofdev_external.h doesn't say what becomes of 'dev' after this
         // callback, so we don't free it or keep using it.  init() allocates a new struct if
         // it needs one (and a replug hands us a new 'dev' via HotPlugAddCallback()).
         // If libndofdev doesn't free 'dev' itself, its memory is lost until ndof_libcleanup().
-        joystick->mNdofDev = nullptr;
+        mNdofDev = nullptr;
 
         // Leave JoystickEnabled alone (don't call updateEnabled()): it is the user's
         // choice and should survive an unplug/replug.  Just stop flying the camera
@@ -778,7 +849,7 @@ LLViewerJoystick::~LLViewerJoystick()
 }
 
 // -----------------------------------------------------------------------------
-// Shared by init() and HotPlugAddCallback(), after a device was looked for.
+// Shared by init() and handleHotplugAdded(), after a device was looked for.
 void LLViewerJoystick::finishDeviceSetup(bool autoenable, bool hotplug)
 {
     // Autoenable the joystick for recognized devices if nothing was connected
@@ -844,7 +915,7 @@ void LLViewerJoystick::init(bool autoenable, bool hotplug)
     if (sNdofLibInitialized && !mNdofDev)
     {
         // allocate memory for an eventual device; also after a hot-unplug
-        // (see HotPlugRemovalCallback()) or a failed ndof_create()
+        // (see handleHotplugRemoved()) or a failed ndof_create()
         mNdofDev = ndof_create();
     }
 
@@ -929,13 +1000,13 @@ void LLViewerJoystick::initDevice(LLSD &guid)
     std::function<bool(std::string&, LLSD&, void*)> osx_callback;
     if (sNdofLibInitialized && !mNdofDev)
     {
-        // After a hot-unplug (see HotPlugRemovalCallback()) or a failed
+        // After a hot-unplug (see handleHotplugRemoved()) or a failed
         // ndof_create() in acceptInitializedDevice(), as init() does
         mNdofDev = ndof_create();
     }
     if (!mNdofDev)
     {
-        // Don't leave JDS_INITIALIZING behind: HotPlugAddCallback() only takes
+        // Don't leave JDS_INITIALIZING behind: handleHotplugAdded() only takes
         // a device while JDS_UNINITIALIZED.
         mDriverState = JDS_UNINITIALIZED;
         return;
@@ -1225,7 +1296,7 @@ bool LLViewerJoystick::acceptInitializedDevice(bool is_3dconnexion, bool opened_
     // devices: everything else is handled by LLGameControl (SDL).  Accepting a
     // generic controller here would have both paths drive the flycam from the
     // same physical input.
-    // Note: this is the only place (besides HotPlugAddCallback()) that sets
+    // Note: this is the only place (besides handleHotplugAdded()) that sets
     // JDS_INITIALIZED, so an initialized driver always has a 3Dconnexion device.
 #if LL_DARWIN
     // Judge the interface ndof actually opened, not the one we asked for, nor by
@@ -1290,6 +1361,11 @@ void LLViewerJoystick::terminate()
     if (sNdofLibInitialized)
     {
         ndof_libcleanup(); // frees alocated memory in mNdofDev
+        {
+            // Queued hotplug events name devices ndof_libcleanup() just freed
+            std::lock_guard<std::mutex> lock(sNdofHotplugMutex);
+            sNdofHotplugEvents.clear();
+        }
         sNdofLibInitialized = false;
         mDriverState = JDS_UNINITIALIZED;
         mNdofDev = NULL;
@@ -2209,6 +2285,24 @@ std::string LLViewerJoystick::getDescription()
 }
 
 // static
+bool LLViewerJoystick::has3DConnexionDevice()
+{
+    bool found = false;
+#if LL_DARWIN
+    if (gViewerWindow && gViewerWindow->getWindow())
+    {
+        auto check = [&](std::string&, LLSD& data, void*) -> bool
+        {
+            found = is3DConnexionDeviceData(data);
+            return found; // stop at the first one
+        };
+        gViewerWindow->getWindow()->getInputDevices(0, check, nullptr, nullptr);
+    }
+#endif
+    return found;
+}
+
+// -----------------------------------------------------------------------------
 bool LLViewerJoystick::is3DConnexionDeviceData(const LLSD& data)
 {
     if (!data.isMap())
@@ -2305,7 +2399,7 @@ bool LLViewerJoystick::isLikeSpaceNavigator() const
 {
 #if LIB_NDOF
     // Only 3Dconnexion devices are ever accepted (see acceptInitializedDevice()
-    // and HotPlugAddCallback()), so any initialized device is one.  Don't check
+    // and handleHotplugAdded()), so any initialized device is one.  Don't check
     // mNdofDev->product again: the product name may be generic.
     return (mNdofDev != NULL && isJoystickInitialized());
 #else

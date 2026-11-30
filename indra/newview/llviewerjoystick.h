@@ -87,6 +87,9 @@ public:
 
     void updateStatus();
     void scanJoystick();
+    // Main thread, every frame: handle the devices libndofdev's hotplug thread
+    // reported plugged in or removed (see HotPlugAddCallback()).
+    void processHotplugEvents();
     void moveObjects(bool reset = false);
     void moveAvatar(bool reset = false);
     void moveFlycam(bool reset = false);
@@ -132,6 +135,12 @@ public:
     // or manufacturer name, and (if the data has it) a joystick-like HID usage.
     static bool is3DConnexionDeviceData(const LLSD& data);
 
+    // macOS: true if LLWindow::getInputDevices() lists a 3Dconnexion device.
+    // That only reads the HID registry, without opening any device (unlike
+    // ndof_libinit(), which opens every HID device, keyboards included, and so
+    // can make macOS ask for Input Monitoring).  False on other platforms.
+    static bool has3DConnexionDevice();
+
     // Summary of 3Dconnexion usage this session, for the viewer stats:
     // { enabled, devices: [ { name, used, connected }, ... ] }
     // 'devices' lists every 3Dconnexion device accepted at some point this session.
@@ -163,8 +172,12 @@ protected:
     int ndofInitRequested(bool& opened_requested);
 #endif
 #if LIB_NDOF
+    // Called on libndofdev's hotplug thread: they only queue the event for
+    // processHotplugEvents(), which calls handleHotplugAdded()/Removed().
     static NDOF_HotPlugResult HotPlugAddCallback(NDOF_Device *dev);
     static void HotPlugRemovalCallback(NDOF_Device *dev);
+    void handleHotplugAdded(NDOF_Device *dev);
+    void handleHotplugRemoved(NDOF_Device *dev);
 #endif
 
 private:

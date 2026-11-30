@@ -1151,12 +1151,18 @@ bool LLAppViewer::init()
     bool probe_joystick = gSavedSettings.getBOOL("JoystickEnabled")
         || gSavedSettings.getS32("JoystickReenableOnConnect") == JROC_YES;
 #if LL_DARWIN
-    // On macOS the ndof hotplug callbacks only work after init() has called
-    // ndof_libinit(), so also probe if no device was ever set up: init() then
-    // autoenables a 3Dconnexion device found now or plugged in later.  Not for
-    // a user who set one up and switched the joystick off ("None"): init()
-    // wouldn't autoenable for them anyway, and each probe lists the HID devices.
-    probe_joystick = probe_joystick || gSavedSettings.getString("JoystickInitialized").empty();
+    // On macOS also probe if no device was ever set up but a 3Dconnexion device
+    // is connected: init() then autoenables it.  Only if one is connected:
+    // init() calls ndof_libinit(), which opens every HID device (keyboards
+    // included), so it could make macOS ask for Input Monitoring.
+    // has3DConnexionDevice() only reads the HID registry.  So for these users a
+    // device plugged in later is only found once the joystick floater calls
+    // init() (or at the next login), as the ndof hotplug callbacks only work
+    // after ndof_libinit().  Not for a user who set one up and switched the
+    // joystick off ("None"): init() wouldn't autoenable for them anyway.
+    probe_joystick = probe_joystick
+        || (gSavedSettings.getString("JoystickInitialized").empty()
+            && LLViewerJoystick::has3DConnexionDevice());
 #endif
     if (probe_joystick)
     {
@@ -1551,6 +1557,10 @@ bool LLAppViewer::doFrame()
             {
                 LL_PROFILE_ZONE_NAMED_CATEGORY_APP("df JoystickKeyboard");
                 pingMainloopTimeout("Main:JoystickKeyboard");
+
+                // Also when the window is hidden or the joystick is off, so a
+                // device that comes or goes is noticed.
+                joystick->processHotplugEvents();
 
                 // Scan keyboard for movement keys.  Command keys and typing
                 // are handled by windows callbacks.  Don't do this until we're
