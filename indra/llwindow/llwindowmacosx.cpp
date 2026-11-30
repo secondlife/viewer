@@ -2146,7 +2146,72 @@ struct HidDevice
     long mUsagePage;
     long mVendorID;
     long mProductID;
+    long mNdofAxes;
 };
+
+// Counts a device's axes the way libndofdev does (ndofdev_hidutils.c,
+// ndofdev_osx.c), walking the element tree under 'elements':
+// - hid_axes: hu_AddElement()'s count (hu_device_t::axis), which ndof_init_first()
+//   can be told to match via NDOF_Device::axes_count
+// - ndof_axes: ndof_init()'s count of usable axes, which it reports in
+//   NDOF_Device::axes_count once a device is open (callers cap it at 6)
+// The viewer uses them to tell apart the interfaces of a device that share the
+// same names, e.g. the SpaceMouse, mouse and keyboard of a Universal Receiver.
+static void count_axes( CFTypeRef elements, long& hid_axes, long& ndof_axes )
+{
+    if ( !elements || CFGetTypeID( elements ) != CFArrayGetTypeID() )
+    {
+        return;
+    }
+    CFIndex count = CFArrayGetCount( (CFArrayRef)elements );
+    for ( CFIndex i = 0; i < count; ++i )
+    {
+        CFTypeRef element = CFArrayGetValueAtIndex( (CFArrayRef)elements, i );
+        if ( !element || CFGetTypeID( element ) != CFDictionaryGetTypeID() )
+        {
+            continue;
+        }
+        CFDictionaryRef dict = (CFDictionaryRef)element;
+        auto get = [dict]( CFStringRef key )
+        {
+            long value = 0;
+            CFTypeRef ref = CFDictionaryGetValue( dict, key );
+            if ( ref && CFGetTypeID( ref ) == CFNumberGetTypeID() )
+            {
+                CFNumberGetValue( (CFNumberRef)ref, kCFNumberLongType, &value );
+            }
+            return value;
+        };
+        long type = get( CFSTR( kIOHIDElementTypeKey ) );
+        if ( type == kIOHIDElementTypeCollection )
+        {
+            count_axes( CFDictionaryGetValue( dict, CFSTR( kIOHIDElementKey ) ), hid_axes, ndof_axes );
+            continue;
+        }
+        long usage_page = get( CFSTR( kIOHIDElementUsagePageKey ) );
+        long usage = get( CFSTR( kIOHIDElementUsageKey ) );
+        if ( type == 0 || usage_page == 0 || usage == 0 )
+        {
+            continue; // libndofdev doesn't keep these elements
+        }
+        bool gd_axis = usage_page == kHIDPage_GenericDesktop
+            && ( usage == kHIDUsage_GD_X || usage == kHIDUsage_GD_Y || usage == kHIDUsage_GD_Z
+                 || usage == kHIDUsage_GD_Rx || usage == kHIDUsage_GD_Ry || usage == kHIDUsage_GD_Rz );
+        if ( gd_axis )
+        {
+            hid_axes++;
+        }
+        long size = get( CFSTR( kIOHIDElementSizeKey ) );
+        if ( size > 4
+            && get( CFSTR( kIOHIDElementMaxKey ) ) - get( CFSTR( kIOHIDElementMinKey ) ) > 15
+            && ( type == kIOHIDElementTypeInput_Axis
+                 || ( type == kIOHIDElementTypeInput_Misc && size >= 8 )
+                 || gd_axis ) )
+        {
+            ndof_axes++;
+        }
+    }
+}
 
 static void populate_device_info( io_object_t io_obj_p, CFDictionaryRef device_dic, HidDevice* devicep )
 {
@@ -2173,9 +2238,10 @@ static void populate_device_info( io_object_t io_obj_p, CFDictionaryRef device_d
         }
     }
     // USB ids and primary usage come from the HID dictionary, so read them even
-    // if the USB parent lookup below fails (e.g. some Bluetooth devices): the
-    // viewer uses them to recognise 3Dconnexion devices and to tell a
-    // multi-axis interface from a receiver's mouse or keyboard interface.
+    // if the USB parent lookup fails: the viewer uses them to recognise
+    // 3Dconnexion devices and to tell a multi-axis interface from a receiver's
+    // mouse or keyboard interface.  (libndofdev reads them only after a
+    // successful lookup, but it doesn't share them with the viewer.)
     auto get_long = [device_dic](CFStringRef key, long* out)
     {
         CFTypeRef value = CFDictionaryGetValue( device_dic, key );
@@ -2189,6 +2255,12 @@ static void populate_device_info( io_object_t io_obj_p, CFDictionaryRef device_d
         LL_WARNS("Joystick") << "Failed to populate mUsage" << LL_ENDL;
     }
 
+    // libndofdev reads the elements whatever the parent lookup does
+    // (hu_BuildDevice()), and so must we: get_devices() mirrors its filter.
+    long ndof_axes = 0;
+    count_axes( CFDictionaryGetValue( device_dic, CFSTR( kIOHIDElementKey ) ), devicep->mAxis, ndof_axes );
+    devicep->mNdofAxes = std::min( ndof_axes, 6L ); // NDOF_MAX_AXES_COUNT
+
     if ( KERN_SUCCESS == rc )
     {
         // IORegistryEntryCreateCFProperties() succeeded
@@ -2197,6 +2269,11 @@ static void populate_device_info( io_object_t io_obj_p, CFDictionaryRef device_d
             CFTypeRef dict_element = 0;
             // get device info
             // try hid dictionary first, if fail then go to usb dictionary
+            // Names are read here only, even though the HID dictionary has them,
+            // because libndofdev (hu_GetDeviceInfo()) does the same, and the
+            // viewer asks ndof for a device by the names ndof knows it by.  A
+            // device whose lookup fails has no names to ndof: the viewer asks
+            // for it by its axis count instead (see ndofInitRequested()).
 
 
             dict_element = CFDictionaryGetValue( device_dic, CFSTR(kIOHIDProductKey) );
@@ -2260,58 +2337,6 @@ static void populate_device_info( io_object_t io_obj_p, CFDictionaryRef device_d
                 if ( !res )
                 {
                     LL_WARNS("Joystick") << "Failed to populate mLocalID" << LL_ENDL;
-                }
-            }
-
-            //Add axis, because ndof lib checks sutability by axises as well as other elements
-            devicep->mAxis = 0;
-            CFTypeRef hid_elements = CFDictionaryGetValue( device_dic, CFSTR( kIOHIDElementKey ) );
-            if ( hid_elements && CFGetTypeID( hid_elements ) == CFArrayGetTypeID( ) )
-            {
-                long count = CFArrayGetCount( (CFArrayRef) hid_elements );
-                for (int i = 0; i < count; ++i)
-                {
-                    CFTypeRef element = CFArrayGetValueAtIndex((CFArrayRef) hid_elements, i);
-                    if (element && CFGetTypeID( element ) == CFDictionaryGetTypeID( ))
-                    {
-                        long type = 0, usage_page = 0, usage = 0;
-
-                        CFTypeRef ref_value = CFDictionaryGetValue( (CFDictionaryRef) element, CFSTR( kIOHIDElementTypeKey ) );
-                        if ( ref_value )
-                        {
-                            CFNumberGetValue( (CFNumberRef)ref_value, kCFNumberLongType, &type );
-                        }
-
-                        ref_value = CFDictionaryGetValue( (CFDictionaryRef) element, CFSTR( kIOHIDElementUsagePageKey ) );
-                        if ( ref_value )
-                        {
-                             CFNumberGetValue( (CFNumberRef)ref_value, kCFNumberLongType, &usage_page );
-                        }
-
-                        ref_value = CFDictionaryGetValue( (CFDictionaryRef) element, CFSTR( kIOHIDElementUsageKey ) );
-                        if ( ref_value )
-                        {
-                            CFNumberGetValue( (CFNumberRef)ref_value, kCFNumberLongType, &usage );
-                        }
-                        if ( type != 0
-                            && type != kIOHIDElementTypeCollection
-                            && usage_page == kHIDPage_GenericDesktop)
-                        {
-                            switch( usage )
-                            {
-                                case kHIDUsage_GD_X:
-                                case kHIDUsage_GD_Y:
-                                case kHIDUsage_GD_Z:
-                                case kHIDUsage_GD_Rx:
-                                case kHIDUsage_GD_Ry:
-                                case kHIDUsage_GD_Rz:
-                                    devicep->mAxis++;
-                                    break;
-                                default:
-                                    break;
-                            }
-                        }
-                    }
                 }
             }
 
@@ -2480,6 +2505,10 @@ bool LLWindowMacOSX::getInputDevices(U32 device_type_filter,
             // mouse or keyboard interface of a 3Dconnexion Universal Receiver
             data["usage_page"] = LLSD::Integer(iter->mUsagePage);
             data["usage"] = LLSD::Integer(iter->mUsage);
+            // Axis counts as libndofdev makes them (see count_axes()), to tell
+            // apart interfaces with the same names and to find nameless ones
+            data["axes"] = LLSD::Integer(iter->mAxis);
+            data["ndof_axes"] = LLSD::Integer(iter->mNdofAxes);
 
             if (osx_callback(label, data, userdata))
             {

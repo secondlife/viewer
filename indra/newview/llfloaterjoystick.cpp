@@ -81,11 +81,9 @@ BOOL CALLBACK di8_list_devices_callback(LPCDIDEVICEINSTANCE device_instance_ptr,
     {
         // We always include the device if it is from 3DConnexion, otherwise
         // if the GameControl feature is enabled then we perfer to route other devices to it.
-        std::string product_name = ll_convert<std::string>(std::wstring(device_instance_ptr->tszProductName));
-        // For HID devices DirectInput encodes the USB ids in guidProduct as MAKELONG(VID, PID)
-        U16 vendor_id = LOWORD(device_instance_ptr->guidProduct.Data1);
-        U16 product_id = HIWORD(device_instance_ptr->guidProduct.Data1);
-        std::optional<std::string> device_name = LLViewerJoystick::get3DConnexionDeviceName(vendor_id, product_id, product_name);
+        // The same check as di8_devices_callback(), which opens the device: e.g. a
+        // Universal Receiver's mouse interface isn't listed, since it won't open.
+        std::optional<std::string> device_name = LLViewerJoystick::get3DConnexionDeviceName(device_instance_ptr);
 
         if (device_name)
         {
@@ -297,7 +295,18 @@ bool LLFloaterJoystick::addDeviceCallback(std::string &name, LLSD& value, void* 
         return false; // keep searching
     }
     LLFloaterJoystick * floater = (LLFloaterJoystick*)userdata;
-    floater->mJoysticksCombo->add(name, value, ADD_BOTTOM, 1);
+    std::string label = name;
+    if (label.empty())
+    {
+        // macOS: a device whose names neither the viewer nor libndofdev could
+        // read; name it by its USB ids
+        label = LLViewerJoystick::get3DConnexionDeviceName((U16)value["vendor_id"].asInteger(),
+                                                           (U16)value["product_id"].asInteger(), label,
+                                                           (U16)value["usage_page"].asInteger(),
+                                                           (U16)value["usage"].asInteger())
+                    .value_or(label);
+    }
+    floater->mJoysticksCombo->add(label, value, ADD_BOTTOM, 1);
     return false; // keep searching
 }
 

@@ -33,6 +33,7 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <tuple>
 #include <utility>
 
 #if LIB_NDOF
@@ -43,6 +44,10 @@
 #else
 #define NDOF_Device void
 #define NDOF_HotPlugResult S32
+#endif
+
+#if LL_WINDOWS && !LL_MESA_HEADLESS
+struct DIDEVICEINSTANCEW; // <dinput.h>, with UNICODE: DIDEVICEINSTANCE
 #endif
 
 typedef enum e_joystick_driver_state
@@ -115,6 +120,12 @@ public:
     // interfaces of a 3Dconnexion Universal Receiver.
     static std::optional<std::string> get3DConnexionDeviceName(U16 vendor_id, U16 product_id, const std::string& device_name,
                                                                U16 usage_page = 0, U16 usage = 0);
+#if LL_WINDOWS && !LL_MESA_HEADLESS
+    // The same for a DirectInput device: reads its USB ids and HID usage.  Use it
+    // both to list devices and to open them, so that the joystick floater lists
+    // only devices the viewer will open.
+    static std::optional<std::string> get3DConnexionDeviceName(const DIDEVICEINSTANCEW* device_instance);
+#endif
 
     // macOS: true if a device from LLWindow::getInputDevices() (or a saved
     // JoystickDeviceUUID map) is a 3Dconnexion device, by USB ids, product name
@@ -141,11 +152,14 @@ protected:
     // Call after a successful ndof_init_first(): marks the driver initialized
     // only if the device is a 3Dconnexion one (either is_3dconnexion is true or
     // its product/manufacturer name says so).  Returns true if accepted.
-    bool acceptInitializedDevice(bool is_3dconnexion = false);
+    // opened_requested: false if ndof opened another device than the one
+    // mLastDeviceUUID names; if accepted, mLastDeviceUUID is updated to it.
+    bool acceptInitializedDevice(bool is_3dconnexion = false, bool opened_requested = true);
 #if LIB_NDOF && LL_DARWIN
-    // ndof_init_first() for the device named in mNdofDev, unless an earlier
-    // try opened another device instead (see mHiddenDevices).  Returns its
-    // result; opened_requested tells whether it opened exactly that device.
+    // ndof_init_first() for the device named in mNdofDev (and described by
+    // mLastDeviceUUID), unless an earlier try opened another device instead (see
+    // mHiddenDevices).  Returns its result; opened_requested tells whether it
+    // opened a device with exactly the requested names.
     int ndofInitRequested(bool& opened_requested);
 #endif
 #if LIB_NDOF
@@ -158,9 +172,10 @@ private:
     std::map<std::string, bool> mSessionDevices;
 
 #if LL_DARWIN
-    // (manufacturer, product) of devices that ndof_init_first() couldn't open
-    // because another device matched the names first.  Cleared on hotplug.
-    std::set<std::pair<std::string, std::string>> mHiddenDevices;
+    // (manufacturer, product, axes asked for, or 0) of devices that
+    // ndof_init_first() couldn't open because another device matched first.
+    // Cleared on hotplug.
+    std::set<std::tuple<std::string, std::string, S32>> mHiddenDevices;
 #endif
 
     F32                     mAxes[6];
