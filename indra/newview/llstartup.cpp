@@ -120,6 +120,7 @@
 #include "llcachename.h"
 #include "lldir.h"
 #include "lldonotdisturbnotificationstorage.h"
+#include "llembeddedbrowser.h"
 #include "llerrorcontrol.h"
 #include "llfloaterreg.h"
 #include "llfocusmgr.h"
@@ -1141,6 +1142,12 @@ bool idle_startup()
             gDirUtilp->setChatLogsDir(gSavedPerAccountSettings.getString("InstantMessageLogPath"));
         }
         gDirUtilp->setPerAccountChatLogsDir(userid);
+
+        // Scope the CEF producer's persistent cookie/login-state profile to this one
+        // SL account from here on -- see restartCefProducerForAccount()'s own comment.
+        // Must come after setPerAccountChatLogsDir() above, which is what actually
+        // populates gDirUtilp->getUserName().
+        LLEmbeddedBrowser::getInstance()->restartCefProducerForAccount(gDirUtilp->getUserName());
 
         LLFile::mkdir(gDirUtilp->getChatLogsDir());
         LLFile::mkdir(gDirUtilp->getPerAccountChatLogsDir());

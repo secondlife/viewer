@@ -1107,6 +1107,23 @@ namespace {
         }
         ctrl->send(kClearBrowsingData);
     }
+
+    // See LLEmbeddedBrowser::deleteCookiesForUrl()'s own comment. CEF's control
+    // channel only, same reasoning as broadcastOpenIDCookie() above.
+    void broadcastDeleteCookiesForUrl(const std::string& url, bool alsoPrimContext)
+    {
+        auto ctrl = claimControlChannel(kControlChannelName, kControlBroadcastTimeout);
+        if (!ctrl)
+        {
+            // TEMPORARY diagnostic -- remove once the cross-account cookie-bleed fix
+            // is confirmed working live.
+            LL_WARNS() << "broadcastDeleteCookiesForUrl(" << url << "): couldn't claim control channel" << LL_ENDL;
+            return;
+        }
+        std::vector<std::uint8_t> payload(url.size() + 4 + 1);
+        const std::uint32_t n = pack_delete_cookies_for_url(payload.data(), url, alsoPrimContext);
+        ctrl->send(kDeleteCookiesForUrl, payload.data(), n);
+    }
 }
 
 LLEmbeddedBrowser::LLEmbeddedBrowser()
@@ -1324,7 +1341,21 @@ bool LLEmbeddedBrowser::launchProducer(LLEmbeddedBrowserBackend backend)
         // deleted every time the Viewer launches. CEF-only -- SLVlcProducer has no
         // browser-context cache/cookie-store concept at all, so there's nothing for it to
         // be told where to put.
-        params.args.add("--cache-dir=" + gDirUtilp->add(gDirUtilp->getCacheDir(false), "cef_profile"));
+        //
+        // Further scoped to a per-SL-account subfolder (mCefAccountSubfolderCached,
+        // empty/unset until restartCefProducerForAccount() runs at login) once an
+        // account name is known -- otherwise a prior resident's own real cookies (not
+        // just secondlife.com's -- any site visited through prim/UI media) stay valid
+        // and visible to whichever different SL account next logs in on the same
+        // machine. The producer nests "Default"/"Prim" under whatever path this is
+        // (see llcefproducer.cpp's run_producer()), so this one subfolder covers both
+        // the UI and prim cookie contexts together.
+        std::string cache_dir = gDirUtilp->add(gDirUtilp->getCacheDir(false), "cef_profile");
+        if (!mCefAccountSubfolderCached.empty())
+        {
+            cache_dir = gDirUtilp->add(cache_dir, mCefAccountSubfolderCached);
+        }
+        params.args.add("--cache-dir=" + cache_dir);
 
         // Mirrors the legacy CEF plugin's own BrowserJavascriptEnabled handling
         // (see LLViewerMediaImpl::createMediaSource()'s now-dead legacy branch) --
@@ -1418,9 +1449,14 @@ void LLEmbeddedBrowser::requestProducerVersion(LLEmbeddedBrowserBackend backend)
     const std::string control_channel_name = is_vlc ? kVlcControlChannelName : kControlChannelName;
     auto& handle = mProducers[static_cast<std::size_t>(backend)];
 
-    // Caller (init(), holding mProducerMutex) only ever calls this once per backend,
-    // right after that backend's own launchProducer() succeeds -- no previous thread
-    // can still be assigned here to leak.
+    // Every caller (init(), and now restartCefProducerForAccount()) holds
+    // mProducerMutex and calls this right after that backend's own launchProducer()
+    // succeeds, and must have already joined any previous versionRequestThread for
+    // this handle first -- move-assigning a new std::thread over one that's still
+    // joinable calls std::terminate(). init()'s handle starts default-constructed
+    // (never joinable), so it has nothing to join; restartCefProducerForAccount()
+    // does its own join before reaching here, since it's reusing a handle that may
+    // already have one assigned from an earlier launch.
     handle.versionRequestThread = std::thread([this, is_vlc, control_channel_name]()
     {
         const char* producer_name = is_vlc ? "SLVlcProducer" : "SLCefProducer";
@@ -1598,6 +1634,87 @@ void LLEmbeddedBrowser::resetRelaunchAttempts(LLEmbeddedBrowserBackend backend)
     mProducers[static_cast<std::size_t>(backend)].relaunchAttempts = 0;
 }
 
+void LLEmbeddedBrowser::restartCefProducerForAccount(const std::string& account_name)
+{
+    if (account_name.empty() || account_name == mCefAccountSubfolderCached)
+    {
+        return; // no account name yet, or the CEF producer is already running under it
+    }
+    mCefAccountSubfolderCached = account_name;
+
+    if (!mUseEmbeddedBrowserCached)
+    {
+        return; // nothing running to restart -- the next (and, in that configuration,
+                // only) launchProducer() call would pick this up anyway, but
+                // UseEmbeddedBrowser being off means that call never happens
+    }
+
+    {
+        LLMutexLock lock(&mProducerMutex);
+        auto& p = mProducers[static_cast<std::size_t>(LLEmbeddedBrowserBackend::Cef)];
+        // Must join before launchProducer()/requestProducerVersion() below reuse this
+        // handle -- requestProducerVersion() unconditionally assigns a new std::thread
+        // into versionRequestThread, and move-assigning over one that's still joinable
+        // calls std::terminate() (confirmed live the first time this restart mechanism
+        // shipped). Same join reset() already does before its own teardown, for the
+        // same reason.
+        if (p.versionRequestThread.joinable())
+        {
+            p.versionRequestThread.join();
+        }
+
+        // Graceful-shutdown-then-poll-then-hard-kill, same sequence and same
+        // constants as reset()'s own teardown just above in this file -- an
+        // immediate LLProcess::kill() followed straight by launchProducer(), with no
+        // wait at all, raced the old process's own control-channel SHM segment
+        // teardown: the new producer's "llcefshm_control" publisher creation found
+        // the old one still registered ("a publisher already owns this name"), which
+        // crashed the new producer outright (exit code -1073740791) -- confirmed live
+        // via SecondLife.log the first time this restart mechanism shipped. A hard
+        // kill alone also denies the old producer any chance to flush its own
+        // (admittedly throwaway, pre-restart) cookie/history store.
+        if (LLProcess::isRunning(p.process))
+        {
+            requestGracefulShutdown(kControlChannelName);
+        }
+        const auto deadline = std::chrono::steady_clock::now() + kShutdownGracePeriod;
+        while (LLProcess::isRunning(p.process) && std::chrono::steady_clock::now() < deadline)
+        {
+            std::this_thread::sleep_for(kShutdownPollInterval);
+        }
+        LLProcess::kill(p.process); // null-safe -- also a no-op if it already exited above
+        p.process.reset();
+        p.relaunchAttempts = 0; // fresh budget -- this is a deliberate restart, not a crash
+        if (!launchProducer(LLEmbeddedBrowserBackend::Cef))
+        {
+            return; // nothing launched -- nothing to wait for below
+        }
+        requestProducerVersion(LLEmbeddedBrowserBackend::Cef);
+    }
+
+    // Block (bounded) here for the just-relaunched producer's control channel to
+    // become reachable, released again immediately -- a pure readiness probe, not
+    // held for any other purpose. Called from STATE_LOGIN_CLEANUP, right as the
+    // login progress screen appears, so the wait is not noticeable the way it would
+    // be mid-session.
+    //
+    // Without this: login's own OpenID-cookie delivery (LLViewerMedia::openIDSetup(),
+    // fired from process_login_success_response() moments later once the login HTTP
+    // round trip completes) can race a producer that's still mid-startup --
+    // broadcastOpenIDCookie() uses a short 500ms claim timeout, sized for "a producer
+    // that's already known to be running" (true for every other caller, but no
+    // longer true for the producer this restart just launched), and silently drops
+    // the cookie with no retry if the control channel isn't claimable yet. Confirmed
+    // live as "visited a fresh prim, not logged in" the first time this restart
+    // mechanism shipped. claimControlChannel()'s own retry loop already tolerates a
+    // producer that's still starting up -- reusing its longer
+    // kVersionProbeClaimTimeout window here (the same one requestProducerVersion()
+    // relies on, just above) fixes the race at its source instead of touching
+    // broadcastOpenIDCookie() itself, which stays unchanged for its other callers
+    // (kShutdownProducer, kClearBrowsingData).
+    claimControlChannel(kControlChannelName, kVersionProbeClaimTimeout);
+}
+
 std::shared_ptr<LLEmbeddedBrowserTab> LLEmbeddedBrowser::findTab(unsigned int id)
 {
     if (mAliveCanary != kAliveCanary || mTrailingCanary != kAliveCanary)
@@ -1640,6 +1757,11 @@ void LLEmbeddedBrowser::setOpenIDCookie(const std::string& url, const std::strin
 void LLEmbeddedBrowser::clearBrowsingData()
 {
     broadcastClearBrowsingData();
+}
+
+void LLEmbeddedBrowser::deleteCookiesForUrl(const std::string& url, bool alsoPrimContext)
+{
+    broadcastDeleteCookiesForUrl(url, alsoPrimContext);
 }
 
 void LLEmbeddedBrowser::setMaxDimensions(unsigned int max_width, unsigned int max_height)

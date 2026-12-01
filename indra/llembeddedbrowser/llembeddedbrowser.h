@@ -496,6 +496,16 @@ class LLEmbeddedBrowser : public LLSingleton<LLEmbeddedBrowser> {
         // opcode. LibVLC has no cookie-store concept, so nothing is sent to
         // SLVlcProducer.
         void clearBrowsingData();
+
+        // Same broadcast shape as setOpenIDCookie()/clearBrowsingData() -- CEF's
+        // control channel only, fire-and-forget, reaches
+        // llCefBrowserManager::DeleteCookiesForUrl() via kDeleteCookiesForUrl.
+        // Deletes cookies matching url's host from the UI context, and the prim
+        // context too if alsoPrimContext is also true. Called once per known SL
+        // domain right before a fresh login's OpenID cookie is set (see
+        // LLViewerMedia::getOpenIDCookieCoro()) -- see that opcode's own comment
+        // in cefshm_protocol.h for why.
+        void deleteCookiesForUrl(const std::string& url, bool alsoPrimContext);
         void updateAll();
         const unsigned char* getPixels(unsigned int id);
         bool copyPixels(unsigned int id, std::vector<unsigned char>& out_pixels, unsigned int& out_width, unsigned int& out_height);
@@ -592,6 +602,23 @@ class LLEmbeddedBrowser : public LLSingleton<LLEmbeddedBrowser> {
         // rather than inheriting an already-exhausted one.
         void resetRelaunchAttempts(LLEmbeddedBrowserBackend backend);
 
+        // Called once the resident's own SL account name becomes known at login (see
+        // LLStartUp's gDirUtilp->setPerAccountChatLogsDir() call site). Restarts the
+        // CEF producer so its persistent cookie/login-state profile (--cache-dir, see
+        // launchProducer()) is scoped to this one account from here on, instead of the
+        // single shared profile every account was using (the producer launches once,
+        // eagerly, in init() -- long before login, so the account name is never known
+        // the first time it's launched). Restores, for the current persistent-profile
+        // architecture, the per-account cookie-store isolation the legacy CEF plugin
+        // had via its own (now dead-code, Dullahan-version-bump-dropped) username-
+        // keyed cache_path mechanism -- see git history on media_plugin_cef.cpp around
+        // "SL-13567 Users should have separate CEF contexts" and the later Dullahan
+        // 1.20.0/CEF 139 bump that silently dropped it. A no-op if embedded-browser
+        // media is off, no account name is given, or the CEF producer is already
+        // running under this exact account (e.g. the same resident logging in twice
+        // in a row without quitting, or a failed-then-retried login attempt).
+        void restartCefProducerForAccount(const std::string& account_name);
+
         // Snapshot of the given backend's captured producer stdout/stderr lines (see
         // ProducerHandle::logLines below) for LLFloaterMediaMonitor's log panel. Returns
         // a copy rather than a reference so the floater can read/scroll it without
@@ -680,6 +707,12 @@ class LLEmbeddedBrowser : public LLSingleton<LLEmbeddedBrowser> {
         bool mProxyEnabledCached = false;
         std::string mProxyAddressCached;
         int mProxyPortCached = 0;
+
+        // Account subfolder the CEF producer's --cache-dir is currently scoped to --
+        // empty before any account name is known (the shared, pre-login default used
+        // by launchProducer()). Set only from restartCefProducerForAccount(), never
+        // from init() -- see that method's own comment.
+        std::string mCefAccountSubfolderCached;
 
         mutable LLMutex mTabsMutex;
         std::map<unsigned int, std::shared_ptr<LLEmbeddedBrowserTab>> mTabs;

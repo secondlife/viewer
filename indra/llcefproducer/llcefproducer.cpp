@@ -1201,6 +1201,84 @@ int run_producer(int argc, char** argv)
                 manager->DeleteAllCookies(nullptr);
                 continue;
             }
+            if (cmd.type == kDeleteCookiesForUrl)
+            {
+                std::string url;
+                bool alsoPrimContext;
+                if (unpack_delete_cookies_for_url(cmd.data.data(), cmd.data.size(), url, alsoPrimContext))
+                {
+                    // Reduce url ("https://secondlife.com/") to a bare domain suffix
+                    // ("secondlife.com") to sweep against below.
+                    std::string domain_suffix = url;
+                    auto scheme_pos = domain_suffix.find("://");
+                    if (scheme_pos != std::string::npos) domain_suffix = domain_suffix.substr(scheme_pos + 3);
+                    auto slash_pos = domain_suffix.find('/');
+                    if (slash_pos != std::string::npos) domain_suffix = domain_suffix.substr(0, slash_pos);
+
+                    log_info("kDeleteCookiesForUrl: sweeping cookies under *." + domain_suffix +
+                             " (alsoPrimContext=" + (alsoPrimContext ? "true" : "false") + ")");
+
+                    // DeleteCookiesForUrl(url, name="") matches cookies by exact request-host
+                    // (confirmed live: a cookie stored as domain="marketplace.secondlife.com"
+                    // -- no leading dot -- is deleted correctly by url="https://marketplace.
+                    // secondlife.com/", but a cookie stored as domain=".secondlife.com" or
+                    // ".id.secondlife.com" -- WITH a leading dot, which is how a site
+                    // establishing an SSO identity across its own subdomains normally sets
+                    // cookies -- is NOT matched by url="https://secondlife.com/" or
+                    // "https://id.secondlife.com/", even though a real browser would send
+                    // that cookie on a request to that exact host. Confirmed via a live
+                    // GetCookies() dump: marketplace.secondlife.com's own "_slm_session"
+                    // session cookie got deleted, but ".id.secondlife.com"'s
+                    // "agni_sl_session_id" (the real cross-site SSO cookie) didn't -- so the
+                    // very next marketplace page load silently re-authenticated through that
+                    // still-alive SSO cookie, recreating a fresh _slm_session for the
+                    // previous account before the fresh OpenID cookie (sent right after this)
+                    // ever got a chance to establish the new one. Fix: enumerate every cookie
+                    // and delete each one precisely by its own reported domain (stripped of
+                    // any leading dot) -- sidesteps whatever matching quirk this is entirely,
+                    // and this single call now also naturally covers every other
+                    // *.secondlife.com subdomain (my./search./join./id.) that carries its own
+                    // identity-bearing cookie, not just the handful this opcode used to be
+                    // sent for individually.
+                    // Raw pointer, not manager itself -- it's a unique_ptr (move-only), and
+                    // this lambda outlives the current scope only asynchronously within the
+                    // same producer process/lifetime, which the manager itself also spans.
+                    llCefBrowserManager* manager_ptr = manager.get();
+                    manager->GetCookies([manager_ptr, domain_suffix, alsoPrimContext](const std::vector<llCefCookie>& cookies)
+                    {
+                        for (const auto& c : cookies)
+                        {
+                            std::string cookie_domain = c.domain;
+                            if (!cookie_domain.empty() && cookie_domain[0] == '.')
+                            {
+                                cookie_domain.erase(0, 1);
+                            }
+                            const bool exact_match = (cookie_domain == domain_suffix);
+                            const bool subdomain_match = (cookie_domain.size() > domain_suffix.size()) &&
+                                (cookie_domain.compare(cookie_domain.size() - domain_suffix.size(),
+                                                        domain_suffix.size(), domain_suffix) == 0) &&
+                                (cookie_domain[cookie_domain.size() - domain_suffix.size() - 1] == '.');
+                            if (!exact_match && !subdomain_match)
+                            {
+                                continue;
+                            }
+                            const std::string precise_url =
+                                (c.secure ? "https://" : "http://") + cookie_domain + c.path;
+                            const std::string cookie_name = c.name;
+                            manager_ptr->DeleteCookiesForUrl(precise_url, alsoPrimContext, [cookie_name, precise_url](int numDeleted)
+                            {
+                                log_info("kDeleteCookiesForUrl: " + cookie_name + "@" + precise_url + " -> deleted " +
+                                         std::to_string(numDeleted) + " cookie(s) from UI store");
+                            });
+                        }
+                    });
+                }
+                else
+                {
+                    log_error("kDeleteCookiesForUrl: failed to unpack payload");
+                }
+                continue;
+            }
             if (cmd.type == kRequestVersion)
             {
                 // Slot-independent equivalent of kEventVersionInfo above -- see

@@ -447,6 +447,19 @@ namespace cefshm_demo
         // (see its own comment above) -- this is just an earlier, slot-independent
         // way to ask for it.
         kVersionInfo = 53,
+
+        // consumer -> producer, control channel only (see kSetOpenIDCookie above for
+        // the same broadcast shape) -- CEF only, no LibVLC equivalent. data =
+        // pack_delete_cookies_for_url(...): {uint32 urlLen, url bytes, uint8
+        // alsoPrimContext} -- straight into llCefBrowserManager::DeleteCookiesForUrl(),
+        // which deletes cookies matching url's host from the UI context, and the
+        // prim context too if alsoPrimContext is set (mirrors kSetOpenIDCookie's own
+        // alsoPrimContext). Sent once per known SL domain right before a fresh
+        // login's OpenID cookie is injected (see LLViewerMedia::getOpenIDCookieCoro()),
+        // so a previous SL account's own real website session cookies -- not just the
+        // OpenID bridge cookie, which this doesn't touch -- can't persist forward
+        // into a different account's login on the same persistent profile.
+        kDeleteCookiesForUrl = 54,
     };
 
     // kKeyEvent's own type/modifier tags -- deliberately our own small enums, not CEF's
@@ -1001,6 +1014,28 @@ namespace cefshm_demo
         httpOnly        = d[off] != 0;
         secure          = d[off + 1] != 0;
         alsoPrimContext = d[off + 2] != 0;
+        return true;
+    }
+
+    inline std::uint32_t pack_delete_cookies_for_url(std::uint8_t* d, const std::string& url, bool alsoPrimContext)
+    {
+        std::uint32_t n = pack_u32(d, std::uint32_t(url.size()));
+        std::memcpy(d + n, url.data(), url.size());
+        n += std::uint32_t(url.size());
+        d[n++] = alsoPrimContext ? 1 : 0;
+        return n;
+    }
+
+    inline bool unpack_delete_cookies_for_url(const std::uint8_t* d, std::size_t n, std::string& url,
+                                               bool& alsoPrimContext)
+    {
+        std::uint32_t len;
+        if (!unpack_u32(d, n, len)) return false;
+        std::size_t off = 4;
+        if (off + len + 1 > n) return false;
+        url.assign(reinterpret_cast<const char*>(d + off), len);
+        off += len;
+        alsoPrimContext = d[off] != 0;
         return true;
     }
 }

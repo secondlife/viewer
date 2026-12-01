@@ -1723,8 +1723,56 @@ void LLViewerMedia::getOpenIDCookieCoro(std::string url)
                     // viewer-wide; no other code needs to change.
                     static const bool kShareOpenIDCookieWithPrimMedia = true;
                     // ==========================================================================
+
                     LLEmbeddedBrowser::getInstance()->setOpenIDCookie(cefUrl, cookie_name, cookie_value,
                         cookie_host, cookie_path, httponly, secure, kShareOpenIDCookieWithPrimMedia);
+
+                    // Force a real reload of these same identity-bearing floaters (search/
+                    // marketplace/destinations), now that the fresh OpenID cookie above has
+                    // actually been set -- must come strictly after that call, not before:
+                    // an earlier version of this reload ran before setOpenIDCookie() and
+                    // intermittently reloaded against the *old* cookie state, producing an
+                    // "Invalid authorization" page that a further manual reload didn't fix
+                    // either (the floater had already settled on that error page; nothing
+                    // after this point asks it to try again). They're eagerly preloaded at
+                    // Viewer startup, before login (let alone this cookie-set sequence) ever
+                    // runs -- confirmed live via SLCefProducer's own log, which shows all
+                    // three navigating within the first second of the producer starting,
+                    // tens of seconds before this point -- so without a forced reload here,
+                    // each one just keeps showing whatever it rendered back then (a previous
+                    // account's identity on a persistent profile, or nothing authenticated at
+                    // all on a brand new one) forever; e.g. LLFloaterMarketplace::
+                    // openMarketplace() only calls its own navigateTo() when the URL string
+                    // changed, which it hasn't.
+                    for (MediaCookieInstance mci : media_cookie_instances)
+                    {
+                        LLFloater *floaterp = LLFloaterReg::findInstance(mci.floater_name);
+                        if (!floaterp)
+                        {
+                            continue;
+                        }
+                        LLMediaCtrl* media_instance = floaterp->getChild<LLMediaCtrl>(mci.browser_name);
+                        if (!media_instance)
+                        {
+                            continue;
+                        }
+                        std::string current_url = media_instance->getCurrentNavUrl();
+                        if (current_url.empty())
+                        {
+                            continue;
+                        }
+                        // unloadMediaSource() first, not just navigateTo(): this floater's
+                        // existing media source was created against the producer that was
+                        // running before login (and, since restartCefProducerForAccount(),
+                        // has since been killed and replaced) -- its tab may still be
+                        // mid-reconnect to the new producer when this runs, racing a plain
+                        // navigateTo() on it. Dropping the media source outright and letting
+                        // navigateTo()'s own ensureMediaSourceExists() build a brand new one
+                        // guarantees a fresh connection to whichever producer is live right
+                        // now, with no dependency on that reconnect's own timing.
+                        media_instance->unloadMediaSource();
+                        media_instance->navigateTo(current_url);
+                    }
                 }
             });
     }
