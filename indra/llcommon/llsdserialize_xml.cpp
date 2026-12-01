@@ -419,9 +419,11 @@ static unsigned get_till_eol(std::istream& input, char *buf, unsigned bufsize)
     unsigned count = 0;
     while (count < bufsize && input.good())
     {
-        char c = input.get();
-        buf[count++] = c;
-        if (is_eol(c))
+        int c = input.get();
+        if (c == std::char_traits<char>::eof())
+            break;
+        buf[count++] = static_cast<char>(c);
+        if (is_eol(static_cast<char>(c)))
             break;
     }
     return count;
@@ -464,27 +466,31 @@ S32 LLSDXMLParser::Impl::parse(std::istream& input, LLSD& data)
     // XML_ParseBuffer and the buffer manipulations are illegal
     // futhermore, it isn't clear that the expat buffer semantics are
     // preserved
-
-    status = XML_ParseBuffer(mParser, 0, true);
-    if (status == XML_STATUS_ERROR && !mGracefullStop)
+    if (!mGracefullStop) // haven't found the end yet
     {
-        if (buffer)
+        status = XML_ParseBuffer(mParser, 0, true);
+        // A lack of error doesn't mean that we found the end.
+        // An incomplete xml is an error by itself.
+        if (status == XML_STATUS_ERROR || !mGracefullStop)
         {
-            ((char*) buffer)[count ? count - 1 : 0] = '\0';
-            if (mEmitErrors)
+            if (buffer)
             {
-                LL_INFOS() << "LLSDXMLParser::Impl::parse: XML_STATUS_ERROR parsing:" << (char*)buffer << LL_ENDL;
+                ((char*)buffer)[count ? count - 1 : 0] = '\0';
+                if (mEmitErrors)
+                {
+                    LL_INFOS() << "LLSDXMLParser::Impl::parse: XML_STATUS_ERROR parsing:" << (char*)buffer << LL_ENDL;
+                }
             }
-        }
-        else
-        {
-            if (mEmitErrors)
+            else
             {
-                LL_INFOS() << "LLSDXMLParser::Impl::parse: XML_STATUS_ERROR, null buffer" << LL_ENDL;
+                if (mEmitErrors)
+                {
+                    LL_INFOS() << "LLSDXMLParser::Impl::parse: XML_STATUS_ERROR, null buffer" << LL_ENDL;
+                }
             }
+            data = LLSD();
+            return LLSDParser::PARSE_FAILURE;
         }
-        data = LLSD();
-        return LLSDParser::PARSE_FAILURE;
     }
 
     clear_eol(input);
