@@ -458,7 +458,15 @@ class LLEmbeddedBrowser : public LLSingleton<LLEmbeddedBrowser> {
     public:
         ~LLEmbeddedBrowser();
 
-        void init();
+        // user_agent_tag: the same "SecondLife/<version> (<channel>; <skin> skin)" string
+        // the legacy CEF plugin path already builds (LLViewerMedia::getCurrentUserAgent())
+        // -- passed in from newview rather than computed here, since this library sits
+        // below newview in the link graph and can't reach LLVersionInfo (a newview-only
+        // class) the way gSavedSettings is reached elsewhere here (extern declaration).
+        // Cached (mUserAgentTagCached) and used by launchProducer()'s --user-agent-tag
+        // launch arg -- see that use site's own comment for why the full user agent
+        // string construction happens producer-side, not here.
+        void init(const std::string& user_agent_tag = "");
         void reset();
 
         // isUI: true for 2D floater/UI media, false for in-world/prim media -- see
@@ -707,6 +715,15 @@ class LLEmbeddedBrowser : public LLSingleton<LLEmbeddedBrowser> {
         bool mProxyEnabledCached = false;
         std::string mProxyAddressCached;
         int mProxyPortCached = 0;
+
+        // Set once, from init()'s own parameter -- see that method's own comment.
+        // Static for the producer's whole lifetime: unlike the legacy plugin path
+        // (LLViewerMedia::updateBrowserUserAgent(), reactive to e.g. a skin change),
+        // CEF's user agent is a CefSettings-level, process-wide value fixed at
+        // CefInitialize() time -- there's no live-update path here without a full
+        // producer restart, which would disrupt every open tab just for a cosmetic
+        // skin-name change. Accepted as a known limitation rather than chased further.
+        std::string mUserAgentTagCached;
 
         // Account subfolder the CEF producer's --cache-dir is currently scoped to --
         // empty before any account name is known (the shared, pre-login default used

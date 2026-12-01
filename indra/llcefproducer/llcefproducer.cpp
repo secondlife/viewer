@@ -980,10 +980,12 @@ int run_producer(int argc, char** argv)
     bool disable_cookies = false;
     std::string cache_dir_arg;
     std::string proxy_server_arg;
+    std::string user_agent_tag_arg;
     int remote_debugging_port = 0;
     const std::string kCacheDirPrefix = "--cache-dir=";
     const std::string kRemoteDebuggingPortPrefix = "--remote-debugging-port=";
     const std::string kProxyServerPrefix = "--proxy-server=";
+    const std::string kUserAgentTagPrefix = "--user-agent-tag=";
     for (int i = 1; i < argc; ++i)
     {
         const std::string arg = argv[i];
@@ -993,6 +995,7 @@ int run_producer(int argc, char** argv)
         if (arg.rfind(kCacheDirPrefix, 0) == 0) { cache_dir_arg = arg.substr(kCacheDirPrefix.size()); continue; }
         if (arg.rfind(kRemoteDebuggingPortPrefix, 0) == 0) { remote_debugging_port = std::atoi(arg.c_str() + kRemoteDebuggingPortPrefix.size()); continue; }
         if (arg.rfind(kProxyServerPrefix, 0) == 0) { proxy_server_arg = arg.substr(kProxyServerPrefix.size()); continue; }
+        if (arg.rfind(kUserAgentTagPrefix, 0) == 0) { user_agent_tag_arg = arg.substr(kUserAgentTagPrefix.size()); continue; }
         slot_count = std::atoi(argv[i]);
     }
     if (slot_count <= 0) slot_count = 1;
@@ -1028,7 +1031,41 @@ int run_producer(int argc, char** argv)
     llCefBrowserLibInitOptions init_options;
     init_options.rootCachePath       = cache_dir.string();
     init_options.logFile             = (exe_dir / "cefshm_producer_log.txt").string();
-    init_options.userAgentProduct    = "SLCefProducer/1.0";
+
+    // Matches the legacy CEF plugin's own user agent shape (see media_plugin_cef.cpp's
+    // use of Dullahan's makeCompatibleUserAgentString()) -- some web properties,
+    // Linden Lab's own and third-party, parse the UA string to tell desktop-Viewer-
+    // embedded content apart from a standalone browser and act accordingly (e.g.
+    // whether to redirect to a login page), so backward compatibility with that
+    // substring's shape matters more than inventing something cleaner from scratch.
+    // CefSettings.user_agent_product replaces the trailing "Chrome/<version>" token
+    // Chromium's own default UA builder would otherwise use (confirmed live: the
+    // previous flat "SLCefProducer/1.0" value here silently dropped that token
+    // entirely, which some Chromium-sniffing sites key off). Re-including
+    // "Chrome/<GetChromiumVersion()>" ourselves, after our own parenthetical tag,
+    // keeps that token while still identifying this producer -- the real SL
+    // version/channel/skin portion (user_agent_tag_arg) comes from the Viewer via
+    // --user-agent-tag, computed the same way LLViewerMedia::getCurrentUserAgent()
+    // already does for the legacy path, since this standalone process has no
+    // LLVersionInfo/gSavedSettings access of its own.
+    if (user_agent_tag_arg.empty())
+    {
+        init_options.userAgentProduct = "SLCefProducer/1.0"; // manual/dev launch with no --user-agent-tag given
+    }
+    else
+    {
+        // GetVersion() returns e.g. "1.68 (2316981)" (version + git commit hash) --
+        // only the version number itself belongs in the user agent; drop the hash.
+        std::string producer_version = llCefBrowserLib::GetVersion();
+        const auto space_pos = producer_version.find(' ');
+        if (space_pos != std::string::npos)
+        {
+            producer_version = producer_version.substr(0, space_pos);
+        }
+        init_options.userAgentProduct = "(Dullahan/SLCefProducer:" + producer_version + " - " +
+            user_agent_tag_arg + ") Chrome/" + llCefBrowserLib::GetChromiumVersion();
+    }
+
     init_options.remoteDebuggingPort = remote_debugging_port;
     // A/B TESTED AND REFUTED (2026-11-11): re-enabling this to test whether the
     // DoMessageLoopWork()/Tick() scaling-with-live-browser-count stall (up to

@@ -1285,7 +1285,10 @@ bool LLAppViewer::init()
     // is rendered through this same embedded-browser path (it's "slot 0" of
     // SLCefProducer), so it needs to be available before idle_startup() can reach
     // STATE_LOGIN_SHOW, not lazily on first unrelated media use.
-    LLEmbeddedBrowser::getInstance()->init();
+    // Computed here, not inside llembeddedbrowser.cpp itself: that library sits below
+    // newview in the link graph and can't reach LLVersionInfo (a newview-only class) --
+    // see LLEmbeddedBrowser::init()'s own comment.
+    LLEmbeddedBrowser::getInstance()->init(LLViewerMedia::getInstance()->getCurrentUserAgent());
 
     gSavedSettings.setU32("DebugQualityPerformance", gSavedSettings.getU32("RenderQualityPerformance"));
 

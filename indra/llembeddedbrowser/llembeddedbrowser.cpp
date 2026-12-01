@@ -1138,9 +1138,11 @@ LLEmbeddedBrowser::~LLEmbeddedBrowser()
     mTrailingCanary = kDeadCanary;
 }
 
-void LLEmbeddedBrowser::init()
+void LLEmbeddedBrowser::init(const std::string& user_agent_tag)
 {
     //std::cout << "Initializing LLEmbeddedBrowser" << std::endl;
+
+    mUserAgentTagCached = user_agent_tag;
 
     // Cached here, on the main thread, before anything else -- see
     // mUseEmbeddedBrowserCached's own comment for why maybeRelaunchProducer() and
@@ -1356,6 +1358,18 @@ bool LLEmbeddedBrowser::launchProducer(LLEmbeddedBrowserBackend backend)
             cache_dir = gDirUtilp->add(cache_dir, mCefAccountSubfolderCached);
         }
         params.args.add("--cache-dir=" + cache_dir);
+
+        // Passed through verbatim to be spliced into the producer's own user agent
+        // string (see run_producer()'s own comment) -- matches the legacy CEF
+        // plugin's user agent shape for backward compatibility with web properties
+        // that parse it. A CefSettings-level, process-wide value fixed at
+        // CefInitialize() time, same launch-time-only shape as the other args here
+        // -- see mUserAgentTagCached's own comment for why there's no live-update
+        // path for this one either.
+        if (!mUserAgentTagCached.empty())
+        {
+            params.args.add("--user-agent-tag=" + mUserAgentTagCached);
+        }
 
         // Mirrors the legacy CEF plugin's own BrowserJavascriptEnabled handling
         // (see LLViewerMediaImpl::createMediaSource()'s now-dead legacy branch) --
