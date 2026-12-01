@@ -13559,6 +13559,50 @@
       <key>Value</key>
       <integer>1</integer>
     </map>
+    <key>EmbeddedBrowserExtraSwitches</key>
+    <map>
+      <key>Comment</key>
+      <string>Extra Chromium command line switches for SLCefProducer's browser, for testing browser process options; takes effect the next time the producer starts. Separated by spaces (or commas before a value: "a,b=c,d" is a and b=c,d), each "name" or "name=value", leading dashes optional. Empty by default. Candidates: in-process-gpu (the GPU process runs inside the browser process, one process less), disable-features=SpareRendererForSitePerProcess (no spare renderer process kept warm)</string>
+      <key>Persist</key>
+      <integer>1</integer>
+      <key>Type</key>
+      <string>String</string>
+      <key>Value</key>
+      <string />
+    </map>
+    <key>EmbeddedBrowserHalfSizeLowPriority</key>
+    <map>
+      <key>Comment</key>
+      <string>If true, in-world web media that has been at low priority (small or far away on screen) for 10 seconds is rendered at half its size and half the page zoom, keeping the same page layout with a quarter of the pixels; it is back to full size at normal priority or when focused</string>
+      <key>Persist</key>
+      <integer>1</integer>
+      <key>Type</key>
+      <string>Boolean</string>
+      <key>Value</key>
+      <integer>1</integer>
+    </map>
+    <key>EmbeddedBrowserInWorldFrameRate</key>
+    <map>
+      <key>Comment</key>
+      <string>Frame rate (1-60) the embedded browser renders in-world web media at while it has normal priority and isn't focused; focused, UI and parcel media are always rendered at the full rate (0 for the full rate)</string>
+      <key>Persist</key>
+      <integer>1</integer>
+      <key>Type</key>
+      <string>U32</string>
+      <key>Value</key>
+      <integer>30</integer>
+    </map>
+    <key>EmbeddedBrowserLowPriorityFrameRate</key>
+    <map>
+      <key>Comment</key>
+      <string>Frame rate (1-60) the embedded browser renders in-world web media at while it has low priority (small or far away on screen) (0 for the full rate)</string>
+      <key>Persist</key>
+      <integer>1</integer>
+      <key>Type</key>
+      <string>U32</string>
+      <key>Value</key>
+      <integer>10</integer>
+    </map>
     <key>UseEnergy</key>
     <map>
       <key>Comment</key>

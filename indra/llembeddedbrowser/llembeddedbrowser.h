@@ -83,6 +83,12 @@ enum class LLEmbeddedBrowserEventType
                            // string); mDialogId = the query id to echo back to
                            // respondToQuery(); mPersistent mirrors CEF's own cefQuery
                            // persistent flag (see llCefBrowserJavaScriptBridge::OnQuery).
+    RenderProcessTerminated, // the page's renderer process ended abnormally: mValue = CEF's
+                           // cef_termination_status_t, mErrorCode = its error code. The page is
+                           // reloaded producer-side, nothing needs to be done about it.
+    BeforeBrowse,          // a main-frame navigation is about to start: mText = url, mUserGesture
+                           // = the page started it from a click or key press, mIsRedirect = it's
+                           // a server redirect. Arrives before that navigation's AddressChanged.
     AuthRequest            // a server/proxy requested HTTP Basic/Digest/NTLM credentials.
                            // mDialogId = an opaque id to echo back to respondToAuthRequest();
                            // mText = the host; mTarget = the realm (both may be empty, but
@@ -138,6 +144,7 @@ struct LLEmbeddedBrowserEvent
     bool mIsRedirect = false;
     long long mDialogId = 0;
     bool mPersistent = false; // JSQuery only -- see its own comment above
+    int mErrorCode = 0;       // RenderProcessTerminated only
 };
 
 // Receives a tab's audio when the producer delivers it as PCM instead of playing it itself
@@ -231,6 +238,14 @@ class LLEmbeddedBrowserTab
         // valid even if this tab is resized or destroyed immediately afterward (e.g.
         // when handed off to an async GL upload on another thread).
         bool copyPixels(std::vector<unsigned char>& out_pixels, unsigned int& out_width, unsigned int& out_height);
+        // Like copyPixels(), but only when a frame arrived since the last call (returns
+        // false otherwise, leaving the outputs untouched), and also reports the part of the
+        // buffer that changed since then -- in the buffer's own bottom-up rows, the same as
+        // the pixels. force copies the current buffer even without a new frame and reports
+        // all of it as changed (e.g. for a texture that was just recreated).
+        bool copyNewPixels(std::vector<unsigned char>& out_pixels, unsigned int& out_width, unsigned int& out_height,
+                           unsigned int& out_dirty_x, unsigned int& out_dirty_y, unsigned int& out_dirty_width,
+                           unsigned int& out_dirty_height, bool force);
         void navigate(const std::string& url);
         // Back/forward/stop, straight into llCefBrowserManager::GoBack()/GoForward()/
         // StopLoad(). Fire-and-forget, same as cut()/copy()/paste().
@@ -324,6 +339,10 @@ class LLEmbeddedBrowserTab
         // see kSetRenderRate's own comment in cefshm_protocol.h. priorityTier and url
         // are diagnostic only, echoed in the producer's own console/log output.
         void setRenderRate(unsigned int targetFps, unsigned int priorityTier, const std::string& url);
+        // Stops (true) or resumes (false) the producer painting this tab, without affecting
+        // its audio -- see kSetHidden's own comment in cefshm_protocol.h. Recorded and
+        // replayed on reconnect like setRenderRate().
+        void setHidden(bool hidden);
         // The real producer slot index this tab is connected to (see kSlotAssigned),
         // for correlating a consumer-side log line with the producer's own console
         // output -- false if not yet connected (or disconnected again).
@@ -377,6 +396,22 @@ class LLEmbeddedBrowserTab
         // Drains mAudioSub into mAudioSink. Update thread only.
         void pumpAudio();
 
+        // A rectangle of the pixel buffer, [mX0, mX1) x [mY0, mY1).
+        struct DirtyRect
+        {
+            unsigned int mX0 = 0;
+            unsigned int mY0 = 0;
+            unsigned int mX1 = 0;
+            unsigned int mY1 = 0;
+        };
+
+        // Drains mSub's commands into mEvents and the cached state below. Update thread only.
+        void drainCommands();
+        // The union of the producer's dirty rects (top-down) for every frame after
+        // mLastFrameId up to frame_id -- false if any is missing, so that frame has to be
+        // copied whole. Update thread only.
+        bool getFrameDirtyRect(std::uint64_t frame_id, DirtyRect& out_rect) const;
+
         mutable LLMutex mPixelMutex;
         std::unique_ptr<LLEmbeddedBrowserUpdateThread> mUpdateThread;
         std::unique_ptr<LLSubscriber> mSub;
@@ -428,6 +463,13 @@ class LLEmbeddedBrowserTab
         // The most recent setMuted() -- recorded and replayed by connectToProducer() the
         // same way as mVolume, under mPixelMutex.
         bool mMuted = false;
+        // The most recent setPageZoom() and setRenderRate() -- recorded and replayed by
+        // connectToProducer() the same way, under mPixelMutex.
+        float mPageZoom = 1.0f;
+        unsigned int mRenderRateFps = 0;
+        unsigned int mRenderRateTier = 0;
+        std::string mRenderRateUrl;
+        bool mHidden = false;
         // LLEmbeddedBrowser's own max-dimension ceiling at the moment this tab was
         // created (a snapshot, not live -- see the constructor's own comment), sent
         // to the producer via kRequestSlot so it can size this slot's shared-memory
@@ -450,6 +492,23 @@ class LLEmbeddedBrowserTab
         // mPixelMutex like mCanGoBack/mCanGoForward -- see isPlaying().
         bool mIsPlaying = true;
         std::deque<LLEmbeddedBrowserEvent> mEvents;
+
+        // Partial frame copies -- see kEventFrameDirtyRect in cefshm_protocol.h. The producer's
+        // dirty rect per frame id not read yet, and the id of the last frame copied into
+        // mPixels (0: none since connecting, so the next one is copied whole). Update thread
+        // only.
+        static constexpr std::size_t kMaxFrameDirtyRects = 64;
+        std::map<std::uint64_t, DirtyRect> mFrameDirtyRects;
+        std::uint64_t mLastFrameId = 0;
+
+        // update()'s frame read buffer, kept across calls (see there) and only touched
+        // by this tab's update thread. Grows to the largest frame the producer has sent.
+        std::unique_ptr<unsigned char[]> mFrameBuf;
+        size_t mFrameBufSize = 0;
+        // Whether a frame arrived since the last copyNewPixels(), and the part of mPixels it
+        // and any others since changed. Under mPixelMutex.
+        bool mHasNewFrame = false;
+        DirtyRect mNewFrameDirty;
 };
 
 class LLEmbeddedBrowser : public LLSingleton<LLEmbeddedBrowser> {
@@ -517,6 +576,9 @@ class LLEmbeddedBrowser : public LLSingleton<LLEmbeddedBrowser> {
         void updateAll();
         const unsigned char* getPixels(unsigned int id);
         bool copyPixels(unsigned int id, std::vector<unsigned char>& out_pixels, unsigned int& out_width, unsigned int& out_height);
+        bool copyNewPixels(unsigned int id, std::vector<unsigned char>& out_pixels, unsigned int& out_width,
+                           unsigned int& out_height, unsigned int& out_dirty_x, unsigned int& out_dirty_y,
+                           unsigned int& out_dirty_width, unsigned int& out_dirty_height, bool force);
         unsigned int getWidth(unsigned int id);
         unsigned int getHeight(unsigned int id);
         void navigate(unsigned int id, const std::string& url);
@@ -549,6 +611,7 @@ class LLEmbeddedBrowser : public LLSingleton<LLEmbeddedBrowser> {
         void stop(unsigned int id);
         bool isPlaying(unsigned int id);
         void setRenderRate(unsigned int id, unsigned int targetFps, unsigned int priorityTier, const std::string& url);
+        void setHidden(unsigned int id, bool hidden);
         bool getSlotIndex(unsigned int id, unsigned int& out_index);
         void respondToFileDialog(unsigned int id, long long dialogId, const std::vector<std::string>& filePaths);
         void respondToQuery(unsigned int id, long long queryId, bool success, const std::string& response, int errorCode = 0);
@@ -715,6 +778,7 @@ class LLEmbeddedBrowser : public LLSingleton<LLEmbeddedBrowser> {
         bool mProxyEnabledCached = false;
         std::string mProxyAddressCached;
         int mProxyPortCached = 0;
+        std::string mExtraSwitchesCached;
 
         // Set once, from init()'s own parameter -- see that method's own comment.
         // Static for the producer's whole lifetime: unlike the legacy plugin path

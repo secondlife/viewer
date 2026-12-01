@@ -510,7 +510,8 @@ std::string LLViewerMedia::getCurrentUserAgent()
     codec << "SecondLife/";
     codec << LLVersionInfo::instance().getVersion();
     codec << " (" << channel << "; " << skin_name << " skin)";
-    LL_INFOS() << codec.str() << LL_ENDL;
+    // Built for every media source and every media HTTP request that sends it.
+    LL_DEBUGS("Media") << codec.str() << LL_ENDL;
 
     return codec.str();
 }
@@ -839,16 +840,16 @@ static const F32 EMBEDDED_BROWSER_UNLOAD_GRACE_PERIOD = 3.0f;
 // and mis-assigned priority was suspected as a possible cause -- UI's render
 // rate must stay structurally independent of this shared priority signal,
 // not just happen to come out right.
-// PRIORITY_LOW is reachable just by losing focus, not just by real distance --
+// PRIORITY_NORMAL and PRIORITY_LOW come from the EmbeddedBrowserInWorldFrameRate
+// and EmbeddedBrowserLowPriorityFrameRate settings (30 and 10 by default), and
+// media the user has focused (PRIORITY_HIGH) is unthrottled. PRIORITY_LOW is
+// reachable just by losing focus, not just by real distance --
 // LLViewerMediaFocus's own auto-zoom moves the camera in on focus and back out
 // on defocus, so clicking off a media face genuinely shrinks its on-screen
 // footprint (see the media_is_small heuristic above) even standing in the same
-// spot still watching it. 30fps (versus a harsher 15) keeps that specific,
-// very common case looking closer to full rate -- tune this against
-// EMBEDDED_BROWSER_FPS_SLIDESHOW/HIDDEN below, which stay much lower since
-// those tiers require either real distance/CPU pressure or actually being out
-// of view, not just a momentary defocus.
-static const unsigned int EMBEDDED_BROWSER_FPS_LOW       = 30; // PRIORITY_LOW
+// spot still watching it; the demotion grace period below keeps that from
+// dropping the rate the moment the camera moves out. Out of view
+// (PRIORITY_HIDDEN) the tab is also hidden, so the producer stops painting it.
 static const unsigned int EMBEDDED_BROWSER_FPS_SLIDESHOW = 2;  // PRIORITY_SLIDESHOW
 static const unsigned int EMBEDDED_BROWSER_FPS_HIDDEN    = 1;  // PRIORITY_HIDDEN
 
@@ -871,6 +872,33 @@ static const F32 EMBEDDED_BROWSER_RENDER_RATE_DEMOTION_GRACE_PERIOD = 2.0f;
 // updateVolume() -- without that snap, a level drifting to e.g. 0.004f would stop
 // sending (below the deadband) and leave a permanent faint trickle of audio.
 static const F32 EMBEDDED_BROWSER_VOLUME_EPSILON = 0.01f;
+
+// How long after the user clicks or types into an embedded-browser media, or navigates it
+// from the Viewer's controls, a URL change still counts as one the user made -- see
+// LLViewerMediaImpl::isUserInitiatedNavigation(). Long enough for a slow page load
+// after a click.
+static const F64 EMBEDDED_BROWSER_USER_NAVIGATION_TIME = 10.0;
+
+// URLs of the browser's own pages (error pages, blank pages, page-made data:/blob: URLs)
+// mean nothing to other residents' Viewers and are never reported to the simulator as a
+// face's current URL.
+static bool isBrowserInternalURL(const std::string& url)
+{
+    static const char* const internal_schemes[] = { "about:", "data:", "blob:", "javascript:", "chrome:",
+                                                    "chrome-error:", "chrome-extension:", "devtools:",
+                                                    "view-source:", "file:" };
+    std::string prefix = url.substr(0, 24);
+    LLStringUtil::trimHead(prefix);
+    LLStringUtil::toLower(prefix);
+    for (const char* scheme : internal_schemes)
+    {
+        if (prefix.rfind(scheme, 0) == 0)
+        {
+            return true;
+        }
+    }
+    return false;
+}
 
 // Hands a tab's captured audio (see LLEmbeddedBrowserAudioSink) straight to its Viewer-side
 // stream -- called on the tab's own update thread, which LLStreamedAudioSource::pushPCM()
@@ -900,6 +928,10 @@ private:
     std::shared_ptr<LLStreamedAudioSource> mStream;
     std::atomic<bool>& mCaptured;
 };
+
+// How often LLViewerMedia::updateMedia() recalculates interest and priorities when
+// nothing it tracks has changed -- see the signature there.
+static const F32 MEDIA_PRIORITY_PASS_INTERVAL = 0.25f;
 
 static LLTrace::BlockTimerStatHandle FTM_MEDIA_UPDATE("Update Media");
 static LLTrace::BlockTimerStatHandle FTM_MEDIA_SPARE_IDLE("Spare Idle");
@@ -939,18 +971,53 @@ void LLViewerMedia::updateMedia(void *dummy_arg)
     // removing it for now.
     //createSpareBrowserMediaSource();
 
-    mAnyMediaShowing = false;
-    mAnyMediaPlaying = false;
-
     impl_list::iterator iter = sViewerMediaImplList.begin();
     impl_list::iterator end = sViewerMediaImplList.end();
 
+    static LLCachedControl<bool> inworld_media_enabled(gSavedSettings, "AudioStreamingMedia", true);
+    static LLCachedControl<bool> inworld_audio_enabled(gSavedSettings, "AudioStreamingMusic", true);
+
+    // Interest, the priority sort and the priority pass below rarely change from one
+    // frame to the next, so they run every MEDIA_PRIORITY_PASS_INTERVAL seconds -- or at
+    // once when the impl set, any impl's visibility, focus, load or play state, or the
+    // window and media settings change. The signature is an order-independent sum, so
+    // the sort itself never triggers a pass. update() still runs every frame.
+    U64 signature = 0;
+
     {
-        LL_PROFILE_ZONE_NAMED_CATEGORY_MEDIA("media update interest"); //LL_RECORD_BLOCK_TIME(FTM_MEDIA_UPDATE_INTEREST);
+        LL_PROFILE_ZONE_NAMED_CATEGORY_MEDIA("media update"); //LL_RECORD_BLOCK_TIME(FTM_MEDIA_UPDATE_INTEREST);
         for(; iter != end;)
         {
             LLViewerMediaImpl* pimpl = *iter++;
             pimpl->update();
+
+            U64 flags = (pimpl->getVisible() ? 1 : 0)
+                | (pimpl->hasFocus() ? 2 : 0)
+                | (pimpl->getUsedInUI() ? 4 : 0)
+                | (pimpl->hasMedia() ? 8 : 0)
+                | (pimpl->isUsingEmbeddedBrowser() ? 16 : 0)
+                | (pimpl->isMediaPlaying() ? 32 : 0)
+                | (pimpl->mNeedsMuteCheck ? 64 : 0)
+                | (pimpl->isForcedUnloaded() ? 128 : 0);
+            U64 h = ((U64)(uintptr_t)pimpl ^ flags) * 0x9E3779B97F4A7C15ULL;
+            signature += h ^ (h >> 29);
+        }
+    }
+
+    signature += (U64)sViewerMediaImplList.size() * 0xC2B2AE3D27D4EB4FULL;
+    signature ^= (gViewerWindow->getActive() ? 1ULL : 0)
+        | (gFocusMgr.getAppHasFocus() ? 2ULL : 0)
+        | (inworld_media_enabled() ? 4ULL : 0)
+        | (inworld_audio_enabled() ? 8ULL : 0);
+
+    const bool priority_pass = (signature != mPriorityPassSignature) || mPriorityPassTimer.hasExpired();
+    if (priority_pass)
+    {
+        LL_PROFILE_ZONE_NAMED_CATEGORY_MEDIA("media update interest");
+        mPriorityPassSignature = signature;
+        mPriorityPassTimer.resetWithExpiry(MEDIA_PRIORITY_PASS_INTERVAL);
+        for (LLViewerMediaImpl* pimpl : sViewerMediaImplList)
+        {
             pimpl->calculateInterest();
         }
     }
@@ -961,6 +1028,16 @@ void LLViewerMedia::updateMedia(void *dummy_arg)
         LL_PROFILE_ZONE_NAMED_CATEGORY_MEDIA("media spare idle"); //LL_RECORD_BLOCK_TIME(FTM_MEDIA_SPARE_IDLE);
         mSpareBrowserMediaSource->idle();
     }
+
+    if (!priority_pass)
+    {
+        // Priorities, proximity order and the showing/playing flags keep their values
+        // from the last pass.
+        return;
+    }
+
+    mAnyMediaShowing = false;
+    mAnyMediaPlaying = false;
 
     {
         LL_PROFILE_ZONE_NAMED_CATEGORY_MEDIA("media sort"); //LL_RECORD_BLOCK_TIME(FTM_MEDIA_SORT);
@@ -979,8 +1056,6 @@ void LLViewerMedia::updateMedia(void *dummy_arg)
 
     std::vector<LLViewerMediaImpl*> proximity_order;
 
-    static LLCachedControl<bool> inworld_media_enabled(gSavedSettings, "AudioStreamingMedia", true);
-    static LLCachedControl<bool> inworld_audio_enabled(gSavedSettings, "AudioStreamingMusic", true);
     static LLCachedControl<U32> max_normal(gSavedSettings, "PluginInstancesNormal", 2);
     static LLCachedControl<U32> max_low(gSavedSettings, "PluginInstancesLow", 8);
     static LLCachedControl<F32> max_cpu(gSavedSettings, "PluginInstancesCPULimit", 0.9);
@@ -2124,6 +2199,12 @@ bool LLViewerMediaImpl::initializeMedia(const std::string& mime_type)
 static const S32 DEFAULT_EMBEDDED_BROWSER_WIDTH = 1024;
 static const S32 DEFAULT_EMBEDDED_BROWSER_HEIGHT = 1024;
 
+// In-world embedded-browser media that has been at low or slideshow priority for this
+// long in a row is rendered at half size -- see updateEmbeddedBrowserHalfSize(). Pages
+// smaller than EMBEDDED_BROWSER_HALF_SIZE_MIN in either dimension are left alone.
+static const F64 EMBEDDED_BROWSER_HALF_SIZE_DELAY = 10.0;
+static const S32 EMBEDDED_BROWSER_HALF_SIZE_MIN = 256;
+
 // LLImageGL::setSize() requires power-of-two dimensions; the embedded browser's pixel
 // buffer is sized to the media's actual (non-power-of-two) dimensions, so the GL texture
 // backing it must be padded up to the next power of two, the same way the CEF plugin's
@@ -2276,8 +2357,10 @@ void LLViewerMediaImpl::createMediaSource()
 
     if (gSavedSettings.getBOOL("UseEmbeddedBrowser"))
     {
-        S32 width = (mMediaWidth > 0) ? mMediaWidth : DEFAULT_EMBEDDED_BROWSER_WIDTH;
-        S32 height = (mMediaHeight > 0) ? mMediaHeight : DEFAULT_EMBEDDED_BROWSER_HEIGHT;
+        S32 width = 0;
+        S32 height = 0;
+        F64 zoom = 1.0;
+        getEmbeddedBrowserSize(width, height, zoom);
 
         LLEmbeddedBrowser::getInstance()->setMaxDimensions(
             gSavedSettings.getU32("EmbeddedBrowserMaxWidth"),
@@ -2344,9 +2427,9 @@ void LLViewerMediaImpl::createMediaSource()
         // existed (e.g. ensureMediaSourceExists()'s own call, which runs right before
         // this) -- apply whatever it currently is now that there's a real tab to send
         // it to, rather than relying on that earlier call having reached anything.
-        if (mZoomFactor != 1.0)
+        if (zoom != 1.0)
         {
-            LLEmbeddedBrowser::getInstance()->setPageZoom(mEmbeddedBrowserId, (float)mZoomFactor);
+            LLEmbeddedBrowser::getInstance()->setPageZoom(mEmbeddedBrowserId, (float)zoom);
         }
         return;
     }
@@ -2370,6 +2453,7 @@ void LLViewerMediaImpl::destroyMediaSource()
 {
     LL_PROFILE_ZONE_SCOPED_CATEGORY_MEDIA;
     mNeedsNewTexture = true;
+    mLastMediaTexName = 0; // the next source starts with a whole texture update
 
     // Tell the viewer media texture it's no longer active
     LLViewerMediaTexture* oldImage = LLViewerTextureManager::findMediaTexture( mTextureId );
@@ -2417,6 +2501,10 @@ void LLViewerMediaImpl::destroyMediaSource()
         // first real setRenderRate() call a future createMediaSource() needs.
         mEmbeddedBrowserTargetFps = 0;
         mEmbeddedBrowserAppliedTier = 0;
+        mEmbeddedBrowserAppliedRank = 0;
+        mEmbeddedBrowserHidden = false;
+        mEmbeddedNavigationGestureKnown = false;
+        mEmbeddedNavigationUserGesture = false;
         mEmbeddedBrowserRenderRateDemotionPending = false;
         // A freshly created tab has no pending-unload grace period running
         // yet either -- clear this so a stale timer from a previous life
@@ -2719,7 +2807,12 @@ void LLViewerMediaImpl::setSize(int width, int height)
     mMediaHeight = height;
     if (mUseEmbeddedBrowser)
     {
-        if (width > 0 && height > 0)
+        if (width > 0 && height > 0 && mEmbeddedBrowserHalfSize)
+        {
+            // The zoom too: a size under EMBEDDED_BROWSER_HALF_SIZE_MIN isn't halved.
+            applyEmbeddedBrowserSize();
+        }
+        else if (width > 0 && height > 0)
         {
             LLEmbeddedBrowser::getInstance()->resize(mEmbeddedBrowserId, width, height);
         }
@@ -2727,6 +2820,79 @@ void LLViewerMediaImpl::setSize(int width, int height)
     else if(mMediaSource)
     {
         mMediaSource->setSize(width, height);
+    }
+}
+
+//////////////////////////////////////////////////////////////////////////////////////////
+void LLViewerMediaImpl::getEmbeddedBrowserSize(S32& width, S32& height, F64& zoom) const
+{
+    width = (mMediaWidth > 0) ? mMediaWidth : DEFAULT_EMBEDDED_BROWSER_WIDTH;
+    height = (mMediaHeight > 0) ? mMediaHeight : DEFAULT_EMBEDDED_BROWSER_HEIGHT;
+    zoom = mZoomFactor;
+    if (mEmbeddedBrowserHalfSize && width >= EMBEDDED_BROWSER_HALF_SIZE_MIN && height >= EMBEDDED_BROWSER_HALF_SIZE_MIN)
+    {
+        // Half the pixels each way at half the page zoom: the page keeps the same CSS
+        // viewport, so the same layout, with a quarter of the pixels to paint, copy and
+        // upload. Mouse input already maps to the tab's real size (scaleTextureCoords()),
+        // and interest and priority keep using mMediaWidth/mMediaHeight.
+        width /= 2;
+        height /= 2;
+        zoom *= 0.5;
+    }
+}
+
+//////////////////////////////////////////////////////////////////////////////////////////
+void LLViewerMediaImpl::applyEmbeddedBrowserSize()
+{
+    S32 width = 0;
+    S32 height = 0;
+    F64 zoom = 1.0;
+    getEmbeddedBrowserSize(width, height, zoom);
+    LLEmbeddedBrowser::getInstance()->resize(mEmbeddedBrowserId, width, height);
+    LLEmbeddedBrowser::getInstance()->setPageZoom(mEmbeddedBrowserId, (float)zoom);
+}
+
+//////////////////////////////////////////////////////////////////////////////////////////
+void LLViewerMediaImpl::updateEmbeddedBrowserHalfSize(bool in_world)
+{
+    // In-world media at low or slideshow priority (small, far, or beyond the
+    // PluginInstancesNormal budget) for EMBEDDED_BROWSER_HALF_SIZE_DELAY seconds in a row is
+    // rendered at half size and half the page zoom -- see getEmbeddedBrowserSize(). It is
+    // back to full size as soon as it is at normal priority or above or the user focuses
+    // it. Out of view, or while the viewer doesn't have focus (when updateMedia() caps
+    // every media at low priority), it keeps its size, so switching windows doesn't resize
+    // anything. UI and parcel media are never halved.
+    static LLCachedControl<bool> half_size_enabled(gSavedSettings, "EmbeddedBrowserHalfSizeLowPriority", true);
+    bool half_size = mEmbeddedBrowserHalfSize;
+    if (!half_size_enabled() || !in_world || mHasFocus || mPriority >= LLPluginClassMedia::PRIORITY_NORMAL)
+    {
+        mEmbeddedBrowserLowPrioritySince = -1.0;
+        half_size = false;
+    }
+    else if ((mPriority == LLPluginClassMedia::PRIORITY_LOW || mPriority == LLPluginClassMedia::PRIORITY_SLIDESHOW)
+             && gFocusMgr.getAppHasFocus())
+    {
+        const F64 now = LLFrameTimer::getElapsedSeconds();
+        if (mEmbeddedBrowserLowPrioritySince < 0.0)
+        {
+            mEmbeddedBrowserLowPrioritySince = now;
+        }
+        if (now - mEmbeddedBrowserLowPrioritySince >= EMBEDDED_BROWSER_HALF_SIZE_DELAY)
+        {
+            half_size = true;
+        }
+    }
+    else
+    {
+        mEmbeddedBrowserLowPrioritySince = -1.0;
+    }
+
+    if (half_size != mEmbeddedBrowserHalfSize)
+    {
+        mEmbeddedBrowserHalfSize = half_size;
+        LL_DEBUGS("PluginPriority") << "embedded-browser media " << mTextureId
+            << (half_size ? " rendered at half size" : " back to full size") << LL_ENDL;
+        applyEmbeddedBrowserSize();
     }
 }
 
@@ -2900,6 +3066,11 @@ void LLViewerMediaImpl::updateVolume()
         // This media's own level -- its requested volume, distance rolloff and the
         // only-audible-texture override -- before any global media volume is applied.
         F32 local_volume = mRequestedVolume;
+
+        // Measured now rather than taken from the last priority pass, which runs at
+        // about 4 Hz -- the rolloff (and the audio position) would otherwise step while
+        // the camera moves.
+        updateEarDistance();
 
         if (mProximityCamera > 0)
         {
@@ -3160,8 +3331,12 @@ void LLViewerMediaImpl::setPageZoomFactor( double factor )
     {
         // Applied live if the tab already exists; otherwise a no-op here, picked up
         // by the current mZoomFactor applied right after tab creation in
-        // createMediaSource() below.
-        LLEmbeddedBrowser::getInstance()->setPageZoom(mEmbeddedBrowserId, (float)factor);
+        // createMediaSource() below. Halved along with the tab's size, if it is.
+        S32 width = 0;
+        S32 height = 0;
+        F64 zoom = 1.0;
+        getEmbeddedBrowserSize(width, height, zoom);
+        LLEmbeddedBrowser::getInstance()->setPageZoom(mEmbeddedBrowserId, (float)zoom);
     }
     else if (mMediaSource)
     {
@@ -3172,6 +3347,7 @@ void LLViewerMediaImpl::setPageZoomFactor( double factor )
 //////////////////////////////////////////////////////////////////////////////////////////
 void LLViewerMediaImpl::mouseDown(S32 x, S32 y, MASK mask, S32 button)
 {
+    mLastUserInputTime = LLFrameTimer::getElapsedSeconds(); // see isUserInitiatedNavigation()
     scaleMouse(&x, &y);
     mLastMouseX = x;
     mLastMouseY = y;
@@ -3210,6 +3386,7 @@ void LLViewerMediaImpl::mouseDown(S32 x, S32 y, MASK mask, S32 button)
 //////////////////////////////////////////////////////////////////////////////////////////
 void LLViewerMediaImpl::mouseUp(S32 x, S32 y, MASK mask, S32 button)
 {
+    mLastUserInputTime = LLFrameTimer::getElapsedSeconds(); // see isUserInitiatedNavigation()
     scaleMouse(&x, &y);
     mLastMouseX = x;
     mLastMouseY = y;
@@ -3344,6 +3521,7 @@ void LLViewerMediaImpl::mouseDoubleClick(const LLVector2& texture_coords, MASK m
 //////////////////////////////////////////////////////////////////////////////////////////
 void LLViewerMediaImpl::mouseDoubleClick(S32 x, S32 y, MASK mask, S32 button)
 {
+    mLastUserInputTime = LLFrameTimer::getElapsedSeconds(); // see isUserInitiatedNavigation()
     scaleMouse(&x, &y);
     mLastMouseX = x;
     mLastMouseY = y;
@@ -3533,6 +3711,7 @@ const std::string& LLViewerMediaImpl::getName() const
 //////////////////////////////////////////////////////////////////////////////////////////
 void LLViewerMediaImpl::navigateBack()
 {
+    mLastUserNavigateTime = LLFrameTimer::getElapsedSeconds(); // see isUserInitiatedNavigation()
     if (mMediaSource)
     {
         mMediaSource->browse_back();
@@ -3546,6 +3725,7 @@ void LLViewerMediaImpl::navigateBack()
 //////////////////////////////////////////////////////////////////////////////////////////
 void LLViewerMediaImpl::navigateForward()
 {
+    mLastUserNavigateTime = LLFrameTimer::getElapsedSeconds(); // see isUserInitiatedNavigation()
     if (mMediaSource)
     {
         mMediaSource->browse_forward();
@@ -3559,6 +3739,7 @@ void LLViewerMediaImpl::navigateForward()
 //////////////////////////////////////////////////////////////////////////////////////////
 void LLViewerMediaImpl::navigateReload()
 {
+    mLastUserNavigateTime = LLFrameTimer::getElapsedSeconds(); // see isUserInitiatedNavigation()
     if (mMediaSource)
     {
         // ignore_cache = true: a hard refresh, matching what every reload call site in the
@@ -3573,6 +3754,26 @@ void LLViewerMediaImpl::navigateReload()
     {
         navigateTo(getCurrentMediaURL(), "", true, false);
     }
+}
+
+//////////////////////////////////////////////////////////////////////////////////////////
+bool LLViewerMediaImpl::isUserInitiatedNavigation() const
+{
+    const F64 now = LLFrameTimer::getElapsedSeconds();
+    if (now - mLastUserNavigateTime < EMBEDDED_BROWSER_USER_NAVIGATION_TIME)
+    {
+        // The Viewer's own controls -- no page gesture needed.
+        return true;
+    }
+    if (now - mLastUserInputTime < EMBEDDED_BROWSER_USER_NAVIGATION_TIME)
+    {
+        // After a click or key press the navigation must also come from a user gesture in
+        // the page, so that e.g. an ad board rotating on its timer just after someone
+        // clicked it isn't reported. A producer that doesn't report gestures (no
+        // BeforeBrowse event yet) leaves the time window alone to decide.
+        return !mEmbeddedNavigationGestureKnown || mEmbeddedNavigationUserGesture;
+    }
+    return false;
 }
 
 //////////////////////////////////////////////////////////////////////////////////////////
@@ -3627,6 +3828,20 @@ void LLViewerMediaImpl::navigateTo(const std::string& url, const std::string& mi
 
     // and if this was a server request, the navigate on load will also need to be one.
     mNavigateServerRequest = server_request;
+
+    // See isUserInitiatedNavigation(): a navigate the simulator asked for (someone else
+    // changed this face's URL, or the media is being loaded from its media data) is not
+    // the user's, whatever they clicked just before; anything else came from the Viewer's
+    // own controls (address bar, home, focusing media that has no page yet).
+    if (server_request)
+    {
+        mLastUserInputTime = -1000.0;
+        mLastUserNavigateTime = -1000.0;
+    }
+    else
+    {
+        mLastUserNavigateTime = LLFrameTimer::getElapsedSeconds();
+    }
 
     // An explicit navigate resets the "failed" flag.
     mMediaSourceFailed = false;
@@ -3893,6 +4108,7 @@ void LLViewerMediaImpl::navigateStop()
 bool LLViewerMediaImpl::handleKeyHere(KEY key, MASK mask)
 {
     bool result = false;
+    mLastUserInputTime = LLFrameTimer::getElapsedSeconds(); // see isUserInitiatedNavigation()
 
     if (mMediaSource || mUseEmbeddedBrowser)
     {
@@ -3997,6 +4213,7 @@ bool LLViewerMediaImpl::handleKeyUpHere(KEY key, MASK mask)
 bool LLViewerMediaImpl::handleUnicodeCharHere(llwchar uni_char)
 {
     bool result = false;
+    mLastUserInputTime = LLFrameTimer::getElapsedSeconds(); // see isUserInitiatedNavigation()
 
     if (mMediaSource || mUseEmbeddedBrowser)
     {
@@ -4202,6 +4419,15 @@ void LLViewerMediaImpl::update()
         // mEmbeddedBrowserFrameSnapshot gets reassigned to by a later frame -- see its
         // declaration in llviewermedia.h. [=, this] below captures this local by value.
         auto embedded_frame_snapshot = mEmbeddedBrowserFrameSnapshot;
+        // When only part of the page changed and the GL texture is still the one the
+        // previous update made, on the same thread (so that upload is ordered before this
+        // one), doMediaTexUpdate() copies the rest of the page from it on the GPU and
+        // uploads only the changed part. Anything else -- a new or resized texture, or one
+        // replaced by someone else -- gets a whole upload.
+        LLImageGL* gl_tex = media_tex->getGLTexture();
+        const U32 copy_from = (mLastMediaTexName != 0 && gl_tex && gl_tex->getTexName() == mLastMediaTexName
+                               && mLastMediaTexOnWorker == (main_queue != nullptr)) ? mLastMediaTexName : 0;
+        mLastMediaTexName = 0;
         if (main_queue)
         {
             mTextureUpdatePending = true;
@@ -4216,7 +4442,7 @@ void LLViewerMediaImpl::update()
 #if LL_IMAGEGL_THREAD_CHECK
                     media_tex->getGLTexture()->mActiveThread = LLThread::currentID();
 #endif
-                    doMediaTexUpdate(media_tex, data, data_width, data_height, x_pos, y_pos, width, height, true);
+                    doMediaTexUpdate(media_tex, data, data_width, data_height, x_pos, y_pos, width, height, true, copy_from);
                 },
                 [=, this, media_source = std::move(media_source)]() // callback to main thread
                 {
@@ -4224,13 +4450,19 @@ void LLViewerMediaImpl::update()
                     media_tex->getGLTexture()->mActiveThread = LLThread::currentID();
 #endif
                     mTextureUpdatePending = false;
+                    // The texture name swap was queued before this callback, so the
+                    // texture has the new name by now.
+                    mLastMediaTexName = mPendingMediaTexName;
+                    mLastMediaTexOnWorker = true;
                     media_tex->unref();
                     unref();
                 });
         }
         else
         {
-            doMediaTexUpdate(media_tex, data, data_width, data_height, x_pos, y_pos, width, height, false); // otherwise, update on main thread
+            doMediaTexUpdate(media_tex, data, data_width, data_height, x_pos, y_pos, width, height, false, copy_from); // otherwise, update on main thread
+            mLastMediaTexName = mPendingMediaTexName;
+            mLastMediaTexOnWorker = false;
         }
     }
 }
@@ -4261,10 +4493,36 @@ bool LLViewerMediaImpl::preMediaTexUpdate(LLViewerMediaTexture*& media_tex, U8*&
             // data actually snapshotted moments later -- a real race, confirmed by
             // testing, that only ever showed up while continuously dragging a floater's
             // resize handle and produced severe, non-recovering pixel corruption.
+            //
+            // Only when the tab got a new frame since the last update, and then only the
+            // part of the page that changed is uploaded (see doMediaTexUpdate()) -- a page
+            // that isn't repainting costs no copy and no upload at all. The whole current
+            // page is taken anyway when the GL texture doesn't hold the last upload (new,
+            // recreated or replaced texture, nothing uploaded yet).
             auto snapshot = std::make_shared<std::vector<U8>>();
             unsigned int media_width = 0;
             unsigned int media_height = 0;
-            bool copied = LLEmbeddedBrowser::getInstance()->copyPixels(mEmbeddedBrowserId, *snapshot, media_width, media_height);
+            unsigned int dirty_x = 0;
+            unsigned int dirty_y = 0;
+            unsigned int dirty_width = 0;
+            unsigned int dirty_height = 0;
+            bool copied = LLEmbeddedBrowser::getInstance()->copyNewPixels(mEmbeddedBrowserId, *snapshot, media_width, media_height,
+                                                                         dirty_x, dirty_y, dirty_width, dirty_height, false);
+            if (!copied)
+            {
+                LLViewerMediaTexture* current_tex = LLViewerTextureManager::findMediaTexture(mTextureId);
+                LLImageGL* current_gl_tex = current_tex ? current_tex->getGLTexture() : nullptr;
+                if (!mNeedsNewTexture && current_gl_tex && mLastMediaTexName != 0
+                    && current_gl_tex->getTexName() == mLastMediaTexName)
+                {
+                    // Nothing new to upload, but faces added since still need switching
+                    // to the media texture (see LLViewerMediaTexture::setPlaying()).
+                    current_tex->setPlaying(true);
+                    return false;
+                }
+                copied = LLEmbeddedBrowser::getInstance()->copyNewPixels(mEmbeddedBrowserId, *snapshot, media_width, media_height,
+                                                                        dirty_x, dirty_y, dirty_width, dirty_height, true);
+            }
 
             media_tex = updateMediaImage((S32)media_width, (S32)media_height);
 
@@ -4273,12 +4531,10 @@ bool LLViewerMediaImpl::preMediaTexUpdate(LLViewerMediaTexture*& media_tex, U8*&
                 // Since we're updating this texture, we know it's playing.  Tell the texture to do its replacement magic so it gets rendered.
                 media_tex->setPlaying(true);
 
-                // The placeholder redraws its entire buffer every frame, so treat
-                // the whole buffer as the dirty rect rather than tracking partial updates.
-                x_pos = 0;
-                y_pos = 0;
-                width = (S32)media_width;
-                height = (S32)media_height;
+                x_pos = (S32)dirty_x;
+                y_pos = (S32)dirty_y;
+                width = (S32)dirty_width;
+                height = (S32)dirty_height;
                 data_width = (S32)media_width;
                 data_height = (S32)media_height;
 
@@ -4335,7 +4591,7 @@ bool LLViewerMediaImpl::preMediaTexUpdate(LLViewerMediaTexture*& media_tex, U8*&
 }
 
 //////////////////////////////////////////////////////////////////////////////////////////
-void LLViewerMediaImpl::doMediaTexUpdate(LLViewerMediaTexture* media_tex, U8* data, S32 data_width, S32 data_height, S32 x_pos, S32 y_pos, S32 width, S32 height, bool sync)
+void LLViewerMediaImpl::doMediaTexUpdate(LLViewerMediaTexture* media_tex, U8* data, S32 data_width, S32 data_height, S32 x_pos, S32 y_pos, S32 width, S32 height, bool sync, U32 copy_from)
 {
     LL_PROFILE_ZONE_SCOPED_CATEGORY_MEDIA;
     LLCoros::LockType lock(mLock); // don't allow media source tear-down during update
@@ -4353,6 +4609,51 @@ void LLViewerMediaImpl::doMediaTexUpdate(LLViewerMediaTexture* media_tex, U8* da
     if (!media_tex->createGLTexture(0, raw, 0, true, LLGLTexture::OTHER, true, &tex_name))
     {
         LL_WARNS("Media") << "Failed to create media texture" << LL_ENDL;
+    }
+
+    // The new texture starts out undefined. When only part of the page changed, the
+    // previous texture (copy_from, see update()) is copied into it on the GPU, which costs
+    // no CPU time and no bus transfer, and only the changed part is uploaded; otherwise
+    // the whole page is. The dirty rect is in the same (bottom-up) rows as the data and
+    // the texture.
+    {
+        const S32 tex_width = media_tex->getWidth();
+        const S32 tex_height = media_tex->getHeight();
+        const S32 full_width = llmin(data_width, tex_width);
+        const S32 full_height = llmin(data_height, tex_height);
+        if (x_pos > 0 || y_pos > 0 || width < full_width || height < full_height)
+        {
+            bool copied = false;
+#if !LL_DARWIN // glCopyImageSubData needs OpenGL 4.3
+            if (copy_from != 0 && tex_name != 0 && copy_from != tex_name && glCopyImageSubData)
+            {
+                glCopyImageSubData(copy_from, GL_TEXTURE_2D, 0, 0, 0, 0, tex_name, GL_TEXTURE_2D, 0, 0, 0, 0, tex_width, tex_height, 1);
+                copied = true;
+                // On the main thread setSubImage() may upload a partial width line by
+                // line (see should_stagger_image_set()): a tall change goes as whole rows
+                // in batches of 32 lines instead.
+                if (!sync && height > 64)
+                {
+                    x_pos = 0;
+                    width = full_width;
+                    const S32 height32 = (height + 31) & ~31;
+                    if (height32 <= full_height)
+                    {
+                        y_pos = llmin(y_pos, full_height - height32);
+                        height = height32;
+                    }
+                }
+            }
+#endif
+            if (!copied)
+            {
+                x_pos = 0;
+                y_pos = 0;
+                width = full_width;
+                height = full_height;
+            }
+        }
+        mPendingMediaTexName = tex_name;
     }
 
     // copy just the subimage covered by the image raw to GL
@@ -4443,6 +4744,7 @@ LLViewerMediaTexture* LLViewerMediaImpl::updateMediaImage(S32 embedded_browser_w
             }
 
             mNeedsNewTexture = false;
+            mLastMediaTexName = 0; // the next update fills the new texture whole
             mTextureUsedWidth = media_width;
             mTextureUsedHeight = media_height;
         }
@@ -4490,6 +4792,7 @@ LLViewerMediaTexture* LLViewerMediaImpl::updateMediaImage(S32 embedded_browser_w
         // FIXME
 //      media_tex->mIsMediaTexture = true;
         mNeedsNewTexture = false;
+        mLastMediaTexName = 0; // the next update fills the new texture whole
 
         // If the amount of the texture being drawn by the media goes down in either width or height,
         // recreate the texture to avoid leaving parts of the old image behind.
@@ -4751,7 +5054,19 @@ void LLViewerMediaImpl::updateEmbeddedBrowserEvents()
                 // mediaNavigated() directly instead of trying to route through that
                 // plugin-shaped state machine -- its body only ever uses impl/
                 // new_location, never the plugin pointer, so nullptr is safe here.
-                if (url_changed)
+                //
+                // Only for a URL change the user made, though: every Viewer that has this
+                // media loaded sees the same URL changes, and the legacy path's mNavState
+                // only ever reported the first location change of a navigation that wasn't
+                // server-directed. Without that, every bystander's Viewer sent the page's
+                // own script redirects, ad rotations and error pages to the simulator as
+                // the face's URL, echoed back URLs the simulator itself had just sent
+                // (navigateTo() clears mCurrentMediaURL, so even the server-directed load
+                // counts as a change), and for a bystander without interact permission a
+                // home/current URL that redirects bounced back and reloaded in a loop
+                // (mediaNavigated() -> mediaNavigateBounceBack() -> navigateTo() ->
+                // redirect -> AddressChanged again).
+                if (url_changed && isUserInitiatedNavigation() && !isBrowserInternalURL(mCurrentMediaURL))
                 {
                     for (LLVOVolume* obj : mObjectList)
                     {
@@ -4869,6 +5184,29 @@ void LLViewerMediaImpl::updateEmbeddedBrowserEvents()
                 LLNotifications::instance().add(auth_request_params);
                 break;
             }
+
+            case LLEmbeddedBrowserEventType::RenderProcessTerminated:
+            {
+                // The producer's browser library reloads the page by itself, waiting longer
+                // each time for a page that keeps crashing -- just make it visible in the log.
+                LLURI uri(getCurrentMediaURL());
+                std::string url = uri.query().empty() ? getCurrentMediaURL() :
+                    uri.scheme() + "://" + uri.authority() + uri.path(); // without the query
+                LL_WARNS("Media") << "Embedded-browser renderer process terminated (status " << event.mValue
+                    << ", error " << event.mErrorCode << "), id=" << mTextureId << ", url=" << url
+                    << " -- the page reloads by itself" << LL_ENDL;
+                break;
+            }
+
+            case LLEmbeddedBrowserEventType::BeforeBrowse:
+                // See isUserInitiatedNavigation(). A server redirect keeps the gesture of the
+                // navigation it redirects.
+                if (!event.mIsRedirect)
+                {
+                    mEmbeddedNavigationGestureKnown = true;
+                    mEmbeddedNavigationUserGesture = event.mUserGesture;
+                }
+                break;
 
             case LLEmbeddedBrowserEventType::StatusTextChanged:
                 mEmbeddedStatusText = event.mText;
@@ -5476,8 +5814,6 @@ void LLViewerMediaImpl::calculateInterest()
 
     // Calculate distance from the avatar, for use in the proximity calculation.
     mProximityDistance = 0.0f;
-    mProximityCamera = 0.0f;
-    mEmbeddedBrowserAudioHasPosition = false;
     if(!mObjectList.empty())
     {
         // Just use the first object in the list.  We could go through the list and find the closest object, but this should work well enough.
@@ -5485,34 +5821,17 @@ void LLViewerMediaImpl::calculateInterest()
         LLVOVolume* objp = *iter ;
         llassert_always(objp != NULL) ;
 
-        // The distance calculation is invalid for HUD attachments -- leave both mProximityDistance and mProximityCamera at 0 for them.
+        // The distance calculation is invalid for HUD attachments -- leave mProximityDistance at 0 for them.
         if(!objp->isHUDAttachment())
         {
             LLVector3d obj_global = objp->getPositionGlobal() ;
             LLVector3d agent_global = gAgent.getPositionGlobal() ;
             LLVector3d global_delta = agent_global - obj_global ;
             mProximityDistance = global_delta.magVecSquared();  // use distance-squared because it's cheaper and sorts the same.
-
-            static LLUICachedControl<S32> mEarLocation("MediaSoundsEarLocation", 0);
-            LLVector3d ear_position;
-            switch(mEarLocation)
-            {
-            case 0:
-            default:
-                ear_position = gAgentCamera.getCameraPositionGlobal();
-                break;
-
-            case 1:
-                ear_position = agent_global;
-                break;
-            }
-            LLVector3d camera_delta = ear_position - obj_global;
-            mProximityCamera = camera_delta.magVec();
-
-            mEmbeddedBrowserAudioPositionGlobal = obj_global;
-            mEmbeddedBrowserAudioHasPosition = true;
         }
     }
+
+    updateEarDistance();
 
     if(mNeedsMuteCheck)
     {
@@ -5548,6 +5867,46 @@ void LLViewerMediaImpl::calculateInterest()
 
         mNeedsMuteCheck = false;
     }
+}
+
+void LLViewerMediaImpl::updateEarDistance()
+{
+    mProximityCamera = 0.0f;
+    mEmbeddedBrowserAudioHasPosition = false;
+    if (mObjectList.empty())
+    {
+        return;
+    }
+
+    // The same object calculateInterest() measures from.
+    LLVOVolume* objp = mObjectList.front();
+
+    // The distance calculation is invalid for HUD attachments -- leave mProximityCamera at 0 for them.
+    if (!objp || objp->isHUDAttachment())
+    {
+        return;
+    }
+
+    LLVector3d obj_global = objp->getPositionGlobal();
+
+    static LLUICachedControl<S32> ear_location("MediaSoundsEarLocation", 0);
+    LLVector3d ear_position;
+    switch (ear_location)
+    {
+    case 0:
+    default:
+        ear_position = gAgentCamera.getCameraPositionGlobal();
+        break;
+
+    case 1:
+        ear_position = gAgent.getPositionGlobal();
+        break;
+    }
+    LLVector3d camera_delta = ear_position - obj_global;
+    mProximityCamera = camera_delta.magVec();
+
+    mEmbeddedBrowserAudioPositionGlobal = obj_global;
+    mEmbeddedBrowserAudioHasPosition = true;
 }
 
 F64 LLViewerMediaImpl::getApproximateTextureInterest()
@@ -5706,51 +6065,83 @@ void LLViewerMediaImpl::setPriority(LLPluginClassMedia::EPriority priority)
         // target_fps stays 0 (unthrottled) for UI and parcel media unconditionally --
         // only the debounced, non-UI/non-parcel population's render rate is ever
         // reduced. See EMBEDDED_BROWSER_FPS_* and this function's own comment above.
-        // priority_tier is the same tier as a small, wire-friendly number (0=Normal/
-        // High, 1=Low, 2=Slideshow, 3=Hidden) -- see kSetRenderRate's own comment.
+        // In-world media follows how it is being looked at: unthrottled while the user
+        // has it focused, EmbeddedBrowserInWorldFrameRate at normal priority,
+        // EmbeddedBrowserLowPriorityFrameRate when small or far, and out of view it is
+        // hidden -- the producer stops painting it while its audio keeps playing.
+        // priority_tier is the tier as a small, wire-friendly number (0=Normal/High,
+        // 1=Low, 2=Slideshow, 3=Hidden) for the producer's log -- see kSetRenderRate's
+        // own comment. rank orders the states from best (0, unthrottled) to worst.
         unsigned int target_fps = 0;
         unsigned int priority_tier = 0;
+        unsigned int rank = 0;
+        bool hidden = false;
         if (is_debounced_embedded_browser)
         {
+            static LLCachedControl<U32> inworld_fps(gSavedSettings, "EmbeddedBrowserInWorldFrameRate", 30);
+            static LLCachedControl<U32> low_priority_fps(gSavedSettings, "EmbeddedBrowserLowPriorityFrameRate", 10);
+            const unsigned int max_fps = 60;
             switch (mPriority)
             {
+                case LLPluginClassMedia::PRIORITY_NORMAL:
+                    target_fps = llmin((unsigned int)inworld_fps(), max_fps);
+                    rank = 1;
+                    break;
                 case LLPluginClassMedia::PRIORITY_LOW:
-                    target_fps = EMBEDDED_BROWSER_FPS_LOW;
+                    // While the viewer doesn't have focus updateMedia() caps every media at
+                    // PRIORITY_LOW, so media being watched on another screen keeps the
+                    // normal in-world rate then.
+                    target_fps = llmin((unsigned int)(gFocusMgr.getAppHasFocus() ? low_priority_fps() : inworld_fps()), max_fps);
                     priority_tier = 1;
+                    rank = 2;
                     break;
                 case LLPluginClassMedia::PRIORITY_SLIDESHOW:
                     target_fps = EMBEDDED_BROWSER_FPS_SLIDESHOW;
                     priority_tier = 2;
+                    rank = 3;
                     break;
                 case LLPluginClassMedia::PRIORITY_HIDDEN:
                     target_fps = EMBEDDED_BROWSER_FPS_HIDDEN;
                     priority_tier = 3;
+                    rank = 4;
+                    hidden = true;
                     break;
                 default:
-                    break; // NORMAL/HIGH (and UNLOADED/STOPPED, moot -- about to be torn down)
+                    break; // HIGH (the user's focus), and UNLOADED/STOPPED, moot -- about to be torn down
             }
         }
-        // priority_tier doubles as an ordinal rank here: 0 is always the best
-        // (unthrottled), 3 the worst -- a tier numerically higher than what's
-        // currently applied is a demotion and gets debounced below; anything
-        // else (an improvement, or no real change) applies right away.
-        auto apply_render_rate = [this, target_fps, priority_tier]()
+        // A rank higher than what's currently applied is a demotion and gets debounced
+        // below; anything else (an improvement, or the same state at a changed rate)
+        // applies right away.
+        auto apply_render_rate = [this, target_fps, priority_tier, rank, hidden]()
         {
+            const std::string url = getCurrentMediaURL();
+            if (target_fps != mEmbeddedBrowserTargetFps || priority_tier != mEmbeddedBrowserAppliedTier)
+            {
+                LLEmbeddedBrowser::getInstance()->setRenderRate(mEmbeddedBrowserId, target_fps, priority_tier, url);
+            }
+            if (hidden != mEmbeddedBrowserHidden)
+            {
+                LLEmbeddedBrowser::getInstance()->setHidden(mEmbeddedBrowserId, hidden);
+            }
             mEmbeddedBrowserTargetFps = target_fps;
             mEmbeddedBrowserAppliedTier = priority_tier;
-            const std::string url = getCurrentMediaURL();
-            LLEmbeddedBrowser::getInstance()->setRenderRate(mEmbeddedBrowserId, target_fps, priority_tier, url);
+            mEmbeddedBrowserAppliedRank = rank;
+            mEmbeddedBrowserHidden = hidden;
 
             unsigned int slot_index = 0;
             const bool has_slot = LLEmbeddedBrowser::getInstance()->getSlotIndex(mEmbeddedBrowserId, slot_index);
-            LL_INFOS("PluginPriority") << "embedded-browser render rate for slot "
+            LL_DEBUGS("PluginPriority") << "embedded-browser render rate for slot "
                 << (has_slot ? std::to_string(slot_index) : std::string("?"))
                 << ": " << LLPluginClassMedia::priorityToString(mPriority)
                 << " (" << (target_fps == 0 ? std::string("unthrottled") : (std::to_string(target_fps) + "fps"))
+                << (hidden ? ", hidden" : "")
                 << ") - " << url << LL_ENDL;
         };
 
-        if (priority_tier > mEmbeddedBrowserAppliedTier)
+        updateEmbeddedBrowserHalfSize(is_debounced_embedded_browser);
+
+        if (rank > mEmbeddedBrowserAppliedRank)
         {
             // Demotion -- see EMBEDDED_BROWSER_RENDER_RATE_DEMOTION_GRACE_PERIOD's
             // own comment for why this specifically (and only this direction)
@@ -5772,7 +6163,7 @@ void LLViewerMediaImpl::setPriority(LLPluginClassMedia::EPriority priority)
             // An improvement (or no change) always applies immediately, and
             // cancels any demotion that was still waiting out its grace period.
             mEmbeddedBrowserRenderRateDemotionPending = false;
-            if (priority_tier != mEmbeddedBrowserAppliedTier)
+            if (rank != mEmbeddedBrowserAppliedRank || target_fps != mEmbeddedBrowserTargetFps)
             {
                 apply_render_rate();
             }

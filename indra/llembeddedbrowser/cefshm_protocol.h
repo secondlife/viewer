@@ -169,15 +169,11 @@ namespace cefshm_demo
                           // LLViewerMediaImpl::setPriority()'s own EMBEDDED_BROWSER_FPS_*
                           // constants for the tiers this is actually driven from. Never sent as
                           // anything but 0/tier-0 for UI/parcel media -- see that same comment.
-                          // Real effect depends on external_begin_frame_enabled staying on (see
-                          // llCefBrowserManagerImpl::CreateBrowser()) -- with it on (the default
-                          // again as of 2026-11-12), gating RequestRepaint() really does reduce a
-                          // throttled slot's real CEF paint rate, since that call is the only thing
-                          // driving any repaint at all. (2026-11-10/12 history: this mode was
-                          // briefly off to fix a Google Maps hit-test bug, which silently broke
-                          // this throttle's real effect and eventually destabilized the whole
-                          // producer under enough concurrent media -- see that field's own comment
-                          // for the full account.) priorityTier (0=Normal/High, 1=Low,
+                          // SLCefProducer applies the rate through llCefBrowserManager::
+                          // SetRepaintRate() (0 restores the library's default): once started,
+                          // the library's begin-frame loop keeps repainting at its own per-browser
+                          // rate however often RequestRepaint() is called, so gating
+                          // RequestRepaint() alone never lowered a slot's real paint rate. priorityTier (0=Normal/High, 1=Low,
                           // 2=Slideshow, 3=Hidden) and url
                           // are for the producer's own console/log output only (see
                           // log_priority() in llmediaproducer.cpp) -- purely diagnostic, nothing
@@ -432,6 +428,44 @@ namespace cefshm_demo
         // OpenID bridge cookie, which this doesn't touch -- can't persist forward
         // into a different account's login on the same persistent profile.
         kDeleteCookiesForUrl = 54,
+
+        // consumer -> producer, per-view channel -- CEF only (a LibVLC-backed slot ignores
+        // it). data = {uint8 hidden}, straight into llCefBrowserManager::SetHidden(): a
+        // hidden browser stops painting and is throttled like a background tab, while its
+        // audio and video keep playing; shown again, the whole page is repainted at once.
+        // Sent for in-world media that is out of view -- see LLViewerMediaImpl::
+        // setPriority(). Like kSetRenderRate, the consumer replays it on reconnect.
+        kSetHidden = 55,
+
+        // producer -> consumer, per-view channel -- CEF only. data = pack_frame_dirty_rect(...):
+        // {int64 frameId, uint32 x, uint32 y, uint32 width, uint32 height} -- the part of frame
+        // frameId (the llshmframe frame_id that frame is published with, see LLFrameInfo) that
+        // differs from the previous published frame, top-down canvas pixels, from
+        // llCefBrowserManager::CopyLatestFrame()'s dirty rect. Sent right before that frame is
+        // published, so a consumer that has read frame N always finds the rects of every frame
+        // up to N in its command ring. A rect may cover more than what changed (a frame whose
+        // publish failed is re-sent with the union under the same id, so union rects that share
+        // an id), never less. A consumer must copy a frame whole when it lacks the rect of any
+        // frame since the last one it copied (a dropped command, a reconnect, a frame of
+        // another size) -- that is always correct, the rects only save copying.
+        kEventFrameDirtyRect = 56,
+
+        // producer -> consumer, per-view channel -- CEF only. data = {uint8 flags (bit0=
+        // userGesture, bit1=isRedirect), url bytes (remainder)}, the same layout as
+        // kEventClickLinkNoFollow (pack_click_nofollow()/unpack_click_nofollow()). A main-frame
+        // navigation is about to start, see llCefBrowserManager::SetOnBeforeBrowseCallback --
+        // userGesture tells a navigation the page made after a click or key press from one
+        // it made on its own (a timer, a script redirect). Sent before the navigation's
+        // kEventAddressChanged. See LLViewerMediaImpl::isUserInitiatedNavigation().
+        kEventBeforeBrowse = 57,
+
+        // producer -> consumer, per-view channel -- CEF only. data =
+        // pack_render_process_terminated(...): {int32 status, int32 errorCode} -- this slot's
+        // renderer process ended abnormally (crash, kill, out of memory; status is CEF's
+        // cef_termination_status_t), see llCefBrowserManager::
+        // SetOnRenderProcessTerminatedCallback. llcefbrowser reloads the page itself, with a
+        // growing delay for a page that keeps crashing, so this is informational only.
+        kEventRenderProcessTerminated = 58,
     };
 
     // kKeyEvent's own type/modifier tags -- deliberately our own small enums, not CEF's
@@ -822,6 +856,43 @@ namespace cefshm_demo
             return false;
         }
         samples = d + kAudioPacketHeaderBytes;
+        return true;
+    }
+
+    inline std::uint32_t pack_frame_dirty_rect(std::uint8_t* d, std::int64_t frameId, std::uint32_t x,
+                                                std::uint32_t y, std::uint32_t width, std::uint32_t height)
+    {
+        std::uint32_t n = pack_i64(d, frameId);
+        n += pack_u32(d + n, x);
+        n += pack_u32(d + n, y);
+        n += pack_u32(d + n, width);
+        n += pack_u32(d + n, height);
+        return n;
+    }
+
+    inline bool unpack_frame_dirty_rect(const std::uint8_t* d, std::size_t n, std::int64_t& frameId,
+                                         std::uint32_t& x, std::uint32_t& y, std::uint32_t& width,
+                                         std::uint32_t& height)
+    {
+        if (n < 24 || !unpack_i64(d, n, frameId)) return false;
+        return unpack_u32(d + 8, 4, x) && unpack_u32(d + 12, 4, y) &&
+               unpack_u32(d + 16, 4, width) && unpack_u32(d + 20, 4, height);
+    }
+
+    inline std::uint32_t pack_render_process_terminated(std::uint8_t* d, std::int32_t status, std::int32_t errorCode)
+    {
+        std::uint32_t n = pack_u32(d, std::uint32_t(status));
+        n += pack_u32(d + n, std::uint32_t(errorCode));
+        return n;
+    }
+
+    inline bool unpack_render_process_terminated(const std::uint8_t* d, std::size_t n, std::int32_t& status,
+                                                  std::int32_t& errorCode)
+    {
+        std::uint32_t s = 0, e = 0;
+        if (n < 8 || !unpack_u32(d, n, s) || !unpack_u32(d + 4, n - 4, e)) return false;
+        status = std::int32_t(s);
+        errorCode = std::int32_t(e);
         return true;
     }
 

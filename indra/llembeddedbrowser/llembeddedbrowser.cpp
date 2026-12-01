@@ -110,6 +110,33 @@ namespace {
     // long that can keep failing before it's worth a warning.
     constexpr auto kAudioClaimRetryInterval = std::chrono::milliseconds(100);
     constexpr auto kAudioClaimWarnAfter     = std::chrono::seconds(3);
+
+    // Splits the EmbeddedBrowserExtraSwitches setting into Chromium switches, each "name"
+    // or "name=value": separated by spaces, or by commas before a value ("a,b=c,d" is a and
+    // b=c,d), leading dashes optional.
+    std::vector<std::string> splitExtraSwitches(const std::string& switches)
+    {
+        std::vector<std::string> result;
+        std::string current;
+        for (size_t i = 0; i <= switches.size(); ++i)
+        {
+            const char c = (i < switches.size()) ? switches[i] : ' ';
+            const bool separator = c == ' ' || c == '\t' || c == '\r' || c == '\n'
+                || (c == ',' && current.find('=') == std::string::npos);
+            if (!separator)
+            {
+                current += c;
+                continue;
+            }
+            const size_t start = current.find_first_not_of('-');
+            if (start != std::string::npos && current[start] != '=')
+            {
+                result.push_back(current.substr(start));
+            }
+            current.clear();
+        }
+        return result;
+    }
 }
 
 LLEmbeddedBrowserTab::LLEmbeddedBrowserTab(LLEmbeddedBrowser* browser, unsigned int id, const std::string& url, unsigned int width, unsigned int height, bool isUI, LLEmbeddedBrowserBackend backend, unsigned int maxWidth, unsigned int maxHeight, bool audioCapture, std::shared_ptr<LLEmbeddedBrowserAudioSink> audioSink) :
@@ -336,6 +363,27 @@ bool LLEmbeddedBrowserTab::connectToProducer()
         mSub->send(kSetMuted, mute_payload, 1);
     }
 
+    // Page zoom and render rate are per-browser state too, and a fresh slot starts at
+    // 1.0 and unthrottled -- replay whatever the caller asked for so far.
+    if (mPageZoom != 1.0f)
+    {
+        std::uint8_t zoom_payload[4];
+        pack_f32(zoom_payload, mPageZoom);
+        mSub->send(kSetPageZoom, zoom_payload, 4);
+    }
+    if (mRenderRateFps != 0 || mRenderRateTier != 0)
+    {
+        std::vector<std::uint8_t> rate_payload(5 + mRenderRateUrl.size());
+        const std::uint32_t n = pack_render_rate(rate_payload.data(), std::uint32_t(mRenderRateFps),
+                                                  std::uint8_t(mRenderRateTier), mRenderRateUrl);
+        mSub->send(kSetRenderRate, rate_payload.data(), n);
+    }
+    if (mHidden)
+    {
+        std::uint8_t hidden_payload[1] = { 1 };
+        mSub->send(kSetHidden, hidden_payload, 1);
+    }
+
     if (!mCurrentUrl.empty())
     {
         mSub->send_text(kSetUrl, mCurrentUrl);
@@ -357,14 +405,8 @@ bool LLEmbeddedBrowserTab::connectToProducer()
     return true;
 }
 
-void LLEmbeddedBrowserTab::update()
+void LLEmbeddedBrowserTab::drainCommands()
 {
-    if (!mSub)
-    {
-        connectToProducer(); // best-effort; failure just leaves the current buffer and retries next tick
-        return;
-    }
-
     LLShmCommand cmd;
     while (mSub->receive(cmd))
     {
@@ -396,6 +438,19 @@ void LLEmbeddedBrowserTab::update()
                 break;
             case kEventClickLinkNoFollow:
                 event.type = LLEmbeddedBrowserEventType::ClickLinkNoFollow;
+                unpack_click_nofollow(cmd.data.data(), cmd.data.size(), event.mText,
+                                      event.mUserGesture, event.mIsRedirect);
+                break;
+            case kEventRenderProcessTerminated: {
+                event.type = LLEmbeddedBrowserEventType::RenderProcessTerminated;
+                std::int32_t status = 0, error_code = 0;
+                unpack_render_process_terminated(cmd.data.data(), cmd.data.size(), status, error_code);
+                event.mValue = static_cast<unsigned int>(status);
+                event.mErrorCode = error_code;
+                break;
+            }
+            case kEventBeforeBrowse:
+                event.type = LLEmbeddedBrowserEventType::BeforeBrowse;
                 unpack_click_nofollow(cmd.data.data(), cmd.data.size(), event.mText,
                                       event.mUserGesture, event.mIsRedirect);
                 break;
@@ -473,6 +528,39 @@ void LLEmbeddedBrowserTab::update()
                     mIsPlaying = cmd.data[0] != 0;
                 }
                 continue;
+            case kEventFrameDirtyRect: {
+                // Not an event either: kept until the frame it belongs to is read -- see
+                // update() and kEventFrameDirtyRect's own comment in cefshm_protocol.h.
+                std::int64_t frame_id = 0;
+                std::uint32_t x = 0, y = 0, width = 0, height = 0;
+                if (unpack_frame_dirty_rect(cmd.data.data(), cmd.data.size(), frame_id, x, y, width, height) &&
+                    frame_id > 0)
+                {
+                    DirtyRect rect{ x, y, x + width, y + height };
+                    auto found = mFrameDirtyRects.find((std::uint64_t)frame_id);
+                    if (found != mFrameDirtyRects.end() && (rect.mX1 <= rect.mX0 || rect.mY1 <= rect.mY0))
+                    {
+                        rect = found->second; // an empty rect adds nothing
+                    }
+                    else if (found != mFrameDirtyRects.end() && found->second.mX1 > found->second.mX0 &&
+                             found->second.mY1 > found->second.mY0)
+                    {
+                        // A frame whose publish failed was re-sent under the same id.
+                        rect.mX0 = llmin(rect.mX0, found->second.mX0);
+                        rect.mY0 = llmin(rect.mY0, found->second.mY0);
+                        rect.mX1 = llmax(rect.mX1, found->second.mX1);
+                        rect.mY1 = llmax(rect.mY1, found->second.mY1);
+                    }
+                    mFrameDirtyRects[(std::uint64_t)frame_id] = rect;
+                    while (mFrameDirtyRects.size() > kMaxFrameDirtyRects)
+                    {
+                        // Only ever reached if frames stop being read -- forgetting the
+                        // oldest just means that frame gets copied whole.
+                        mFrameDirtyRects.erase(mFrameDirtyRects.begin());
+                    }
+                }
+                continue;
+            }
             default:
                 continue; // not an event opcode this tab understands
         }
@@ -480,12 +568,78 @@ void LLEmbeddedBrowserTab::update()
         LLMutexLock lock(&mPixelMutex);
         mEvents.push_back(event);
     }
+}
+
+bool LLEmbeddedBrowserTab::getFrameDirtyRect(std::uint64_t frame_id, DirtyRect& out_rect) const
+{
+    // Every frame since the last one copied needs its rect: a missing one means the
+    // change it describes is unknown.
+    if (mLastFrameId == 0 || frame_id <= mLastFrameId || frame_id - mLastFrameId > kMaxFrameDirtyRects)
+    {
+        return false;
+    }
+    bool any = false;
+    for (std::uint64_t id = mLastFrameId + 1; id <= frame_id; ++id)
+    {
+        auto found = mFrameDirtyRects.find(id);
+        if (found == mFrameDirtyRects.end())
+        {
+            return false;
+        }
+        if (found->second.mX1 <= found->second.mX0 || found->second.mY1 <= found->second.mY0)
+        {
+            continue; // nothing changed in that frame
+        }
+        if (!any)
+        {
+            out_rect = found->second;
+            any = true;
+        }
+        else
+        {
+            out_rect.mX0 = llmin(out_rect.mX0, found->second.mX0);
+            out_rect.mY0 = llmin(out_rect.mY0, found->second.mY0);
+            out_rect.mX1 = llmax(out_rect.mX1, found->second.mX1);
+            out_rect.mY1 = llmax(out_rect.mY1, found->second.mY1);
+        }
+    }
+    if (!any)
+    {
+        out_rect = DirtyRect{}; // known, and empty
+    }
+    return true;
+}
+
+void LLEmbeddedBrowserTab::update()
+{
+    if (!mSub)
+    {
+        connectToProducer(); // best-effort; failure just leaves the current buffer and retries next tick
+        return;
+    }
+
+    drainCommands();
 
     pumpAudio();
 
-    std::vector<unsigned char> frame_buf;
+    // The frame is read into a buffer kept across calls. The vector overload of
+    // read_latest() resizes its buffer to the producer's maximum frame size before it
+    // even looks for a new frame, and a fresh vector here meant allocating, zero-filling
+    // (touching every page) and freeing that much memory on every tick of every tab,
+    // even with no new frame: about 70% of a core per tab at 60 ticks a second. This
+    // buffer is left uninitialised and grows to the size of the frames actually sent.
     LLFrameInfo info{};
-    const LLReadResult result = mSub->read_latest(frame_buf, info);
+    LLReadResult result = mSub->read_latest(mFrameBuf.get(), mFrameBufSize, info);
+    // Capped so a size read from a segment that is being torn down (see reset()) can't
+    // ask for an absurd allocation: 64 MB is a 4096x4096 BGRA frame.
+    constexpr std::uint64_t kMaxFrameBytes = 4096ull * 4096ull * 4ull;
+    if (result == LLReadResult::BufferTooSmall && info.payload_bytes > mFrameBufSize &&
+        info.payload_bytes <= kMaxFrameBytes)
+    {
+        mFrameBufSize = (size_t)info.payload_bytes;
+        mFrameBuf.reset(new unsigned char[mFrameBufSize]);
+        result = mSub->read_latest(mFrameBuf.get(), mFrameBufSize, info);
+    }
 
     if (result == LLReadResult::Disconnected)
     {
@@ -494,6 +648,8 @@ void LLEmbeddedBrowserTab::update()
         mAudioSub.reset(); // the reconnect negotiates capture afresh
         mAudioClaimed.store(false);
         mHasSlotIndex = false; // stale once disconnected -- a reconnect may land on a different slot
+        mLastFrameId = 0; // a reconnect starts from a whole frame -- see getFrameDirtyRect()
+        mFrameDirtyRects.clear();
         if (!mHadDisconnected)
         {
             mHadDisconnected = true;
@@ -509,6 +665,20 @@ void LLEmbeddedBrowserTab::update()
         return; // NoNewFrame/Contended/Throttled/BufferTooSmall -- nothing to display yet
     }
 
+    // Which part of this frame changed since the last one copied (top-down, as the
+    // producer reports it). The producer sends each frame's rect before publishing the
+    // frame, so a rect not drained above can only have arrived since -- drain once more
+    // before giving up and copying the whole frame.
+    DirtyRect dirty{ 0, 0, info.width, info.height };
+    bool partial = getFrameDirtyRect(info.frame_id, dirty);
+    if (!partial && mLastFrameId != 0 && info.frame_id > mLastFrameId)
+    {
+        drainCommands();
+        partial = getFrameDirtyRect(info.frame_id, dirty);
+    }
+    mLastFrameId = info.frame_id;
+    mFrameDirtyRects.erase(mFrameDirtyRects.begin(), mFrameDirtyRects.upper_bound(info.frame_id));
+
     LLMutexLock lock(&mPixelMutex);
     if (info.width != mWidth || info.height != mHeight)
     {
@@ -516,6 +686,23 @@ void LLEmbeddedBrowserTab::update()
         mWidth = info.width;
         mHeight = info.height;
         mPixels = new unsigned char[(size_t)mWidth * mHeight * mDepth];
+        partial = false; // a new buffer has nothing in it to keep
+    }
+
+    if (partial)
+    {
+        dirty.mX0 = llmin(dirty.mX0, mWidth);
+        dirty.mX1 = llmin(dirty.mX1, mWidth);
+        dirty.mY0 = llmin(dirty.mY0, mHeight);
+        dirty.mY1 = llmin(dirty.mY1, mHeight);
+        if (dirty.mX1 <= dirty.mX0 || dirty.mY1 <= dirty.mY0)
+        {
+            return; // nothing changed
+        }
+    }
+    else
+    {
+        dirty = DirtyRect{ 0, 0, mWidth, mHeight };
     }
 
     // CEF's OnPaint (and this whole shm pipeline) hands back top-down rows, but prim-face
@@ -524,11 +711,30 @@ void LLEmbeddedBrowserTab::update()
     // coordinate convention) -- it just trusts mPixels' row order to already match what
     // the CEF media plugin has always supplied for prim faces (bottom-up), so this flips
     // on the way in rather than leaving that to a UV fix that doesn't exist for prims.
+    // Only the changed rows and columns are copied.
     const size_t row_bytes = (size_t)mWidth * mDepth;
-    const unsigned char* src = frame_buf.data();
-    for (unsigned int y = 0; y < mHeight; ++y)
+    const size_t x_offset = (size_t)dirty.mX0 * mDepth;
+    const size_t copy_bytes = (size_t)(dirty.mX1 - dirty.mX0) * mDepth;
+    const unsigned char* src = mFrameBuf.get();
+    for (unsigned int y = dirty.mY0; y < dirty.mY1; ++y)
     {
-        memcpy(mPixels + (size_t)y * row_bytes, src + (size_t)(mHeight - 1 - y) * row_bytes, row_bytes);
+        memcpy(mPixels + (size_t)(mHeight - 1 - y) * row_bytes + x_offset, src + (size_t)y * row_bytes + x_offset, copy_bytes);
+    }
+
+    // What copyNewPixels() reports, in mPixels' own bottom-up rows, accumulated until it
+    // is next called.
+    const DirtyRect flipped{ dirty.mX0, mHeight - dirty.mY1, dirty.mX1, mHeight - dirty.mY0 };
+    if (mHasNewFrame)
+    {
+        mNewFrameDirty.mX0 = llmin(mNewFrameDirty.mX0, flipped.mX0);
+        mNewFrameDirty.mY0 = llmin(mNewFrameDirty.mY0, flipped.mY0);
+        mNewFrameDirty.mX1 = llmax(mNewFrameDirty.mX1, flipped.mX1);
+        mNewFrameDirty.mY1 = llmax(mNewFrameDirty.mY1, flipped.mY1);
+    }
+    else
+    {
+        mNewFrameDirty = flipped;
+        mHasNewFrame = true;
     }
 }
 
@@ -663,6 +869,37 @@ bool LLEmbeddedBrowserTab::copyPixels(std::vector<unsigned char>& out_pixels, un
     return true;
 }
 
+bool LLEmbeddedBrowserTab::copyNewPixels(std::vector<unsigned char>& out_pixels, unsigned int& out_width,
+                                         unsigned int& out_height, unsigned int& out_dirty_x, unsigned int& out_dirty_y,
+                                         unsigned int& out_dirty_width, unsigned int& out_dirty_height, bool force)
+{
+    LLMutexLock lock(&mPixelMutex);
+
+    if (!mHasNewFrame && !force)
+    {
+        return false;
+    }
+
+    out_width = mWidth;
+    out_height = mHeight;
+    out_pixels.assign(mPixels, mPixels + (size_t)mWidth * mHeight * mDepth);
+
+    DirtyRect dirty{ 0, 0, mWidth, mHeight };
+    if (mHasNewFrame && !force)
+    {
+        dirty.mX0 = llmin(mNewFrameDirty.mX0, mWidth);
+        dirty.mY0 = llmin(mNewFrameDirty.mY0, mHeight);
+        dirty.mX1 = llmin(mNewFrameDirty.mX1, mWidth);
+        dirty.mY1 = llmin(mNewFrameDirty.mY1, mHeight);
+    }
+    out_dirty_x = dirty.mX0;
+    out_dirty_y = dirty.mY0;
+    out_dirty_width = (dirty.mX1 > dirty.mX0) ? dirty.mX1 - dirty.mX0 : 0;
+    out_dirty_height = (dirty.mY1 > dirty.mY0) ? dirty.mY1 - dirty.mY0 : 0;
+    mHasNewFrame = false;
+    return true;
+}
+
 void LLEmbeddedBrowserTab::navigate(const std::string& url)
 {
     LLMutexLock lock(&mPixelMutex);
@@ -728,6 +965,10 @@ void LLEmbeddedBrowserTab::resize(unsigned int width, unsigned int height)
 void LLEmbeddedBrowserTab::setPageZoom(float zoom)
 {
     LLMutexLock lock(&mPixelMutex);
+    // Recorded unconditionally and replayed by connectToProducer(), like mVolume: the
+    // caller sets the zoom once, usually right after create(), long before this tab is
+    // connected. See mPageZoom.
+    mPageZoom = zoom;
     if (mSub)
     {
         std::uint8_t payload[4];
@@ -866,12 +1107,29 @@ bool LLEmbeddedBrowserTab::isPlaying() const
 void LLEmbeddedBrowserTab::setRenderRate(unsigned int targetFps, unsigned int priorityTier, const std::string& url)
 {
     LLMutexLock lock(&mPixelMutex);
+    // Recorded and replayed by connectToProducer(), like mPageZoom -- the caller only
+    // sends a rate when its tier changes, so one set while this tab was still connecting
+    // (or before a producer relaunch) would otherwise never reach the producer.
+    mRenderRateFps = targetFps;
+    mRenderRateTier = priorityTier;
+    mRenderRateUrl = url;
     if (mSub)
     {
         std::vector<std::uint8_t> payload(5 + url.size());
         const std::uint32_t n = pack_render_rate(payload.data(), std::uint32_t(targetFps),
                                                   std::uint8_t(priorityTier), url);
         mSub->send(kSetRenderRate, payload.data(), n);
+    }
+}
+
+void LLEmbeddedBrowserTab::setHidden(bool hidden)
+{
+    LLMutexLock lock(&mPixelMutex);
+    mHidden = hidden; // replayed by connectToProducer(), like mRenderRateFps
+    if (mSub)
+    {
+        std::uint8_t payload[1] = { hidden ? std::uint8_t(1) : std::uint8_t(0) };
+        mSub->send(kSetHidden, payload, 1);
     }
 }
 
@@ -1157,6 +1415,7 @@ void LLEmbeddedBrowser::init(const std::string& user_agent_tag)
     mProxyEnabledCached          = gSavedSettings.getBOOL("BrowserProxyEnabled");
     mProxyAddressCached          = gSavedSettings.getString("BrowserProxyAddress");
     mProxyPortCached             = gSavedSettings.getS32("BrowserProxyPort");
+    mExtraSwitchesCached         = gSavedSettings.getString("EmbeddedBrowserExtraSwitches");
 
     if (!mUseEmbeddedBrowserCached)
     {
@@ -1408,6 +1667,14 @@ bool LLEmbeddedBrowser::launchProducer(LLEmbeddedBrowserBackend backend)
                 params.args.add("--proxy-server=" + proxy_address + ":" +
                                  std::to_string(mProxyPortCached));
             }
+        }
+
+        // EmbeddedBrowserExtraSwitches -- extra Chromium switches for testing browser
+        // process options, one --chromium-switch=name[=value] each. Launch-time only, like
+        // the toggles above.
+        for (const std::string& chromium_switch : splitExtraSwitches(mExtraSwitchesCached))
+        {
+            params.args.add("--chromium-switch=" + chromium_switch);
         }
     }
 
@@ -1914,6 +2181,18 @@ const unsigned char* LLEmbeddedBrowser::getPixels(unsigned int id)
     return nullptr;
 }
 
+bool LLEmbeddedBrowser::copyNewPixels(unsigned int id, std::vector<unsigned char>& out_pixels, unsigned int& out_width,
+                                      unsigned int& out_height, unsigned int& out_dirty_x, unsigned int& out_dirty_y,
+                                      unsigned int& out_dirty_width, unsigned int& out_dirty_height, bool force)
+{
+    if (auto tab = findTab(id))
+    {
+        return tab->copyNewPixels(out_pixels, out_width, out_height, out_dirty_x, out_dirty_y,
+                                  out_dirty_width, out_dirty_height, force);
+    }
+    return false;
+}
+
 bool LLEmbeddedBrowser::copyPixels(unsigned int id, std::vector<unsigned char>& out_pixels, unsigned int& out_width, unsigned int& out_height)
 {
     if (auto tab = findTab(id))
@@ -2128,6 +2407,14 @@ void LLEmbeddedBrowser::setRenderRate(unsigned int id, unsigned int targetFps, u
     if (auto tab = findTab(id))
     {
         tab->setRenderRate(targetFps, priorityTier, url);
+    }
+}
+
+void LLEmbeddedBrowser::setHidden(unsigned int id, bool hidden)
+{
+    if (auto tab = findTab(id))
+    {
+        tab->setHidden(hidden);
     }
 }
 

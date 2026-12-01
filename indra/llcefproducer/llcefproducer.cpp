@@ -252,6 +252,21 @@ struct Slot
     // itself due rather than waiting a full interval first.
     std::uint32_t                 target_fps = 0;
     std::chrono::steady_clock::time_point last_repaint_request;
+    // Last kSetHidden state applied to this slot's browser (see llCefBrowserManager::
+    // SetHidden()) -- only for logging the change once.
+    bool                          hidden = false;
+
+    // The dirty rect last sent with kEventFrameDirtyRect for a frame that then failed to
+    // publish -- see send_frame_dirty_rect(). The next frame gets the same frame id, so its
+    // rect must also cover this one's.
+    bool                          dirty_pending = false;
+    llCefRect                     dirty_rect{};
+    int                           dirty_width  = 0;
+    int                           dirty_height = 0;
+    // Size of the last frame published -- a frame of another size always counts as
+    // changed whole.
+    int                           published_width  = 0;
+    int                           published_height = 0;
 
     // This slot's audio channel (see kAudioChannelPrefix) -- null unless the consumer asked
     // for audio capture and this producer granted it. Only ever sent on from the main loop,
@@ -498,6 +513,51 @@ void pump_cef_audio(Slot& s, int index)
     if (stopped) {
         s.audioPub->send(kAudioStreamStopped);
     }
+}
+
+// Tells the consumer which part of the frame about to be published changed (see
+// kEventFrameDirtyRect in cefshm_protocol.h). Called right before publish(); the frame gets
+// id frames_published() + 1. The rect is clamped to the frame, and a frame of a new size
+// counts as changed whole. Returns false, sending nothing, when no pixels changed (an empty
+// rect) and nothing is pending: that frame doesn't need publishing at all.
+bool send_frame_dirty_rect(Slot& s, int width, int height, llCefRect rect)
+{
+    const int x0 = std::clamp(rect.x, 0, width);
+    const int y0 = std::clamp(rect.y, 0, height);
+    const int x1 = std::clamp(rect.x + rect.width, 0, width);
+    const int y1 = std::clamp(rect.y + rect.height, 0, height);
+    const bool empty = (x1 <= x0 || y1 <= y0);
+    const bool pending = s.dirty_pending && s.dirty_width == width && s.dirty_height == height;
+    if (width != s.published_width || height != s.published_height) {
+        rect = { 0, 0, width, height };
+    } else if (empty) {
+        if (!pending) {
+            return false;
+        }
+        rect = s.dirty_rect;
+    } else {
+        rect = { x0, y0, x1 - x0, y1 - y0 };
+        if (pending) {
+            const int ux0 = std::min(rect.x, s.dirty_rect.x);
+            const int uy0 = std::min(rect.y, s.dirty_rect.y);
+            const int ux1 = std::max(rect.x + rect.width, s.dirty_rect.x + s.dirty_rect.width);
+            const int uy1 = std::max(rect.y + rect.height, s.dirty_rect.y + s.dirty_rect.height);
+            rect = { ux0, uy0, ux1 - ux0, uy1 - uy0 };
+        }
+    }
+    s.dirty_pending = true;
+    s.dirty_rect    = rect;
+    s.dirty_width   = width;
+    s.dirty_height  = height;
+
+    // A dropped command (full ring) costs the consumer a whole-frame copy, nothing worse --
+    // it copies whole whenever a frame's rect is missing.
+    std::uint8_t payload[24];
+    const std::uint32_t n = pack_frame_dirty_rect(payload, std::int64_t(s.pub->frames_published() + 1),
+                                                   std::uint32_t(rect.x), std::uint32_t(rect.y),
+                                                   std::uint32_t(rect.width), std::uint32_t(rect.height));
+    s.pub->send(kEventFrameDirtyRect, payload, n);
+    return true;
 }
 
 void register_cef_audio_callbacks(Slot& s, int index, llCefBrowserManager& manager);
@@ -768,6 +828,24 @@ bool allocate_slot(Slot& s, int index, LLConfig cfg, llCefBrowserManager& manage
             slot->pub->send(kEventClickLinkNoFollow, payload.data(), n);
         }
     });
+    // llcefbrowser reloads a page whose renderer died by itself -- this only makes it
+    // visible, in this log and the consumer's (see kEventRenderProcessTerminated).
+    manager.SetOnRenderProcessTerminatedCallback(handle, [slot, index](int status, int errorCode) {
+        log_error("slot " + std::to_string(index) + ": renderer process terminated (status " +
+                  std::to_string(status) + ", error " + std::to_string(errorCode) + ")");
+        if (slot->pub) {
+            std::uint8_t payload[8];
+            const std::uint32_t n = pack_render_process_terminated(payload, std::int32_t(status), std::int32_t(errorCode));
+            slot->pub->send(kEventRenderProcessTerminated, payload, n);
+        }
+    });
+    manager.SetOnBeforeBrowseCallback(handle, [slot](const std::string& url, bool userGesture, bool isRedirect) {
+        if (slot->pub) {
+            std::vector<std::uint8_t> payload(1 + url.size());
+            const std::uint32_t n = pack_click_nofollow(payload.data(), url, userGesture, isRedirect);
+            slot->pub->send(kEventBeforeBrowse, payload.data(), n);
+        }
+    });
     manager.SetOnLoadErrorCallback(handle, [slot](int errorCode, const std::string& /*errorText*/, const std::string& failedUrl) {
         if (slot->pub) {
             std::vector<std::uint8_t> payload(4 + failedUrl.size());
@@ -981,11 +1059,15 @@ int run_producer(int argc, char** argv)
     std::string cache_dir_arg;
     std::string proxy_server_arg;
     std::string user_agent_tag_arg;
+    std::vector<std::string> chromium_switches;
     int remote_debugging_port = 0;
     const std::string kCacheDirPrefix = "--cache-dir=";
     const std::string kRemoteDebuggingPortPrefix = "--remote-debugging-port=";
     const std::string kProxyServerPrefix = "--proxy-server=";
     const std::string kUserAgentTagPrefix = "--user-agent-tag=";
+    // One extra Chromium switch each, "name" or "name=value" -- see the Viewer's
+    // EmbeddedBrowserExtraSwitches setting.
+    const std::string kChromiumSwitchPrefix = "--chromium-switch=";
     for (int i = 1; i < argc; ++i)
     {
         const std::string arg = argv[i];
@@ -996,6 +1078,12 @@ int run_producer(int argc, char** argv)
         if (arg.rfind(kRemoteDebuggingPortPrefix, 0) == 0) { remote_debugging_port = std::atoi(arg.c_str() + kRemoteDebuggingPortPrefix.size()); continue; }
         if (arg.rfind(kProxyServerPrefix, 0) == 0) { proxy_server_arg = arg.substr(kProxyServerPrefix.size()); continue; }
         if (arg.rfind(kUserAgentTagPrefix, 0) == 0) { user_agent_tag_arg = arg.substr(kUserAgentTagPrefix.size()); continue; }
+        if (arg.rfind(kChromiumSwitchPrefix, 0) == 0)
+        {
+            const std::string chromium_switch = arg.substr(kChromiumSwitchPrefix.size());
+            if (!chromium_switch.empty()) chromium_switches.push_back(chromium_switch);
+            continue;
+        }
         slot_count = std::atoi(argv[i]);
     }
     if (slot_count <= 0) slot_count = 1;
@@ -1103,6 +1191,16 @@ int run_producer(int argc, char** argv)
     if (!proxy_server_arg.empty())
     {
         init_options.proxyServer = proxy_server_arg;
+    }
+    if (!chromium_switches.empty())
+    {
+        std::string joined;
+        for (const std::string& chromium_switch : chromium_switches)
+        {
+            joined += " " + chromium_switch;
+        }
+        log_info("SLCefProducer: extra Chromium switches:" + joined);
+        init_options.extraCommandLineSwitches = chromium_switches;
     }
 #if defined(__APPLE__)
     // SLCefProducer isn't a real .app bundle (see viewer_manifest.py's own
@@ -1518,6 +1616,10 @@ int run_producer(int argc, char** argv)
                     std::string url;
                     if (unpack_render_rate(cmd.data.data(), cmd.data.size(), fps, tier, url)) {
                         s.target_fps = fps;
+                        // The library's begin-frame loop is what actually paints, at its own
+                        // per-browser rate once started (see the RequestRepaint() call site
+                        // below) -- this is what lowers it. 0 means the library's default.
+                        manager->SetRepaintRate(s.cefHandle, int(fps));
                         log_priority("slot " + std::to_string(i) + " render rate: " + priority_tier_label(tier) +
                                      " (" + (fps == 0 ? std::string("unthrottled") : (std::to_string(fps) + "fps")) +
                                      ") - " + url + active_slot_suffix(slots));
@@ -1627,6 +1729,20 @@ int run_producer(int argc, char** argv)
                     }
                     break;
                 }
+                case kSetHidden: {
+                    // See kSetHidden's own comment in cefshm_protocol.h -- painting stops,
+                    // audio keeps playing.
+                    if (!cmd.data.empty()) {
+                        const bool hidden = cmd.data[0] != 0;
+                        manager->SetHidden(s.cefHandle, hidden);
+                        if (hidden != s.hidden) {
+                            s.hidden = hidden;
+                            log_priority("slot " + std::to_string(i) + (hidden ? " hidden" : " shown") +
+                                         active_slot_suffix(slots));
+                        }
+                    }
+                    break;
+                }
                 case kSetPageZoom: {
                     float zoom;
                     if (unpack_f32(cmd.data.data(), cmd.data.size(), zoom)) {
@@ -1722,9 +1838,10 @@ int run_producer(int argc, char** argv)
             // SendExternalBeginFrame(), since external_begin_frame_enabled is back
             // on as of 2026-11-12 -- see that field's own comment in
             // llCefBrowserLibInitOptions.h for the full history). With that mode
-            // on, this call is the *only* thing driving any repaint at all, so
-            // gating it per-tier here is the real CPU/GPU-saving throttle, not
-            // just an optional extra on top of CEF's own internal timer.
+            // on, this call is what starts the library's begin-frame loop, which
+            // then keeps repainting at the browser's own rate (see the
+            // SetRepaintRate() call in the kSetRenderRate handler above, the
+            // per-tier CPU/GPU-saving throttle) however often this is called.
             static constexpr std::uint32_t kUnthrottledRepaintFps = 60;
             const std::uint32_t effective_fps = (s.target_fps == 0) ? kUnthrottledRepaintFps : s.target_fps;
             const bool repaint_due =
@@ -1735,8 +1852,17 @@ int run_producer(int argc, char** argv)
             }
 
             int fw = 0, fh = 0;
-            if (manager->CopyLatestFrame(s.cefHandle, s.frameBuf, fw, fh)) {
-                s.pub->publish(s.frameBuf.data(), std::uint32_t(fw), std::uint32_t(fh));
+            llCefRect dirty{};
+            if (manager->CopyLatestFrame(s.cefHandle, s.frameBuf, fw, fh, &dirty)) {
+                // The rect goes first, so it is in the consumer's ring by the time the frame
+                // is visible to it -- see kEventFrameDirtyRect.
+                if (!send_frame_dirty_rect(s, fw, fh, dirty)) {
+                    s.pub->heartbeat(); // frames were produced, but no pixels changed
+                } else if (s.pub->publish(s.frameBuf.data(), std::uint32_t(fw), std::uint32_t(fh))) {
+                    s.dirty_pending    = false;
+                    s.published_width  = fw;
+                    s.published_height = fh;
+                }
             } else {
                 // publish() itself keeps the heartbeat fresh as a side effect (see
                 // LLPublisher::publish()), but a mostly-static page can go several

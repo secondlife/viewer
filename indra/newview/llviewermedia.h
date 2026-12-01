@@ -201,6 +201,10 @@ private:
 
     bool mAnyMediaShowing;
     bool mAnyMediaPlaying;
+    // The throttled interest/priority pass in updateMedia() -- its signature of the impl
+    // set and state as of the last pass, and when it runs next regardless.
+    U64 mPriorityPassSignature = 0;
+    LLFrameTimer mPriorityPassTimer;
     S32 mMaxInstances = 12; // overwritten by the constructor's real default anyway (see MAX_MEDIA_INSTANCES_DEFAULT)
     LLURL mOpenIDURL;
     std::string mOpenIDCookie;
@@ -284,6 +288,10 @@ public:
     bool canNavigateBack();
     std::string getMediaURL() const { return mMediaURL; }
     std::string getCurrentMediaURL();
+    // Whether an embedded-browser URL change happened shortly after the user interacted
+    // with this media or navigated it from the Viewer (see mLastUserInputTime), and so
+    // may be reported to the simulator -- see updateEmbeddedBrowserEvents().
+    bool isUserInitiatedNavigation() const;
     std::string getHomeURL() { return mHomeURL; }
     std::string getMediaEntryURL() { return mMediaEntryURL; }
     void setHomeURL(const std::string& home_url, const std::string& mime_type = LLStringUtil::null) { mHomeURL = home_url; mHomeMimeType = mime_type;};
@@ -296,7 +304,9 @@ public:
 
     void update();
     bool preMediaTexUpdate(LLViewerMediaTexture*& media_tex, U8*& data, S32& data_width, S32& data_height, S32& x_pos, S32& y_pos, S32& width, S32& height);
-    void doMediaTexUpdate(LLViewerMediaTexture* media_tex, U8* data, S32 data_width, S32 data_height, S32 x_pos, S32 y_pos, S32 width, S32 height, bool sync);
+    // copy_from: the GL texture the previous update made, which holds the page outside the
+    // dirty rect -- see update().
+    void doMediaTexUpdate(LLViewerMediaTexture* media_tex, U8* data, S32 data_width, S32 data_height, S32 x_pos, S32 y_pos, S32 width, S32 height, bool sync, U32 copy_from = 0);
     void updateImagesMediaStreams();
     LLUUID getMediaTextureID() const;
 
@@ -474,6 +484,16 @@ public:
     void calculateInterest();
     F64 getInterest() const { return mInterest; };
     F64 getApproximateTextureInterest();
+    // Distance from the ear position (MediaSoundsEarLocation) to this media's object, into
+    // mProximityCamera, and that object's position for spatial audio. Called by
+    // calculateInterest() and every frame by updateVolume().
+    void updateEarDistance();
+    // The size and page zoom the embedded-browser tab renders at: mMediaWidth/mMediaHeight
+    // (or the default size) and mZoomFactor, halved while mEmbeddedBrowserHalfSize.
+    void getEmbeddedBrowserSize(S32& width, S32& height, F64& zoom) const;
+    void applyEmbeddedBrowserSize();
+    // Switches small or far in-world media to half size and back -- see setPriority().
+    void updateEmbeddedBrowserHalfSize(bool in_world);
     S32 getProximity() const { return mProximity; };
     F64 getProximityDistance() const { return mProximityDistance; };
 
@@ -596,7 +616,7 @@ private:
     std::atomic<bool> mEmbeddedBrowserAudioCaptured{false};
     // Rate-limits updateVolume()'s periodic MediaAudio diagnostic line.
     LLFrameTimer mEmbeddedBrowserAudioLogTimer;
-    // Where mEmbeddedBrowserAudio should sound from, refreshed by calculateInterest() from
+    // Where mEmbeddedBrowserAudio should sound from, refreshed by updateEarDistance() from
     // the same object it measures mProximityCamera against -- so panning and distance
     // falloff always agree. False when there's no such object, or it's a HUD attachment
     // (no meaningful world position); the stream then plays from the listener instead.
@@ -609,12 +629,21 @@ private:
     // UI/parcel media -- see setPriority()'s own comment on why that's not just
     // whatever the shared priority computation happens to produce).
     unsigned int mEmbeddedBrowserTargetFps = 0;
-    // The render-rate tier actually applied/sent so far (0=Normal/High i.e.
-    // unthrottled, 1=Low, 2=Slideshow, 3=Hidden -- see kSetRenderRate's own
-    // comment in cefshm_protocol.h). A newly computed tier numerically higher
-    // than this is a demotion and goes through mEmbeddedBrowserRenderRateDemotion*
-    // below; anything else (an improvement, or no change) applies immediately.
+    // The render-rate tier actually applied/sent so far (0=Normal/High, 1=Low,
+    // 2=Slideshow, 3=Hidden -- see kSetRenderRate's own comment in
+    // cefshm_protocol.h).
     unsigned int mEmbeddedBrowserAppliedTier = 0;
+    // The rank of the render-rate state applied so far (0=focused/UI/parcel, i.e.
+    // unthrottled, 1=Normal, 2=Low, 3=Slideshow, 4=Hidden) and whether the tab was
+    // hidden (LLEmbeddedBrowser::setHidden()) -- see setPriority().
+    unsigned int mEmbeddedBrowserAppliedRank = 0;
+    bool mEmbeddedBrowserHidden = false;
+    // Whether the tab renders at half size (see updateEmbeddedBrowserHalfSize()), kept for a
+    // new tab of the same media, and since when it has been at low priority (-1: not).
+    bool mEmbeddedBrowserHalfSize = false;
+    F64 mEmbeddedBrowserLowPrioritySince = -1.0;
+    // A newly computed rank higher than mEmbeddedBrowserAppliedRank is a demotion
+    // and goes through these; anything else applies immediately.
     // Debounces a render-rate DEMOTION only (see EMBEDDED_BROWSER_RENDER_RATE_
     // DEMOTION_GRACE_PERIOD's own comment) -- same true-from-first-frame-until-
     // grace-period-elapses-or-cancelled pattern as mEmbeddedBrowserUnloadPending
@@ -706,6 +735,13 @@ private:
     S32 mTextureUsedHeight;
     bool mSuspendUpdates;
     bool mTextureUpdatePending = false;
+    // Partial texture updates: the GL texture name the last completed update made and
+    // whether that was on the media update thread (main thread only), and the one the
+    // update in progress makes (written by doMediaTexUpdate(), read on the main thread
+    // once it is done). See update().
+    U32 mLastMediaTexName = 0;
+    bool mLastMediaTexOnWorker = false;
+    U32 mPendingMediaTexName = 0;
     bool mVisible;
     ECursorType mLastSetCursor;
     EMediaNavState mMediaNavState;
@@ -715,6 +751,16 @@ private:
     LLPluginClassMedia::EPriority mPriority;
     bool mNavigateRediscoverType;
     bool mNavigateServerRequest;
+    // When the user last clicked or typed into this media, and last navigated it from
+    // the Viewer's own controls (address bar, back, forward, reload, home) -- see
+    // isUserInitiatedNavigation(). Forgotten by a server-directed navigateTo().
+    F64 mLastUserInputTime = -1000.0;
+    F64 mLastUserNavigateTime = -1000.0;
+    // Whether the last main-frame navigation of the embedded browser (not counting server
+    // redirects) came from a user gesture in the page, and whether the producer reported
+    // that at all -- see isUserInitiatedNavigation().
+    bool mEmbeddedNavigationGestureKnown = false;
+    bool mEmbeddedNavigationUserGesture = false;
     bool mMediaSourceFailed;
     // Debounces LLEmbeddedBrowserEventType::ProducerDisconnected -- see
     // EMBEDDED_BROWSER_DISCONNECT_GRACE_PERIOD's own comment in llviewermedia.cpp.
