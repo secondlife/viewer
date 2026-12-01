@@ -1317,11 +1317,11 @@
             <key>archive</key>
             <map>
               <key>hash</key>
-              <string>34d07b518654b73660c94c5db2c743cd764eeaa5</string>
+              <string>43a48386df04d5c5a2df49d9b20998a4413440ca</string>
               <key>hash_algorithm</key>
               <string>sha1</string>
               <key>url</key>
-              <string>https://github.com/secondlife/llcefbrowser/releases/download/v1.68.0/llcefbrowser-1.68.0-windows64-46538387557.tar.zst</string>
+              <string>https://github.com/secondlife/llcefbrowser/releases/download/v1.69.0/llcefbrowser-1.69.0-windows64-46756017394.tar.zst</string>
             </map>
             <key>name</key>
             <string>windows64</string>
@@ -1331,11 +1331,11 @@
             <key>archive</key>
             <map>
               <key>hash</key>
-              <string>3b4e96b2acd9a239968debd4abe30d6653b98d96</string>
+              <string>2a6bcc365c1fbce927caea9acb4747ac6f5bdd34</string>
               <key>hash_algorithm</key>
               <string>sha1</string>
               <key>url</key>
-              <string>https://github.com/secondlife/llcefbrowser/releases/download/v1.68.0/llcefbrowser-1.68.0-darwin64-46538387557.tar.zst</string>
+              <string>https://github.com/secondlife/llcefbrowser/releases/download/v1.69.0/llcefbrowser-1.69.0-darwin64-46756017394.tar.zst</string>
             </map>
             <key>name</key>
             <string>darwin64</string>
@@ -1345,18 +1345,18 @@
             <key>archive</key>
             <map>
               <key>hash</key>
-              <string>a12acf72973f487d04340f0cfe573360621ae8ae</string>
+              <string>e3acbe7091803ccfd243563cb138c8cdf5423fbb</string>
               <key>hash_algorithm</key>
               <string>sha1</string>
               <key>url</key>
-              <string>https://github.com/secondlife/llcefbrowser/releases/download/v1.68.0/llcefbrowser-1.68.0-linux64-46538387557.tar.zst</string>
+              <string>https://github.com/secondlife/llcefbrowser/releases/download/v1.69.0/llcefbrowser-1.69.0-linux64-46756017394.tar.zst</string>
             </map>
             <key>name</key>
             <string>linux64</string>
           </map>
         </map>
         <key>version</key>
-        <string>1.68.0</string>
+        <string>1.69.0</string>
       </map>
       <key>llphysicsextensions_source</key>
       <map>
