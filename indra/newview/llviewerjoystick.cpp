@@ -779,6 +779,15 @@ void LLViewerJoystick::handleHotplugAdded(NDOF_Device *dev)
         // worry it might still be used later, so we drop it.
         mNdofDev = dev;
 
+        // Use absolute values, same as what initDevice() does.
+        // moveAvatar() only turns them into deltas (with Cursor3D) if 'absolute' is set,
+        // and ndof_create() leaves it 0 for a hotplugged device.
+        // Leave the range alone because unlike the initDevice() case:
+        // libndofdev already scaled this device to ndof_create()'s default when
+        // it opened it, and updateStatus() normalizes by whatever axes_max the
+        // device was opened with.
+        dev->absolute = 1;
+
         mDriverState = JDS_INITIALIZED;
         // Record it for the viewer stats, as acceptInitializedDevice() does
         mSessionDevices.try_emplace(ndof_name(dev->product), false);
