@@ -29,6 +29,8 @@
 #include "llvoicewebrtc_test_world.h"
 #include "llvoicewebrtc_test_world_internal.h"
 
+#include "llgtest.h"
+
 #include "llavatarname.h"
 #include "llcorehttputil.h"
 #include "llhost.h"
@@ -132,6 +134,14 @@ FakeRegion* TestWorld::findRegion(const LLUUID& id)
 
 FakeRegion* TestWorld::findRegion(const LLViewerRegion* viewer_region)
 {
+    // Only the stubbed LLViewerRegion members look regions up by pointer,
+    // passing 'this'.  In the viewer a null one would crash, so fail the
+    // test rather than quietly treating it as an unknown region.
+    if (!viewer_region)
+    {
+        ADD_FAILURE() << "LLViewerRegion member called through a null region";
+        return nullptr;
+    }
     for (auto& region : mRegions)
     {
         if (region->mRegion == viewer_region)

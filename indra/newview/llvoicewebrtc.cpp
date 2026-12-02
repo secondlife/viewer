@@ -1158,7 +1158,8 @@ void LLWebRTCVoiceClient::OnConnectionFailure(const std::string                 
                                               LLVoiceClientStatusObserver::EStatusType status_type)
 {
     LL_DEBUGS("Voice") << "A connection failed.  channel:" << channelID << LL_ENDL;
-    if (gAgent.getRegion()->getRegionID() == regionID)
+    LLViewerRegion* agent_region = gAgent.getRegion();
+    if (agent_region && agent_region->getRegionID() == regionID)
     {
         if (mNextSession && mNextSession->mChannelID == channelID)
         {
@@ -3297,6 +3298,15 @@ bool LLVoiceWebRTCConnection::connectionStateMachine()
         }
 
         case VOICE_STATE_SESSION_RETRY:
+            if (mShutDown)
+            {
+                // Nothing will be retried, so don't wait out the backoff or
+                // report the failure: the observers may be going away, and
+                // while quitting the agent may no longer have a region.
+                setVoiceConnectionState(VOICE_STATE_DISCONNECT);
+                mRetryWaitPeriod = 0;
+                break;
+            }
             // only retry ever 'n' seconds
             if (mRetryWaitPeriod++ * UPDATE_THROTTLE_SECONDS > mRetryWaitSecs)
             {

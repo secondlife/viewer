@@ -954,6 +954,48 @@ TEST_F(LLVoiceWebRTCTest, ConnectionWaitsForTheLogoutBeforeShuttingDown)
     EXPECT_TRUE(tickUntil([&] { return connection->mFreed; }));
 }
 
+// The viewer can quit with a connection waiting to retry, after the agent
+// has already left its region.
+TEST_F(LLVoiceWebRTCTest, QuittingDuringARetryAfterARejectedRequestWithNoRegion)
+{
+    world().mHttpHandler = [](const std::string&, const LLSD&) -> std::optional<LLSD> { return httpFailure(HTTP_INTERNAL_SERVER_ERROR); };
+    FakePeerConnection* connection = startAdHoc();
+    ASSERT_NE(connection, nullptr);
+    connection->offer();
+    ASSERT_TRUE(tickUntil([] { return world().mPosts.size() == 1 && world().mPosts[0]->mCompleted; }));
+    tick();
+    ASSERT_EQ(connection->mShutdownCalls, 0) << "should still be waiting to retry";
+
+    world().setAgentRegion(LLUUID::null);
+    size_t statuses = mStatus.mStatuses.size();
+    mClient->terminate();
+
+    EXPECT_EQ(connection->mShutdownCalls, 1);
+    EXPECT_EQ(webrtc().mUnclosedConnectionsAtTerminate, 0u);
+    EXPECT_EQ(mStatus.mStatuses.size(), statuses) << "no failure reported while quitting";
+    EXPECT_TRUE(logouts().empty());
+}
+
+TEST_F(LLVoiceWebRTCTest, QuittingDuringARetryAfterAMalformedAnswerWithNoRegion)
+{
+    world().mHttpHandler = [](const std::string&, const LLSD&) -> std::optional<LLSD> { return httpSuccess(LLSD::emptyMap()); };
+    FakePeerConnection* connection = startAdHoc();
+    ASSERT_NE(connection, nullptr);
+    connection->offer();
+    ASSERT_TRUE(tickUntil([] { return world().mPosts.size() == 1 && world().mPosts[0]->mCompleted; }));
+    tick();
+    ASSERT_EQ(connection->mShutdownCalls, 0) << "should still be waiting to retry";
+
+    world().setAgentRegion(LLUUID::null);
+    size_t statuses = mStatus.mStatuses.size();
+    mClient->terminate();
+
+    EXPECT_EQ(connection->mShutdownCalls, 1);
+    EXPECT_EQ(webrtc().mUnclosedConnectionsAtTerminate, 0u);
+    EXPECT_EQ(mStatus.mStatuses.size(), statuses) << "no failure reported while quitting";
+    EXPECT_TRUE(logouts().empty());
+}
+
 TEST_F(LLVoiceWebRTCTest, QuittingDoesntWaitForAPendingLogout)
 {
     FakePeerConnection* connection = connectAdHoc();
