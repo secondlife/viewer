@@ -37,6 +37,7 @@
 class LLImageFormatted;
 class LLTextureCacheWorker;
 class LLImageRaw;
+class LLImageJ2C;
 
 class LLTextureCache : public LLWorkerThread
 {
@@ -76,6 +77,18 @@ private:
         S32 mImageSize; // total size of image if known
         S32 mBodySize; // size of body file in body cache
         U32 mTime; // seconds since 1/1/1970
+    };
+
+    // J2C tail file: this header followed by the codestream
+    static const U32 sTailMagic = 0x314C4154;
+    struct TailHeader
+    {
+        U32 mMagic;
+        S32 mLevel;
+        S32 mWidth;
+        S32 mHeight;
+        S32 mComponents;
+        S32 mDataSize;
     };
 
 #if LL_WINDOWS
@@ -133,6 +146,10 @@ public:
 
     bool removeFromCache(const LLUUID& id);
 
+    bool hasTail(const LLUUID& id, bool probe_disk = false);
+    bool writeTail(const LLUUID& id, S32 level, S32 full_width, S32 full_height, S32 components, const U8* data, S32 data_size);
+    LLPointer<LLImageJ2C> readTail(const LLUUID& id, S32& level, S32& full_width, S32& full_height, S32& components);
+
     // For LLTextureCacheWorker::Responder
     LLTextureCacheWorker* getReader(handle_t handle);
     LLTextureCacheWorker* getWriter(handle_t handle);
@@ -153,6 +170,7 @@ protected:
     // Accessed by LLTextureCacheWorker
     std::string getLocalFileName(const LLUUID& id);
     std::string getTextureFileName(const LLUUID& id);
+    std::string getTailFileName(const LLUUID& id);
     void addCompleted(Responder* responder, bool success);
 
 protected:
@@ -227,6 +245,10 @@ private:
     std::set<LLUUID> mLRU;
     typedef std::map<LLUUID, S32> id_map_t;
     id_map_t mHeaderIDMap;
+
+    // Leaf lock: no other lock and no file I/O while held.
+    LLMutex mTailMutex;
+    std::set<LLUUID> mTailIDs;
 
     LLAPRFile*   mFastCachep;
     LLFrameTimer mFastCacheTimer;

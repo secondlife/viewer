@@ -868,6 +868,14 @@ std::string LLTextureCache::getTextureFileName(const LLUUID& id)
     return filename;
 }
 
+std::string LLTextureCache::getTailFileName(const LLUUID& id)
+{
+    char idstr[UUID_STR_LENGTH]{};
+    id.to_chars(idstr);
+    std::string filename = llformat("%s%s%c%s%s.tail", mTexturesDirName.c_str(), gDirUtilp->getDirDelimiter().c_str(), idstr[0], gDirUtilp->getDirDelimiter().c_str(), idstr);
+    return filename;
+}
+
 //debug
 bool LLTextureCache::isInCache(const LLUUID& id)
 {
@@ -875,6 +883,123 @@ bool LLTextureCache::isInCache(const LLUUID& id)
     id_map_t::const_iterator iter = mHeaderIDMap.find(id);
 
     return (iter != mHeaderIDMap.end()) ;
+}
+
+bool LLTextureCache::hasTail(const LLUUID& id, bool probe_disk)
+{
+    {
+        LLMutexLock lock(&mTailMutex);
+
+        if (mTailIDs.find(id) != mTailIDs.end())
+        {
+            return true;
+        }
+    }
+
+    if (!probe_disk)
+    {
+        return false;
+    }
+
+    if (!LLFile::isfile(getTailFileName(id)))
+    {
+        return false;
+    }
+
+    LLMutexLock lock(&mTailMutex);
+    mTailIDs.insert(id);
+    return true;
+}
+
+bool LLTextureCache::writeTail(const LLUUID& id, S32 level, S32 full_width, S32 full_height, S32 components, const U8* data, S32 data_size)
+{
+    LL_PROFILE_ZONE_SCOPED_CATEGORY_TEXTURE;
+
+    if (mReadOnly || !data || data_size <= 0)
+    {
+        return false;
+    }
+
+    S32 total = (S32)sizeof(TailHeader) + data_size;
+    U8* buffer = (U8*)ll_aligned_malloc_16(total);
+
+    if (!buffer)
+    {
+        return false;
+    }
+
+    TailHeader header;
+    header.mMagic = sTailMagic;
+    header.mLevel = level;
+    header.mWidth = full_width;
+    header.mHeight = full_height;
+    header.mComponents = components;
+    header.mDataSize = data_size;
+    memcpy(buffer, &header, sizeof(TailHeader));
+    memcpy(buffer + sizeof(TailHeader), data, data_size);
+
+    S32 bytes_written = (S32)LLFile::write(getTailFileName(id), buffer, 0, total);
+    ll_aligned_free_16(buffer);
+
+    if (bytes_written != total)
+    {
+        return false;
+    }
+
+    LLMutexLock lock(&mTailMutex);
+    mTailIDs.insert(id);
+    return true;
+}
+
+LLPointer<LLImageJ2C> LLTextureCache::readTail(const LLUUID& id, S32& level, S32& full_width, S32& full_height, S32& components)
+{
+    LL_PROFILE_ZONE_SCOPED_CATEGORY_TEXTURE;
+    std::string filename = getTailFileName(id);
+    TailHeader header;
+    bool valid = false;
+
+    S64 file_size = LLFile::size(filename);
+
+    if (file_size > (S64)sizeof(TailHeader)
+        && LLFile::read(filename, &header, 0, sizeof(TailHeader)) == (S64)sizeof(TailHeader)
+        && header.mMagic == sTailMagic
+        && header.mDataSize > 0
+        && file_size == (S64)sizeof(TailHeader) + header.mDataSize)
+    {
+        valid = true;
+    }
+
+    if (!valid)
+    {
+        LLFile::remove(filename, ENOENT);
+        LLMutexLock lock(&mTailMutex);
+        mTailIDs.erase(id);
+        return NULL;
+    }
+
+    U8* buffer = (U8*)ll_aligned_malloc_16(header.mDataSize);
+
+    if (!buffer)
+    {
+        return NULL;
+    }
+
+    if (LLFile::read(filename, buffer, sizeof(TailHeader), header.mDataSize) != (S64)header.mDataSize)
+    {
+        ll_aligned_free_16(buffer);
+        LLFile::remove(filename, ENOENT);
+        LLMutexLock lock(&mTailMutex);
+        mTailIDs.erase(id);
+        return NULL;
+    }
+
+    LLPointer<LLImageJ2C> tail = new LLImageJ2C();
+    tail->setData(buffer, header.mDataSize);
+    level = header.mLevel;
+    full_width = header.mWidth;
+    full_height = header.mHeight;
+    components = header.mComponents;
+    return tail;
 }
 
 //debug
@@ -1636,6 +1761,10 @@ void LLTextureCache::purgeAllTextures(bool purge_directories)
         LLMutexLock lock(&mHeaderIDMapMutex);
         mHeaderIDMap.clear();
     }
+    {
+        LLMutexLock lock(&mTailMutex);
+        mTailIDs.clear();
+    }
     mTexturesSizeMap.clear();
     mTexturesSizeTotal = 0;
     mFreeList.clear();
@@ -2260,6 +2389,11 @@ void LLTextureCache::removeCachedTexture(const LLUUID& id)
         mHeaderIDMap.erase(id);
     }
     LLFile::remove(getTextureFileName(id));
+    LLFile::remove(getTailFileName(id), ENOENT);
+    {
+        LLMutexLock lock(&mTailMutex);
+        mTailIDs.erase(id);
+    }
 }
 
 //called after mHeaderMutex is locked.
@@ -2291,6 +2425,12 @@ void LLTextureCache::removeEntry(S32 idx, Entry& entry, std::string& filename)
         }
         mTexturesSizeMap.erase(entry.mID);
         mFreeList.insert(idx);
+
+        LLFile::remove(getTailFileName(entry.mID), ENOENT);
+        {
+            LLMutexLock lock(&mTailMutex);
+            mTailIDs.erase(entry.mID);
+        }
     }
 
     if (file_maybe_exists)
@@ -2315,6 +2455,14 @@ bool LLTextureCache::removeFromCache(const LLUUID& id)
         {
             writeEntryToHeaderImmediately(idx, entry);
             ret = true;
+        }
+        else
+        {
+            LLFile::remove(getTailFileName(id), ENOENT);
+            {
+                LLMutexLock lock(&mTailMutex);
+                mTailIDs.erase(id);
+            }
         }
 
         unlockHeaders() ;

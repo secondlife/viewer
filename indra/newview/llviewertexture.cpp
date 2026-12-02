@@ -98,6 +98,7 @@ F32 LLViewerTexture::sPixelToTexelRatio = 1.f;
 F32 LLViewerTexture::sVRAMTargetMB = 768.f;
 U64 LLViewerTexture::sPendingCreateBytes = 0;
 U64 LLViewerTexture::sPendingFreeBytes = 0;
+U32 LLViewerTexture::sDownrezPendingCount = 0;
 U32 LLViewerTexture::sGCSuspendedFrame = 0;
 
 S32 LLViewerTexture::sMaxSculptRez = 128; //max sculpt image size
@@ -111,6 +112,7 @@ U32 LLViewerTexture::sMaxSmallImageSize = MAX_CACHED_RAW_IMAGE_AREA;
 F32 LLViewerTexture::sCurrentTime = 0.0f;
 
 constexpr F32 MIN_VRAM_BUDGET = 768.f;
+constexpr F32 TEXTURE_PRESSURE_MAX = 5.f;
 F32 LLViewerTexture::sFreeVRAMMegabytes = MIN_VRAM_BUDGET;
 F32 LLViewerTexture::sVRAMUsedMB = 0.f;
 bool LLViewerTexture::sVRAMSystemMetrics = false;
@@ -571,7 +573,7 @@ void LLViewerTexture::updateClass()
         }
     }
 
-    // Keep at least half a GB for everyone else, but at least 768MB for us.
+    // Fallback free-VRAM estimate: half a GB for everyone else, at least 768MB for us.
     F32 vram_target = llmax(vram_budget - 512.f, MIN_VRAM_BUDGET);
     // Free = what the OS says is actually available to us right now
     // (DXGI AvailableForReservation) - NOT budget minus our usage, which is
@@ -605,7 +607,6 @@ void LLViewerTexture::updateClass()
         static LLCachedControl<F32> cfg_spec(gSavedSettings, "TextureChannelRatioSpecular", 0.70710678f);
         static LLCachedControl<F32> cfg_norm(gSavedSettings, "TextureChannelRatioNormal", 1.0f);
 
-        constexpr F32 P_MAX = 5.f;
         constexpr F32 STAGE_FLOOR = 0.0001f;
 
         F32 r_max = llmax((F32)ratio_max, 0.f);
@@ -627,7 +628,7 @@ void LLViewerTexture::updateClass()
         // out. This ledger, not a time rate, is what prevents overshoot.
         F32 pending_create_mb = (F32)((F64)sPendingCreateBytes / (1024.0 * 1024.0));
         sPendingCreateBytes = 0;
-        if (gTextureList.mDownScaleQueue.empty())
+        if (gTextureList.mDownScaleQueue.empty() && sDownrezPendingCount == 0)
         {
             sPendingFreeBytes = 0;   // kill any accounting drift when idle
         }
@@ -670,7 +671,7 @@ void LLViewerTexture::updateClass()
             // above what current usage justifies (0 below the low water,
             // proportional through the band - which also releases a
             // background peg the instant the user returns).
-            F32 justified = P_MAX * llclamp((effective_used - low) / llmax(high - low, 1.f), 0.f, 1.f);
+            F32 justified = TEXTURE_PRESSURE_MAX * llclamp((effective_used - low) / llmax(high - low, 1.f), 0.f, 1.f);
             sTexturePressure = llmin(sTexturePressure, justified);
         }
 
@@ -686,7 +687,7 @@ void LLViewerTexture::updateClass()
             LL_WARNS_ONCE("Texture") << "GL out-of-memory during texture upload triggered a pressure cascade backoff." << LL_ENDL;
         }
 
-        sTexturePressure = llclamp(sTexturePressure, 0.f, P_MAX);
+        sTexturePressure = llclamp(sTexturePressure, 0.f, TEXTURE_PRESSURE_MAX);
 
         // Derive the effective values per priority class: the avatar and
         // self classes read the cascade at a LAGGED pressure, so the
@@ -717,8 +718,8 @@ void LLViewerTexture::updateClass()
         }
         sPixelToTexelRatio = sEffNearRatio[PRIORITY_ENV];
 
-        // cached for preCreateTexture's live admission check
-        sVRAMTargetMB = vram_target;
+        // cascade high water, used as preCreateTexture's admission threshold
+        sVRAMTargetMB = high;
 
         // Keep the GC-suspend frame current while backgrounded. This suppresses
         // the foreground GC now, and gives it a grace window after we come back so
@@ -1271,6 +1272,8 @@ LLViewerFetchedTexture::~LLViewerFetchedTexture()
     {
         LLAppViewer::getTextureFetch()->deleteRequest(getID(), true);
     }
+
+    clearDownrez();
     cleanup();
 }
 
@@ -1618,8 +1621,8 @@ bool LLViewerFetchedTexture::preCreateTexture(S32 usename/*= 0*/)
     }
 
     // Pre-emptive VRAM admission (pressure cascade). Project this create's
-    // full-pyramid cost: (a) tally it so the next updateClass pass tightens
-    // the cascade BEFORE the batch allocates; (b) if headroom is already
+    // full-pyramid cost: (a) tally it (undegraded) so the next updateClass pass
+    // tightens the cascade BEFORE the batch allocates; (b) if headroom is already
     // short, degrade THIS create in place - halve the raw and bump the
     // discard (createGLTexture derives full dims as raw << discard, so the
     // bookkeeping stays consistent) - so something always materializes
@@ -1632,6 +1635,8 @@ bool LLViewerFetchedTexture::preCreateTexture(S32 usename/*= 0*/)
         auto pyramid_bytes = [](const LLImageRaw* raw) {
             return ((U64)raw->getWidth() * raw->getHeight() * raw->getComponents() * 4) / 3;
         };
+
+        const U64 undegraded_bytes = pyramid_bytes(mRawImage);
 
         const bool degrade_ok = mBoostLevel < LLGLTexture::BOOST_HIGH
                                 && !mDontDiscard && mUseMipMaps;
@@ -1651,7 +1656,7 @@ bool LLViewerFetchedTexture::preCreateTexture(S32 usename/*= 0*/)
             }
         }
 
-        LLViewerTexture::sPendingCreateBytes += pyramid_bytes(mRawImage);
+        LLViewerTexture::sPendingCreateBytes += undegraded_bytes;
     }
 
     return res;
@@ -1715,9 +1720,39 @@ void LLViewerFetchedTexture::postCreateTexture()
     mNeedsCreateTexture = false;
 }
 
+void LLViewerFetchedTexture::clearDownrez()
+{
+    if (!mDownrezWanted)
+    {
+        return;
+    }
+
+    mDownrezWanted = false;
+    mDownrezQueued = false;
+    ++mDownrezSerial;
+
+    if (sPendingFreeBytes > mDownrezPendingFreeBytes)
+    {
+        sPendingFreeBytes -= mDownrezPendingFreeBytes;
+    }
+    else
+    {
+        sPendingFreeBytes = 0;
+    }
+
+    mDownrezPendingFreeBytes = 0;
+
+    if (sDownrezPendingCount > 0)
+    {
+        --sDownrezPendingCount;
+    }
+}
+
 void LLViewerFetchedTexture::scheduleCreateTexture()
 {
     LL_PROFILE_ZONE_SCOPED_CATEGORY_TEXTURE;
+
+    clearDownrez();
 
     if (!mNeedsCreateTexture)
     {
@@ -1984,6 +2019,28 @@ bool LLViewerFetchedTexture::processFetchResults(S32& desired_discard, S32 curre
             tester->updateTextureLoadingStats(this, mRawImage, LLAppViewer::getTextureFetch()->isFromLocalCache(mID));
         }
         mRawDiscardLevel = fetch_discard;
+
+        if (mDownrezWanted)
+        {
+            if (mRawImage->getDataSize() > 0 && current_discard >= 0 && mRawDiscardLevel > current_discard)
+            {
+                LL_PROFILE_ZONE_NAMED_CATEGORY_TEXTURE("vftuf - downrez raw");
+                LLViewerTextureList::DownrezEntry entry;
+                entry.mTexture = this;
+                entry.mRaw = mRawImage;
+                entry.mDiscard = mRawDiscardLevel;
+                entry.mSerial = mDownrezSerial.CurrentValue();
+
+                ref();
+                gTextureList.mDownrezQueue.push(entry);
+                mDownrezQueued = true;
+                destroyRawImage();
+                return true;
+            }
+
+            clearDownrez();
+        }
+
         if ((mRawImage->getDataSize() > 0 && mRawDiscardLevel >= 0) &&
             (current_discard < 0 || mRawDiscardLevel < current_discard))
         {
@@ -2132,6 +2189,7 @@ bool LLViewerFetchedTexture::updateFetch()
         // but don't check until we've processed the raw data we have
         return false;
     }
+
     if (mIsMissingAsset)
     {
         LL_PROFILE_ZONE_NAMED_CATEGORY_TEXTURE("vftuf - missing asset");
@@ -2157,6 +2215,38 @@ bool LLViewerFetchedTexture::updateFetch()
     S32 current_discard = getCurrentDiscardLevelForFetching();
     S32 desired_discard = getDesiredDiscardLevel();
 
+    S32 downrez_target = -1;
+
+    if (mDownrezWanted)
+    {
+        downrez_target = llmin(desired_discard, llmin((S32)mCodecMaxDiscardLevel, MAX_DISCARD_LEVEL));
+        downrez_target = llmin(downrez_target, mGLTexturep->getMaxDiscardLevel());
+
+        S32 tail_reach = -1;
+
+        if (gGLManager.mDownScaleMethod == 2 && LLAppViewer::getTextureCache()->hasTail(mID))
+        {
+            S32 min_dimension = llmin(mFullWidth, mFullHeight);
+            tail_reach = LLImageGL::dimDerivedMaxDiscard(min_dimension, min_dimension);
+        }
+
+        if (tail_reach >= 0 && desired_discard > llmin((S32)mCodecMaxDiscardLevel, MAX_DISCARD_LEVEL))
+        {
+            downrez_target = llmin(desired_discard, tail_reach);
+        }
+
+        if (current_discard < 0 || downrez_target <= current_discard)
+        {
+            clearDownrez();
+        }
+    }
+
+    if (mDownrezQueued)
+    {
+        LL_PROFILE_ZONE_NAMED_CATEGORY_TEXTURE("vftuf - downrez queued");
+        return false;
+    }
+
     // Fetch priority, constantly drained by the fetch worker (it sorts HTTP
     // dispatch by this value). Strictly banded, high to low: on-screen,
     // priority class (self > avatar > env), wanted-vs-resident discard gap,
@@ -2172,6 +2262,12 @@ bool LLViewerFetchedTexture::updateFetch()
                           + gap_mips * (sMaxVirtualSize * 0.0625f)
                           + (F32)mPriorityClass * sMaxVirtualSize
                           + (mOnScreen ? 3.f * sMaxVirtualSize : 0.f);
+
+    // The fetch worker aborts requests below F_ALMOST_ZERO.
+    if (mDownrezWanted)
+    {
+        decode_priority = llmax(decode_priority, F_ALMOST_ZERO);
+    }
 
     if (mIsFetching)
     {
@@ -2228,9 +2324,116 @@ bool LLViewerFetchedTexture::updateFetch()
         }
     }
 
+    const bool downrez_request = mDownrezWanted && !mDownrezQueued;
+
+    if (downrez_request && downrez_target > llmin((S32)mCodecMaxDiscardLevel, MAX_DISCARD_LEVEL))
+    {
+        if (!mIsFetching)
+        {
+            auto mainq = mMainQueue.lock();
+            LL::WorkQueue::weak_t decode_queue = LL::WorkQueue::getInstance("ImageDecode");
+
+            if (!mainq)
+            {
+                clearDownrez();
+                return false;
+            }
+
+            ref();
+            mDownrezQueued = true;
+
+            LLUUID id = mID;
+            S32 tail_level = llmin((S32)mCodecMaxDiscardLevel, MAX_DISCARD_LEVEL);
+            S32 target = downrez_target;
+            S32 full_width = mFullWidth;
+            S32 full_height = mFullHeight;
+            U32 serial = mDownrezSerial.CurrentValue();
+            LLViewerFetchedTexture* texture = this;
+
+            bool posted = mainq->postTo(
+                decode_queue,
+                // work to be done on an ImageDecode worker thread
+                [id, tail_level, target, full_width, full_height]() -> LLPointer<LLImageRaw>
+                {
+                    LL_PROFILE_ZONE_NAMED_CATEGORY_TEXTURE("tail read+decode");
+                    LLPointer<LLImageRaw> result;
+                    S32 level = 0;
+                    S32 width = 0;
+                    S32 height = 0;
+                    S32 components = 0;
+
+                    LLPointer<LLImageJ2C> tail = LLAppViewer::getTextureCache()->readTail(id, level, width, height, components);
+
+                    if (tail.isNull())
+                    {
+                        return result;
+                    }
+
+                    if (level != tail_level || width != full_width || height != full_height)
+                    {
+                        return result;
+                    }
+
+                    if (!tail->updateData())
+                    {
+                        return result;
+                    }
+
+                    tail->setDiscardLevel((S8)(target - tail_level));
+
+                    LLPointer<LLImageRaw> raw = new LLImageRaw(tail->getWidth(), tail->getHeight(), tail->getComponents());
+
+                    if (tail->decode(raw, 0.f) && raw->getData())
+                    {
+                        result = raw;
+                    }
+
+                    return result;
+                },
+                // callback to be run on main thread
+                [texture, target, serial](LLPointer<LLImageRaw> raw)
+                {
+                    if (serial != texture->mDownrezSerial.CurrentValue())
+                    {
+                        texture->unref();
+                        return;
+                    }
+
+                    if (raw.notNull() && raw->getDataSize() > 0)
+                    {
+                        LLViewerTextureList::DownrezEntry entry;
+                        entry.mTexture = texture;
+                        entry.mRaw = raw;
+                        entry.mDiscard = target;
+                        entry.mSerial = serial;
+                        gTextureList.mDownrezQueue.push(entry);
+                        return;
+                    }
+
+                    texture->clearDownrez();
+                    texture->unref();
+                });
+
+            if (!posted)
+            {
+                mDownrezQueued = false;
+                clearDownrez();
+                unref();
+            }
+        }
+
+        return false;
+    }
+
     // Clamp the fetch request to what the codestream encodes; deeper
     // discards are served from the GL mip pyramid via scaleDown.
     desired_discard = llmin(desired_discard, (S32)mCodecMaxDiscardLevel);
+
+    if (downrez_request)
+    {
+        desired_discard = llmin(desired_discard, MAX_DISCARD_LEVEL);
+        desired_discard = llmin(desired_discard, mGLTexturep->getMaxDiscardLevel());
+    }
 
     // Progressive refinement: when resident data is much coarser than desired,
     // fetch in steps of TextureFetchStepMips instead of jumping straight to the
@@ -2270,7 +2473,7 @@ bool LLViewerFetchedTexture::updateFetch()
         LL_PROFILE_ZONE_NAMED_CATEGORY_TEXTURE("vftuf - create or missing");
         make_request = false;
     }
-    else if (current_discard >= 0 && current_discard <= mMinDiscardLevel)
+    else if (current_discard >= 0 && current_discard <= mMinDiscardLevel && !downrez_request)
     {
         LL_PROFILE_ZONE_NAMED_CATEGORY_TEXTURE("vftuf - current < min");
         make_request = false;
@@ -2284,7 +2487,15 @@ bool LLViewerFetchedTexture::updateFetch()
         if (mIsFetching)
         {
             // already requested a higher resolution mip
-            if (mRequestedDiscardLevel <= desired_discard)
+            if (downrez_request)
+            {
+                if (mRequestedDiscardLevel == desired_discard)
+                {
+                    LL_PROFILE_ZONE_NAMED_CATEGORY_TEXTURE("vftuf - downrez requested");
+                    make_request = false;
+                }
+            }
+            else if (mRequestedDiscardLevel <= desired_discard)
             {
                 LL_PROFILE_ZONE_NAMED_CATEGORY_TEXTURE("vftuf - requested < desired");
                 make_request = false;
@@ -2297,7 +2508,7 @@ bool LLViewerFetchedTexture::updateFetch()
             // when policy wants coarser than the codec encodes, current
             // settles past codec max via scaleDown, and comparing against
             // the clamped value refetched data we just scaled away.
-            if (current_discard >= 0 && current_discard <= (S32)mDesiredDiscardLevel)
+            if (!downrez_request && current_discard >= 0 && current_discard <= (S32)mDesiredDiscardLevel)
             {
                 LL_PROFILE_ZONE_NAMED_CATEGORY_TEXTURE("vftuf - current <= desired");
                 make_request = false;
@@ -2316,10 +2527,14 @@ bool LLViewerFetchedTexture::updateFetch()
             c = mComponents;
         }
 
-        const U32 override_tex_discard_level = gSavedSettings.getU32("TextureDiscardLevel");
-        if (override_tex_discard_level != 0 && override_tex_discard_level <= MAX_DISCARD_LEVEL)
+        if (!downrez_request)
         {
-            desired_discard = override_tex_discard_level;
+            const U32 override_tex_discard_level = gSavedSettings.getU32("TextureDiscardLevel");
+
+            if (override_tex_discard_level != 0 && override_tex_discard_level <= MAX_DISCARD_LEVEL)
+            {
+                desired_discard = override_tex_discard_level;
+            }
         }
 
         // bypass texturefetch directly by pulling from LLTextureCache
@@ -2341,7 +2556,7 @@ bool LLViewerFetchedTexture::updateFetch()
             mFetchState = LLAppViewer::getTextureFetch()->getFetchState(mID, mDownloadProgress, mRequestedDownloadPriority,
                 mFetchPriority, mFetchDeltaTime, mRequestDeltaTime, mCanUseHTTP);
 
-            if (mWasDownScaled)
+            if (mWasDownScaled && !downrez_request)
             {
                 sRefetchesThisFrame++;
                 mWasDownScaled = false;
@@ -3314,6 +3529,10 @@ S32 LLViewerLODTexture::computeDesiredDiscard(S32 dim_max_i) const
     {
         static LLCachedControl<F32> gc_step_seconds(gSavedSettings, "TextureGCStepSeconds", 2.f);
         static LLCachedControl<U32> gc_step_mips(gSavedSettings, "TextureGCStepMips", 1);
+        static LLCachedControl<F32> relaxed_scale(gSavedSettings, "TextureUnloadDwellRelaxedScale", 4.f);
+        const F32 relaxed = llmax((F32)relaxed_scale, 1.f);
+        const F32 pressure_frac = llclamp(sTexturePressure / TEXTURE_PRESSURE_MAX, 0.f, 1.f);
+        const U32 unload_dwell = (U32)(llmax((F32)dwell_seconds, 0.f) * (relaxed + (1.f - relaxed) * pressure_frac) / frame_secs);
         const U32 now = LLFrameTimer::getFrameCount();
         const U32 cooldown = llmax((U32)(llmax((F32)gc_step_seconds, 0.1f) / frame_secs), 1u);
         const S32 step_mips = (S32)llmax((U32)gc_step_mips, 1u);
@@ -3333,10 +3552,10 @@ S32 LLViewerLODTexture::computeDesiredDiscard(S32 dim_max_i) const
                 unseen = now - mLastVisibleFrame;
             }
 
-            if (unseen > dwell)
+            if (unseen > unload_dwell)
             {
                 const U32 eff_cooldown = llmax((U32)((F32)cooldown / mUnloadRate), 1u);
-                const S32 periods = (S32)((unseen - dwell) / eff_cooldown) + 1;
+                const S32 periods = (S32)((unseen - unload_dwell) / eff_cooldown) + 1;
                 // range + 2 slack so the final eviction step clears the
                 // current+1+margin test; the final llclamp on desired bounds it.
                 ideal += llclamp((F32)(periods * step_mips), 0.f, range + 2.f);
@@ -3490,13 +3709,81 @@ bool LLViewerLODTexture::scaleDown()
         return false;
     }
 
-    if (getDiscardLevel() >= getMaxDiscardLevel())
+    bool downrez_capable = false;
+
+    if (gGLManager.mDownScaleMethod == 2 && mFTType != FTT_LOCAL_FILE)
+    {
+        std::string url_extension = gDirUtilp->getExtension(mUrl);
+        bool fetchable_codec = mUrl.empty() || url_extension.empty();
+
+        if (!fetchable_codec)
+        {
+            fetchable_codec = LLImageBase::getCodecFromExtension(url_extension) == IMG_CODEC_J2C;
+        }
+
+        downrez_capable = fetchable_codec;
+    }
+
+    S32 tail_reach = -1;
+
+    if (downrez_capable && LLAppViewer::getTextureCache()->hasTail(mID))
+    {
+        S32 min_dimension = llmin(mFullWidth, mFullHeight);
+        tail_reach = LLImageGL::dimDerivedMaxDiscard(min_dimension, min_dimension);
+    }
+
+    S32 max_discard = getMaxDiscardLevel();
+
+    if (tail_reach > max_discard)
+    {
+        max_discard = tail_reach;
+    }
+
+    if (getDiscardLevel() >= max_discard)
     {
         return false;
     }
 
+    if (mDownrezWanted)
+    {
+        return true;
+    }
+
     if (!mDownScalePending)
     {
+        S32 downrez_target = llmin(getDesiredDiscardLevel(), llmin((S32)mCodecMaxDiscardLevel, MAX_DISCARD_LEVEL));
+        downrez_target = llmin(downrez_target, mGLTexturep->getMaxDiscardLevel());
+
+        if (tail_reach >= 0 && getDesiredDiscardLevel() > llmin((S32)mCodecMaxDiscardLevel, MAX_DISCARD_LEVEL))
+        {
+            downrez_target = llmin(getDesiredDiscardLevel(), tail_reach);
+        }
+
+        bool downrez_eligible = downrez_capable && downrez_target > getDiscardLevel();
+
+        if (downrez_eligible)
+        {
+            mDownrezWanted = true;
+            ++mDownrezSerial;
+            ++sDownrezPendingCount;
+
+            S64 freed = mGLTexturep->getMipBytes(getDiscardLevel())
+                      - mGLTexturep->getMipBytes(downrez_target);
+
+            if (freed > 0)
+            {
+                mDownrezPendingFreeBytes = (U64)freed;
+                sPendingFreeBytes += mDownrezPendingFreeBytes;
+            }
+
+            return true;
+        }
+
+        if (downrez_capable)
+        {
+            return false;
+        }
+
         mDownScalePending = true;
         gTextureList.mDownScaleQueue.push(this);
 

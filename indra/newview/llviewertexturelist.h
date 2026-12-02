@@ -218,11 +218,25 @@ public:
     typedef std::unordered_set<LLPointer<LLViewerFetchedTexture> > image_list_t;
     typedef std::queue<LLPointer<LLViewerFetchedTexture> > image_queue_t;
 
+    struct DownrezEntry
+    {
+        LLViewerFetchedTexture* mTexture = nullptr; // ref()'d while queued or in a batch
+        LLPointer<LLImageRaw> mRaw;
+        S32 mDiscard = 0;
+        U32 mSerial = 0;
+        LLGLuint mNewName = 0;
+    };
+    typedef std::queue<DownrezEntry> downrez_queue_t;
+    typedef std::vector<DownrezEntry> downrez_batch_t;
+
     // images that have been loaded but are waiting to be uploaded to GL
     image_queue_t mCreateTextureList;
 
     // images that must be downscaled quickly so we don't run out of memory
     image_queue_t mDownScaleQueue;
+
+    // coarser raws fetched for in-place downrez (RenderDownScaleMethod 2)
+    downrez_queue_t mDownrezQueue;
 
     image_list_t mCallbackList;
     image_list_t mFastCacheList;

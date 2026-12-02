@@ -82,6 +82,83 @@ LLViewerTextureList gTextureList;
 
 extern LLGLSLShader gCopyProgram;
 
+// GL worker (or main when no worker). Never deletes names: sFreeList is main-thread only.
+static void upload_downrez_batch(LLViewerTextureList::downrez_batch_t& batch)
+{
+    LL_PROFILE_ZONE_NAMED_CATEGORY_TEXTURE("vtl - downrez batch upload");
+
+    for (LLViewerTextureList::DownrezEntry& entry : batch)
+    {
+        if (entry.mSerial != entry.mTexture->mDownrezSerial.CurrentValue())
+        {
+            continue;
+        }
+
+        LLImageGL* image_gl = entry.mTexture->getGLTexture();
+
+#if LL_IMAGEGL_THREAD_CHECK
+        image_gl->mActiveThread = LLThread::currentID();
+#endif
+
+        LLGLuint new_name = 0;
+        image_gl->createGLTexture(entry.mDiscard, entry.mRaw, 0, true, entry.mTexture->getBoostLevel(), true, &new_name);
+
+        if (new_name != 0)
+        {
+            image_gl->setImage(entry.mRaw->getData(), false, new_name);
+            gGL.getTexUnit(0)->unbind(image_gl->getTarget());
+            entry.mNewName = new_name;
+        }
+    }
+}
+
+// Main thread.
+static void complete_downrez_batch(LLViewerTextureList::downrez_batch_t& batch)
+{
+    LL_PROFILE_ZONE_NAMED_CATEGORY_TEXTURE("vtl - downrez batch complete");
+
+    for (LLViewerTextureList::DownrezEntry& entry : batch)
+    {
+        LLViewerFetchedTexture* texture = entry.mTexture;
+        LLImageGL* image_gl = texture->getGLTexture();
+
+#if LL_IMAGEGL_THREAD_CHECK
+        image_gl->mActiveThread = LLThread::currentID();
+#endif
+
+        bool swapped = false;
+
+        if (entry.mNewName != 0)
+        {
+            bool was_destroyed = !image_gl->getHasGLTexture();
+            image_gl->syncTexName(entry.mNewName);
+
+            if (was_destroyed)
+            {
+                image_gl->destroyGLTexture();
+            }
+            else
+            {
+                swapped = true;
+            }
+        }
+
+        if (entry.mSerial == texture->mDownrezSerial.CurrentValue())
+        {
+            if (swapped)
+            {
+                texture->mWasDownScaled = true;
+            }
+
+            texture->clearDownrez();
+        }
+
+        texture->unref();
+    }
+
+    batch.clear();
+}
+
 ETexListType get_element_type(S32 priority)
 {
     return (priority == LLViewerFetchedTexture::BOOST_ICON || priority == LLViewerFetchedTexture::BOOST_THUMBNAIL) ? TEX_LIST_SCALE : TEX_LIST_STANDARD;
@@ -378,6 +455,20 @@ void LLViewerTextureList::shutdown()
         mCreateTextureList.front()->mCreatePending = false;
         mCreateTextureList.pop();
     }
+
+    while (!mDownrezQueue.empty())
+    {
+        DownrezEntry& entry = mDownrezQueue.front();
+
+        if (entry.mSerial == entry.mTexture->mDownrezSerial.CurrentValue())
+        {
+            entry.mTexture->clearDownrez();
+        }
+
+        entry.mTexture->unref();
+        mDownrezQueue.pop();
+    }
+
     mFastCacheList.clear();
 
     mFetchCompletions.clear();
@@ -1651,6 +1742,129 @@ F32 LLViewerTextureList::updateImagesCreateTextures(F32 max_time)
     S32 downscale_count = 0;
     S64 bytes_freed = 0;
 
+    static LLCachedControl<S32> downscale_max_per_frame(gSavedSettings, "TextureDownscaleMaxPerFrame", 8);
+    S32 cap = (S32)((F32)llmax((S32)downscale_max_per_frame, 1) * (1.f + LLViewerTexture::sTexturePressure));
+
+    if (!mDownrezQueue.empty())
+    {
+        std::shared_ptr<LL::WorkQueue> main_queue;
+        std::shared_ptr<LL::WorkQueue> image_queue;
+
+        if (LLImageGLThread::sEnabledTextures)
+        {
+            main_queue = LL::WorkQueue::getInstance("mainloop");
+            image_queue = LL::WorkQueue::getInstance("LLImageGL");
+        }
+
+        bool use_worker = false;
+
+        if (main_queue && image_queue)
+        {
+            use_worker = true;
+        }
+
+        downrez_batch_t batch;
+
+        while (!mDownrezQueue.empty() && (S32)batch.size() < cap)
+        {
+            if (!use_worker && create_timer.getElapsedTimeF32() > max_time)
+            {
+                break;
+            }
+
+            DownrezEntry entry = std::move(mDownrezQueue.front());
+            mDownrezQueue.pop();
+
+            LLViewerFetchedTexture* texture = entry.mTexture;
+
+            if (entry.mSerial != texture->mDownrezSerial.CurrentValue())
+            {
+                texture->unref();
+                continue;
+            }
+
+            LLImageGL* image_gl = texture->getGLTexture();
+
+            S32 max_discard = 0;
+
+            if (image_gl)
+            {
+                max_discard = image_gl->getMaxDiscardLevel();
+
+                if (entry.mDiscard > MAX_DISCARD_LEVEL)
+                {
+                    max_discard = LLImageGL::dimDerivedMaxDiscard(image_gl->getCurrentWidth(), image_gl->getCurrentHeight());
+                }
+            }
+
+            if (!texture->hasGLTexture()
+                || texture->needsCreateTexture()
+                || texture->getDesiredDiscardLevel() < entry.mDiscard
+                || texture->getDiscardLevel() >= entry.mDiscard
+                || entry.mDiscard > max_discard
+                || (entry.mRaw->getWidth() << entry.mDiscard) != image_gl->getCurrentWidth()
+                || (entry.mRaw->getHeight() << entry.mDiscard) != image_gl->getCurrentHeight()
+                || entry.mRaw->getComponents() != texture->getComponents())
+            {
+                texture->clearDownrez();
+                texture->unref();
+                continue;
+            }
+
+            bytes_freed += image_gl->getMipBytes(image_gl->getDiscardLevel()) - image_gl->getMipBytes(entry.mDiscard);
+            downscale_count++;
+
+            batch.push_back(std::move(entry));
+        }
+
+        if (!batch.empty() && use_worker)
+        {
+            // Shared so the batch can be recovered if the post is refused.
+            std::shared_ptr<downrez_batch_t> batch_ptr = std::make_shared<downrez_batch_t>(std::move(batch));
+
+            LL::WorkQueue::weak_t main_weak = main_queue;
+            bool posted = main_queue->postTo(
+                image_queue,
+                [batch_ptr, main_weak]() -> downrez_batch_t
+                {
+                    upload_downrez_batch(*batch_ptr);
+
+                    bool any_uploaded = false;
+
+                    for (const DownrezEntry& entry : *batch_ptr)
+                    {
+                        if (entry.mNewName != 0)
+                        {
+                            any_uploaded = true;
+                        }
+                    }
+
+                    if (any_uploaded)
+                    {
+                        LLImageGL::fenceToMainThread(main_weak);
+                        LL_PROFILER_GPU_COLLECT;
+                    }
+
+                    return std::move(*batch_ptr);
+                },
+                [](downrez_batch_t batch)
+                {
+                    complete_downrez_batch(batch);
+                });
+
+            if (!posted)
+            {
+                upload_downrez_batch(*batch_ptr);
+                complete_downrez_batch(*batch_ptr);
+            }
+        }
+        else if (!batch.empty())
+        {
+            upload_downrez_batch(batch);
+            complete_downrez_batch(batch);
+        }
+    }
+
     if (!mDownScaleQueue.empty() && gPipeline.mDownResMap.isComplete())
     {
         LLGLDisable blend(GL_BLEND);
@@ -1661,8 +1875,6 @@ F32 LLViewerTextureList::updateImagesCreateTextures(F32 max_time)
         gCopyProgram.bind();
         gPipeline.mScreenTriangleVB->setBuffer();
 
-        static LLCachedControl<S32> downscale_max_per_frame(gSavedSettings, "TextureDownscaleMaxPerFrame", 8);
-        S32 cap = (S32)((F32)llmax((S32)downscale_max_per_frame, 1) * (1.f + LLViewerTexture::sTexturePressure));
         S32 popped_count = 0;
 
         while (!mDownScaleQueue.empty() && popped_count < cap)
