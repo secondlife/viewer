@@ -649,7 +649,13 @@ class Windows_x86_64_Manifest(ViewerManifest):
                 self.path("chrome_elf.dll")
                 self.path("d3dcompiler_47.dll")
                 self.path("dxcompiler.dll")
-                self.path("dxil.dll")
+                # path_optional(): CEF 158 dropped dxil.dll from its Windows Release/
+                # folder (confirmed by inspecting the package directly) -- dxcompiler.dll
+                # is still shipped, so this was presumably folded into/made unnecessary
+                # by Chromium's own DirectX shader compiler changes between CEF versions,
+                # not a packaging mistake on our side. Keep this file's own file set
+                # resilient to drifting again on a future CEF bump.
+                self.path_optional("dxil.dll")
                 self.path("libcef.dll")
                 self.path("v8_context_snapshot.bin")
                 self.path("vk_swiftshader.dll")
