@@ -1167,7 +1167,18 @@ void LLWindowWin32::close()
         return;
     }
 
-    mDragDrop->reset();
+    // drag and drop must be released by the thread that registered it
+    if (mWindowThread)
+    {
+        auto released = std::make_shared<std::promise<void>>();
+        mWindowThread->Post(mWindowHandle, [this, released]()
+        {
+            mDragDrop->reset();
+            released->set_value();
+        });
+        released->get_future().get();
+    }
+
     clearHighPerformanceGPURequest();
 
 
@@ -1963,8 +1974,6 @@ const   S32   max_format  = (S32)num_formats - 1;
     // register this window as handling drag/drop events from the OS
     DragAcceptFiles( mWindowHandle, TRUE );
 
-    mDragDrop->init( mWindowHandle );
-
     //register joystick timer callback
     SetTimer( mWindowHandle, 0, 1000 / 30, NULL ); // 30 fps timer
 
@@ -2033,6 +2042,8 @@ void LLWindowWin32::recreateWindow(RECT window_rect, DWORD dw_ex_style, DWORD dw
                     LL_WARNS("Window") << "Failed to ReleaseDC" << LL_ENDL;
                 }
 
+                mDragDrop->reset();
+
                 // important to call DestroyWindow() from the window thread
                 if (!destroy_window_handler(oldWindowHandle))
                 {
@@ -2067,6 +2078,9 @@ void LLWindowWin32::recreateWindow(RECT window_rect, DWORD dw_ex_style, DWORD dw
                 // Update mWindowThread's own mWindowHandle and mhDC.
                 self->mWindowHandleThrd = handle;
                 self->mhDCThrd = GetDC(handle);
+                // Register on the thread which pumps this window's messages,
+                // so drag sources never wait for the render loop.
+                mDragDrop->init(handle);
             }
 
             updateWindowRect();

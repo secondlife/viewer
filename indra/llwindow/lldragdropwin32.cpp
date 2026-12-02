@@ -35,6 +35,8 @@
 #include "llwindowcallbacks.h"
 #include "lldragdropwin32.h"
 
+#include <atomic>
+
 class LLDragDropWin32Target:
     public IDropTarget
 {
@@ -45,7 +47,8 @@ class LLDragDropWin32Target:
             mRefCount( 1 ),
             mAppWindowHandle( hWnd ),
             mAllowDrop(false),
-            mIsSlurl(false)
+            mEffect(DROPEFFECT_NONE),
+            mPending(false)
         {
         };
 
@@ -100,57 +103,29 @@ class LLDragDropWin32Target:
         {
             FORMATETC fmtetc = { CF_TEXT, 0, DVASPECT_CONTENT, -1, TYMED_HGLOBAL };
 
+            mAllowDrop = false;
+            mDropUrl = std::string();
+            mEffect = DROPEFFECT_NONE;
+            mPending = false;
+            *pdwEffect = DROPEFFECT_NONE;
+
             // support CF_TEXT using a HGLOBAL?
             if ( S_OK == pDataObject->QueryGetData( &fmtetc ) )
             {
-                mAllowDrop = true;
-                mDropUrl = std::string();
-                mIsSlurl = false;
-
                 STGMEDIUM stgmed;
                 if( S_OK == pDataObject->GetData( &fmtetc, &stgmed ) )
                 {
-                    PVOID data = GlobalLock( stgmed.hGlobal );
-                    mDropUrl = std::string( (char*)data );
-                    // XXX MAJOR MAJOR HACK!
-                    LLWindowWin32 *window_imp = (LLWindowWin32 *)GetWindowLongPtr( mAppWindowHandle, GWLP_USERDATA );
-                    if (NULL != window_imp)
+                    const char* data = static_cast<const char*>( GlobalLock( stgmed.hGlobal ) );
+                    if ( data )
                     {
-                        LLCoordGL gl_coord( 0, 0 );
-
-                        POINT pt2;
-                        pt2.x = pt.x;
-                        pt2.y = pt.y;
-                        ScreenToClient( mAppWindowHandle, &pt2 );
-
-                        LLCoordWindow cursor_coord_window( pt2.x, pt2.y );
-                        MASK mask = gKeyboard->currentMask(true);
-
-                        LLWindowCallbacks::DragNDropResult result = window_imp->completeDragNDropRequest( cursor_coord_window.convert(), mask,
-                            LLWindowCallbacks::DNDA_START_TRACKING, mDropUrl );
-
-                        switch (result)
-                        {
-                        case LLWindowCallbacks::DND_COPY:
-                            *pdwEffect = DROPEFFECT_COPY;
-                            break;
-                        case LLWindowCallbacks::DND_LINK:
-                            *pdwEffect = DROPEFFECT_LINK;
-                            break;
-                        case LLWindowCallbacks::DND_MOVE:
-                            *pdwEffect = DROPEFFECT_MOVE;
-                            break;
-                        case LLWindowCallbacks::DND_NONE:
-                        default:
-                            *pdwEffect = DROPEFFECT_NONE;
-                            break;
-                        }
-                    };
+                        mDropUrl = data;
+                        mAllowDrop = true;
+                        postRequest( pt, LLWindowCallbacks::DNDA_START_TRACKING );
+                    }
 
                     GlobalUnlock( stgmed.hGlobal );
                     ReleaseStgMedium( &stgmed );
                 };
-                SetFocus( mAppWindowHandle );
             }
             else
             {
@@ -167,40 +142,12 @@ class LLDragDropWin32Target:
         {
             if ( mAllowDrop )
             {
-                // XXX MAJOR MAJOR HACK!
-                LLWindowWin32 *window_imp = (LLWindowWin32 *)GetWindowLongPtr( mAppWindowHandle, GWLP_USERDATA );
-                if (NULL != window_imp)
+                // keep at most one tracking request queued
+                if ( !mPending.exchange( true ) )
                 {
-                    LLCoordGL gl_coord( 0, 0 );
-
-                    POINT pt2;
-                    pt2.x = pt.x;
-                    pt2.y = pt.y;
-                    ScreenToClient( mAppWindowHandle, &pt2 );
-
-                    LLCoordWindow cursor_coord_window( pt2.x, pt2.y );
-                    MASK mask = gKeyboard->currentMask(true);
-
-                    LLWindowCallbacks::DragNDropResult result = window_imp->completeDragNDropRequest( cursor_coord_window.convert(), mask,
-                        LLWindowCallbacks::DNDA_TRACK, mDropUrl );
-
-                    switch (result)
-                    {
-                    case LLWindowCallbacks::DND_COPY:
-                        *pdwEffect = DROPEFFECT_COPY;
-                        break;
-                    case LLWindowCallbacks::DND_LINK:
-                        *pdwEffect = DROPEFFECT_LINK;
-                        break;
-                    case LLWindowCallbacks::DND_MOVE:
-                        *pdwEffect = DROPEFFECT_MOVE;
-                        break;
-                    case LLWindowCallbacks::DND_NONE:
-                    default:
-                        *pdwEffect = DROPEFFECT_NONE;
-                        break;
-                    }
-                };
+                    postRequest( pt, LLWindowCallbacks::DNDA_TRACK );
+                }
+                *pdwEffect = mEffect;
             }
             else
             {
@@ -214,14 +161,8 @@ class LLDragDropWin32Target:
         //
         HRESULT __stdcall DragLeave( void )
         {
-            // XXX MAJOR MAJOR HACK!
-            LLWindowWin32 *window_imp = (LLWindowWin32 *)GetWindowLongPtr( mAppWindowHandle, GWLP_USERDATA );
-            if (NULL != window_imp)
-            {
-                LLCoordGL gl_coord( 0, 0 );
-                MASK mask = gKeyboard->currentMask(true);
-                window_imp->completeDragNDropRequest( gl_coord, mask, LLWindowCallbacks::DNDA_STOP_TRACKING, mDropUrl );
-            };
+            POINTL pt = { 0, 0 };
+            postRequest( pt, LLWindowCallbacks::DNDA_STOP_TRACKING );
             return S_OK;
         };
 
@@ -231,47 +172,9 @@ class LLDragDropWin32Target:
         {
             if ( mAllowDrop )
             {
-                // window impl stored in Window data (neat!)
-                LLWindowWin32 *window_imp = (LLWindowWin32 *)GetWindowLongPtr( mAppWindowHandle, GWLP_USERDATA );
-                if ( NULL != window_imp )
-                {
-                    POINT pt_client;
-                    pt_client.x = pt.x;
-                    pt_client.y = pt.y;
-                    ScreenToClient( mAppWindowHandle, &pt_client );
-
-                    LLCoordWindow cursor_coord_window( pt_client.x, pt_client.y );
-                    LLCoordGL gl_coord(cursor_coord_window.convert());
-                    LL_INFOS() << "### (Drop) URL is: " << mDropUrl << LL_ENDL;
-                    LL_INFOS() << "###        raw coords are: " << pt.x << " x " << pt.y << LL_ENDL;
-                    LL_INFOS() << "###      client coords are: " << pt_client.x << " x " << pt_client.y << LL_ENDL;
-                    LL_INFOS() << "###         GL coords are: " << gl_coord.mX << " x " << gl_coord.mY << LL_ENDL;
-                    LL_INFOS() << LL_ENDL;
-
-                    // no keyboard modifier option yet but we could one day
-                    MASK mask = gKeyboard->currentMask( true );
-
-                    // actually do the drop
-                    LLWindowCallbacks::DragNDropResult result = window_imp->completeDragNDropRequest( gl_coord, mask,
-                        LLWindowCallbacks::DNDA_DROPPED, mDropUrl );
-
-                    switch (result)
-                    {
-                    case LLWindowCallbacks::DND_COPY:
-                        *pdwEffect = DROPEFFECT_COPY;
-                        break;
-                    case LLWindowCallbacks::DND_LINK:
-                        *pdwEffect = DROPEFFECT_LINK;
-                        break;
-                    case LLWindowCallbacks::DND_MOVE:
-                        *pdwEffect = DROPEFFECT_MOVE;
-                        break;
-                    case LLWindowCallbacks::DND_NONE:
-                    default:
-                        *pdwEffect = DROPEFFECT_NONE;
-                        break;
-                    }
-                };
+                // answer with the effect last shown to the user
+                *pdwEffect = mEffect;
+                postRequest( pt, LLWindowCallbacks::DNDA_DROPPED );
             }
             else
             {
@@ -284,11 +187,70 @@ class LLDragDropWin32Target:
     ////////////////////////////////////////////////////////////////////////////////
     //
     private:
+        // Called on the window thread. The drag source waits for our answer,
+        // so the viewer work is queued for the main thread instead of awaited.
+        void postRequest( POINTL pt, LLWindowCallbacks::DragNDropAction action )
+        {
+            LLWindowWin32 *window_imp = (LLWindowWin32 *)GetWindowLongPtr( mAppWindowHandle, GWLP_USERDATA );
+            if ( NULL == window_imp )
+            {
+                mPending = false;
+                return;
+            }
+
+            POINT pt_client = { pt.x, pt.y };
+            ScreenToClient( mAppWindowHandle, &pt_client );
+            std::string url = mDropUrl;
+
+            AddRef(); // stay alive until the queued function has run
+            std::function<void()> func = [this, window_imp, pt_client, action, url]()
+            {
+                LLCoordGL gl_coord( 0, 0 );
+                if ( action != LLWindowCallbacks::DNDA_STOP_TRACKING )
+                {
+                    gl_coord = LLCoordWindow( pt_client.x, pt_client.y ).convert();
+                }
+
+                MASK mask = gKeyboard->currentMask( true );
+                switch ( window_imp->completeDragNDropRequest( gl_coord, mask, action, url ) )
+                {
+                case LLWindowCallbacks::DND_COPY:
+                    mEffect = DROPEFFECT_COPY;
+                    break;
+                case LLWindowCallbacks::DND_LINK:
+                    mEffect = DROPEFFECT_LINK;
+                    break;
+                case LLWindowCallbacks::DND_MOVE:
+                    mEffect = DROPEFFECT_MOVE;
+                    break;
+                case LLWindowCallbacks::DND_NONE:
+                default:
+                    mEffect = DROPEFFECT_NONE;
+                    break;
+                }
+
+                if ( action == LLWindowCallbacks::DNDA_TRACK )
+                {
+                    mPending = false;
+                }
+                Release();
+            };
+
+            // bounded wait: a plain try-push also fails while the main thread
+            // briefly holds the queue lock, which would lose drops
+            if ( !window_imp->mFunctionQueue.tryPushFrontFor( std::chrono::milliseconds( 20 ), func ) )
+            {
+                mPending = false;
+                Release();
+            }
+        }
+
         LONG mRefCount;
         HWND mAppWindowHandle;
         bool mAllowDrop;
         std::string mDropUrl;
-        bool mIsSlurl;
+        std::atomic<DWORD> mEffect; // written by main thread, read by window thread
+        std::atomic<bool> mPending;
         friend class LLWindowWin32;
 };
 
@@ -324,6 +286,10 @@ bool LLDragDropWin32::init( HWND hWnd )
             if ( S_OK != result )
             {
                 // RegisterDragDrop failed
+                CoLockObjectExternal( mDropTarget, FALSE, TRUE );
+                mDropTarget->Release();
+                mDropTarget = NULL;
+                OleUninitialize();
                 return false;
             };
 
@@ -350,9 +316,10 @@ void LLDragDropWin32::reset()
         RevokeDragDrop( mDropWindowHandle );
         CoLockObjectExternal( mDropTarget, FALSE, TRUE );
         mDropTarget->Release();
+        mDropTarget = NULL;
+        mDropWindowHandle = NULL;
+        OleUninitialize();
     };
-
-    OleUninitialize();
 }
 
 #endif // LL_OS_DRAGDROP_ENABLED

@@ -326,6 +326,7 @@ protected:
     void kickWindowThread(HWND windowHandle=0);
 
     friend class LLWindowManager;
+    friend class LLDragDropWin32Target; // uses post()
 };
 
 class LLSplashScreenWin32 : public LLSplashScreen
