@@ -786,6 +786,7 @@ void display(bool rebuild, F32 zoom_factor, int subfield, bool for_snapshot)
         if (gFrameCount > 1 && !for_snapshot)
         { //for some reason, ATI 4800 series will error out if you
           //try to generate a shadow before the first frame is through
+            gGL.setColorMask(true, true);
             gPipeline.generateSunShadow(*LLViewerCamera::getInstance());
         }
 
@@ -1020,7 +1021,7 @@ void display(bool rebuild, F32 zoom_factor, int subfield, bool for_snapshot)
             static LLCachedControl<bool> render_depth_pre_pass(gSavedSettings, "RenderDepthPrePass", false);
             if (render_depth_pre_pass)
             {
-                gGL.setColorMask(false, false);
+                LLGLColorMask color_mask(false, false);
 
                 constexpr U32 types[] = {
                     LLRenderPass::PASS_SIMPLE,
@@ -1803,7 +1804,7 @@ void render_ui_2d()
     }
 
 
-    if (LLPipeline::RenderUIBuffer)
+    if (LLPipeline::RenderUIBuffer && gPipeline.mUIScreen.isComplete())
     {
         if (LLView::sIsRectDirty)
         {

@@ -500,6 +500,7 @@ public:
 private:
     friend class LLLightState;
     friend class LLGLBlendFunc;
+    friend class LLGLColorMask;
 
     LLVertexBuffer* bufferfromCache(U32 attribute_mask, U32 count);
     LLVertexBuffer* genBuffer(U32 attribute_mask, S32 count);

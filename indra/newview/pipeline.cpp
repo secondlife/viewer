@@ -2766,7 +2766,7 @@ void LLPipeline::doOcclusion(LLCamera& camera)
 
     if (sReflectionProbesEnabled && sUseOcclusion > 1 && !LLPipeline::sShadowRender && !gCubeSnapshot)
     {
-        gGL.setColorMask(false, false);
+        LLGLColorMask color_mask(false, false);
         LLGLDepthTest depth(GL_TRUE, GL_FALSE);
         LLGLDisable cull(GL_CULL_FACE);
 
@@ -2781,8 +2781,6 @@ void LLPipeline::doOcclusion(LLCamera& camera)
         mReflectionMapManager.doOcclusion();
         mHeroProbeManager.doOcclusion();
         gOcclusionCubeProgram.unbind();
-
-        gGL.setColorMask(true, true);
     }
 
     if (LLPipeline::sUseOcclusion > 1 &&
@@ -2790,7 +2788,7 @@ void LLPipeline::doOcclusion(LLCamera& camera)
     {
         LLVertexBuffer::unbind();
 
-        gGL.setColorMask(false, false);
+        LLGLColorMask color_mask(false, false);
 
         LLGLDisable blend(GL_BLEND);
         gGL.getTexUnit(0)->unbind(LLTexUnit::TT_TEXTURE);
@@ -2826,8 +2824,6 @@ void LLPipeline::doOcclusion(LLCamera& camera)
                 vo_part->processOccluders(&camera);
             }
         }
-
-        gGL.setColorMask(true, true);
     }
 }
 
@@ -4631,9 +4627,11 @@ void LLPipeline::renderDebug()
                     if ( pathfindingCharacter->isPhysicsCapsuleEnabled( id, pos, rot ) )
                     {
                         //remove blending artifacts
-                        gGL.setColorMask(false, false);
-                        llPathingLibInstance->renderSimpleShapeCapsuleID( gGL, id, pos, rot );
-                        gGL.setColorMask(true, false);
+                        {
+                            LLGLColorMask color_mask(false, false);
+                            llPathingLibInstance->renderSimpleShapeCapsuleID( gGL, id, pos, rot );
+                        }
+
                         LLGLEnable blend(GL_BLEND);
                         gPathfindingProgram.uniform1f(sAlphaScale, 0.90f);
                         llPathingLibInstance->renderSimpleShapeCapsuleID( gGL, id, pos, rot );
@@ -4662,10 +4660,13 @@ void LLPipeline::renderDebug()
                     if ( !pathfindingConsole->isRenderWorld() )
                     {
                         const LLColor4 clearColor = gSavedSettings.getColor4("PathfindingNavMeshClear");
-                        gGL.setColorMask(true, true);
-                        glClearColor(clearColor.mV[0],clearColor.mV[1],clearColor.mV[2],0);
-                        glClear(GL_DEPTH_BUFFER_BIT | GL_COLOR_BUFFER_BIT); // no stencil -- deprecated | GL_STENCIL_BUFFER_BIT);
-                        gGL.setColorMask(true, false);
+
+                        {
+                            LLGLColorMask color_mask(true, true);
+                            glClearColor(clearColor.mV[0],clearColor.mV[1],clearColor.mV[2],0);
+                            glClear(GL_DEPTH_BUFFER_BIT | GL_COLOR_BUFFER_BIT); // no stencil -- deprecated | GL_STENCIL_BUFFER_BIT);
+                        }
+
                         glPolygonMode( GL_FRONT_AND_BACK, GL_FILL );
                     }
 
@@ -4710,11 +4711,12 @@ void LLPipeline::renderDebug()
 
                         //The bookends
                         //remove blending artifacts
-                        gGL.setColorMask(false, false);
-                        llPathingLibInstance->renderPathBookend( gGL, LLPathingLib::LLPL_START );
-                        llPathingLibInstance->renderPathBookend( gGL, LLPathingLib::LLPL_END );
+                        {
+                            LLGLColorMask color_mask(false, false);
+                            llPathingLibInstance->renderPathBookend( gGL, LLPathingLib::LLPL_START );
+                            llPathingLibInstance->renderPathBookend( gGL, LLPathingLib::LLPL_END );
+                        }
 
-                        gGL.setColorMask(true, false);
                         //render the bookends
                         LLGLEnable blend(GL_BLEND);
                         gPathfindingProgram.uniform1f(sAlphaScale, 0.90f);
@@ -4759,9 +4761,10 @@ void LLPipeline::renderDebug()
                             glPolygonOffset(1.0f, 1.0f);
 
                             //render to depth first to avoid blending artifacts
-                            gGL.setColorMask(false, false);
-                            llPathingLibInstance->renderNavMeshShapesVBO( render_order[i] );
-                            gGL.setColorMask(true, false);
+                            {
+                                LLGLColorMask color_mask(false, false);
+                                llPathingLibInstance->renderNavMeshShapesVBO( render_order[i] );
+                            }
 
                             //get rid of some z-fighting
                             glPolygonOffset(0.f, 0.f);
@@ -8855,7 +8858,7 @@ void LLPipeline::renderDoF(LLRenderTarget* src, LLRenderTarget* dst)
                 src->bindTarget();
                 glViewport(0, 0, dof_width, dof_height);
 
-                gGL.setColorMask(true, false);
+                LLGLColorMask color_mask(true, false);
 
                 gDeferredPostProgram.bind();
                 gDeferredPostProgram.bindTexture(LLShaderMgr::DEFERRED_DIFFUSE, &mRT->deferredLight, LLTexUnit::TFO_POINT);
@@ -8870,7 +8873,6 @@ void LLPipeline::renderDoF(LLRenderTarget* src, LLRenderTarget* dst)
                 gDeferredPostProgram.unbind();
 
                 src->flush();
-                gGL.setColorMask(true, true);
             }
 
             { // combine result based on alpha
@@ -11058,7 +11060,7 @@ void LLPipeline::generateSunShadow(LLCamera& camera)
                     LLPipeline::RENDER_TYPE_PASS_GLTF_PBR_ALPHA_MASK_RIGGED,
                     END_RENDER_TYPES);
 
-    gGL.setColorMask(false, false);
+    LLGLColorMask color_mask(false, false);
 
     LLEnvironment& environment = LLEnvironment::instance();
 
@@ -11815,7 +11817,6 @@ void LLPipeline::generateSunShadow(LLCamera& camera)
         gGL.loadMatrix(glm::value_ptr(proj[1]));
         gGL.matrixMode(LLRender::MM_MODELVIEW);
     }
-    gGL.setColorMask(true, true);
 
     set_last_modelview(last_modelview);
     set_last_projection(last_projection);

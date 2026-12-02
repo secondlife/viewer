@@ -3019,6 +3019,17 @@ LLGLBlendFunc::~LLGLBlendFunc()
     gGL.blendFunc(mPrevColorSFactor, mPrevColorDFactor, mPrevAlphaSFactor, mPrevAlphaDFactor);
 }
 
+LLGLColorMask::LLGLColorMask(bool write_color, bool write_alpha)
+: mPrevColorMask{ gGL.mCurrColorMask[0], gGL.mCurrColorMask[1], gGL.mCurrColorMask[2], gGL.mCurrColorMask[3] }
+{
+    gGL.setColorMask(write_color, write_alpha);
+}
+
+LLGLColorMask::~LLGLColorMask()
+{
+    gGL.setColorMask(mPrevColorMask[0], mPrevColorMask[1], mPrevColorMask[2], mPrevColorMask[3]);
+}
+
 #if LL_WINDOWS
 // Expose desired use of high-performance graphics processor to Optimus driver and to AMD driver
 // https://docs.nvidia.com/gameworks/content/technologies/desktop/optimus.htm

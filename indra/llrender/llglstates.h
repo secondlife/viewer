@@ -72,6 +72,19 @@ private:
 
 //----------------------------------------------------------------------------
 
+class LLGLColorMask
+{
+public:
+    LLGLColorMask(bool write_color, bool write_alpha);
+
+    ~LLGLColorMask();
+
+private:
+    bool mPrevColorMask[4];
+};
+
+//----------------------------------------------------------------------------
+
 class LLGLSDefault
 {
 protected:

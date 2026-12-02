@@ -252,14 +252,12 @@ void LLDrawPoolAlpha::renderPostDeferred(S32 pass)
         simple_shader->setMinimumAlpha(0.33f);
 
         // mask off color buffer writes as we're only writing to depth buffer
-        gGL.setColorMask(false, false);
+        LLGLColorMask color_mask(false, false);
 
         // If the face is more than 90% transparent, then don't update the Depth buffer for Dof
         // We don't want the nearly invisible objects to cause of DoF effects
         renderAlpha(getVertexDataMask() | LLVertexBuffer::MAP_TEXTURE_INDEX | LLVertexBuffer::MAP_TANGENT | LLVertexBuffer::MAP_TEXCOORD1 | LLVertexBuffer::MAP_TEXCOORD2,
             true); // <--- discard mostly transparent faces
-
-        gGL.setColorMask(true, false);
     }
 }
 

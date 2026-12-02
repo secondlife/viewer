@@ -500,7 +500,7 @@ void LLTexLayerSet::renderAlphaMaskTextures(S32 x, S32 y, S32 width, S32 height,
     LL_PROFILE_ZONE_SCOPED;
     const LLTexLayerSetInfo *info = getInfo();
 
-    gGL.setColorMask(false, true);
+    LLGLColorMask color_mask(false, true);
     LLGLBlendFunc blend_func(LLRender::BT_REPLACE);
 
     // (Optionally) replace alpha with a single component image from a tga file.
@@ -547,8 +547,6 @@ void LLTexLayerSet::renderAlphaMaskTextures(S32 x, S32 y, S32 width, S32 height,
     }
 
     gGL.getTexUnit(0)->unbind(LLTexUnit::TT_TEXTURE);
-
-    gGL.setColorMask(true, true);
 }
 
 void LLTexLayerSet::applyMorphMask(const U8* tex_data, S32 width, S32 height, S32 num_components)
@@ -1327,7 +1325,7 @@ void LLTexLayer::renderMorphMasks(S32 x, S32 y, S32 width, S32 height, const LLC
     llassert( !mParamAlphaList.empty() );
 
     gAlphaMaskProgram.setMinimumAlpha(0.f);
-    gGL.setColorMask(false, true);
+    LLGLColorMask color_mask(false, true);
 
     LLGLBlendFunc blend_func(LLRender::BT_REPLACE);
 
@@ -1410,7 +1408,7 @@ void LLTexLayer::renderMorphMasks(S32 x, S32 y, S32 width, S32 height, const LLC
 
     LLGLSUIDefault gls_ui;
 
-    gGL.setColorMask(true, true);
+    gGL.flush();
 
     if (hasMorph() && success)
     {

@@ -55,7 +55,7 @@ void LLDrawPoolGlow::renderPostDeferred(S32 pass)
     LLGLBlendFunc blend_func(LLRender::BT_ADD);
 
     LLGLDepthTest depth(GL_TRUE, GL_FALSE);
-    gGL.setColorMask(false, true);
+    LLGLColorMask color_mask(false, true);
 
     //first pass -- static objects
     shader->bind();
@@ -65,8 +65,6 @@ void LLDrawPoolGlow::renderPostDeferred(S32 pass)
     shader = shader->mRiggedVariant;
     shader->bind();
     pushRiggedBatches(LLRenderPass::PASS_GLOW_RIGGED, true, true);
-
-    gGL.setColorMask(true, false);
 }
 
 LLDrawPoolSimple::LLDrawPoolSimple() :
