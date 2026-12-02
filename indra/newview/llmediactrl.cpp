@@ -1343,7 +1343,16 @@ void LLMediaCtrl::handleMediaEvent(LLPluginClassMedia* self, EMediaEvent event)
         {
             // self is nullptr for an embedded-browser-originated event.
             std::string debug_text = self ? self->getDebugMessageText() : mMediaSource->getDebugMessageText();
-            LL_INFOS("media") << debug_text << LL_ENDL;
+            // Page-originated console output (any web page's console.log/warn/error,
+            // not just ours) used to be written to the viewer log unconditionally --
+            // gated behind the same debug toggle as the rest of this event's plugin
+            // debugging, off by default, so arbitrary third-party page content no
+            // longer lands in the log unless a developer opts in.
+            static LLCachedControl<bool> media_debugging(gSavedSettings, "MediaPluginDebugging", false);
+            if (media_debugging)
+            {
+                LL_INFOS("media") << debug_text << LL_ENDL;
+            }
 
             // Handle text extraction responses
             if (debug_text.find(PAGE_TEXT_EXTRACT_MARKER) != std::string::npos)
@@ -1351,7 +1360,6 @@ void LLMediaCtrl::handleMediaEvent(LLPluginClassMedia* self, EMediaEvent event)
                 if (LLPluginClassMedia* plugin = getMediaPlugin())
                 {
                     // Disable plugin debugging if it was used just for text extraction
-                    static LLCachedControl<bool> media_debugging(gSavedSettings, "MediaPluginDebugging", false);
                     plugin->enableMediaPluginDebugging(media_debugging);
                 }
                 // Extract the pump name and page text
