@@ -337,6 +337,10 @@ bool LLEmbeddedBrowserTab::connectToProducer()
     // mRequestedWidth/mRequestedHeight, not mWidth/mHeight: this handshake can take up to
     // a few seconds (see mUpdateThread's own comment), and a resize() requested by the
     // caller anytime during that window only ever updates the former (see resize()).
+    // Temporary diagnostic, see resize()'s matching log call -- the initial size
+    // requested as part of the connect handshake, same meaning as a later resize().
+    LL_INFOS("EmbeddedZoom") << "tab=" << this << " connect-resize requested="
+        << mRequestedWidth << "x" << mRequestedHeight << LL_ENDL;
     std::uint8_t payload[8];
     pack_size(payload, mRequestedWidth, mRequestedHeight);
     mSub->send(kResize, payload, 8);
@@ -687,6 +691,12 @@ void LLEmbeddedBrowserTab::update()
     LLMutexLock lock(&mPixelMutex);
     if (info.width != mWidth || info.height != mHeight)
     {
+        // Temporary diagnostic, see resize()'s/connectToProducer()'s matching log calls
+        // -- what the producer actually published a frame at, vs. what was requested.
+        // A mismatch here (producer publishing a different size than asked for) would
+        // explain an on-screen zoom effect independent of the page-zoom value itself.
+        LL_INFOS("EmbeddedZoom") << "tab=" << this << " frame published=" << info.width << "x" << info.height
+            << " requested=" << mRequestedWidth << "x" << mRequestedHeight << LL_ENDL;
         delete[] mPixels;
         mWidth = info.width;
         mHeight = info.height;
@@ -951,6 +961,14 @@ void LLEmbeddedBrowserTab::resize(unsigned int width, unsigned int height)
     }
     mRequestedWidth = width;
     mRequestedHeight = height;
+
+    // Temporary diagnostic for the QA-reported login-page giant-zoom bug, see the
+    // matching log calls elsewhere in this file -- tagged "EmbeddedZoom" so it's easy to
+    // grep out of secondlife.log. The zoom VALUE itself is already confirmed correct
+    // (see setPageZoom()'s own log) -- this instead checks whether the requested buffer
+    // size the producer is asked to render at ever disagrees with what it actually
+    // publishes (see update()'s matching log call).
+    LL_INFOS("EmbeddedZoom") << "tab=" << this << " resize requested=" << width << "x" << height << LL_ENDL;
 
     // Just a hint to the producer -- the local buffer is reconciled in update() once a
     // frame published at the new size actually arrives, same as llcefshm-example's own
