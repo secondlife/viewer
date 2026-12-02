@@ -1853,6 +1853,93 @@ bool LLTextureFetchWorker::doWork(S32 param)
                 if (mFormattedImage.notNull())
                 {
                     mCodecLevels = (S32)mFormattedImage->getLevels();
+
+                    if (mFormattedImage->getCodec() == IMG_CODEC_J2C && mFTType != FTT_LOCAL_FILE && !mNeedsAux
+                        && !LLAppViewer::instance()->isSecondInstance()
+                        && (mInCache || mWriteToCacheState == SHOULD_WRITE))
+                    {
+                        S32 tail_level = mCodecLevels;
+
+                        if (tail_level <= 0)
+                        {
+                            tail_level = MAX_DISCARD_LEVEL;
+                        }
+
+                        tail_level = llmin(tail_level, MAX_DISCARD_LEVEL);
+
+                        S32 full_width = mRawImage->getWidth() << mDecodedDiscard;
+                        S32 full_height = mRawImage->getHeight() << mDecodedDiscard;
+                        S32 tail_width = full_width >> tail_level;
+                        S32 tail_height = full_height >> tail_level;
+
+                        if (mDecodedDiscard <= tail_level
+                            && llmin(tail_width, tail_height) >= 2
+                            && !mFetcher->mTextureCache->hasTail(mID))
+                        {
+                            bool claimed = false;
+                            {
+                                LLMutexLock tail_lock(&mFetcher->mTailJobsMutex);
+                                claimed = mFetcher->mTailJobs.insert(mID).second;
+                            }
+
+                            if (claimed)
+                            {
+                                LLTextureFetch* fetcher = mFetcher;
+                                LLUUID id = mID;
+                                LLPointer<LLImageRaw> source = mRawImage;
+                                bool posted = false;
+
+                                LL::WorkQueue::ptr_t decode_queue = LL::WorkQueue::getInstance("ImageDecode");
+
+                                if (decode_queue)
+                                {
+                                    posted = decode_queue->post(
+                                        [fetcher, id, source, tail_level, full_width, full_height, tail_width, tail_height]()
+                                        {
+                                            LL_PROFILE_ZONE_NAMED_CATEGORY_TEXTURE("tail encode");
+
+                                            if (!fetcher->mTextureCache->hasTail(id, true))
+                                            {
+                                                LLPointer<LLImageRaw> tail_raw = source.get()->scaled(tail_width, tail_height);
+
+                                                if (tail_raw.notNull())
+                                                {
+                                                    S32 levels = 0;
+                                                    S32 max_dimension = llmax(tail_raw->getWidth(), tail_raw->getHeight());
+
+                                                    while (max_dimension > 1)
+                                                    {
+                                                        max_dimension >>= 1;
+                                                        ++levels;
+                                                    }
+
+                                                    LLPointer<LLImageJ2C> tail_j2c = new LLImageJ2C();
+                                                    tail_j2c->initEncode(*tail_raw, -1, -1, levels);
+
+                                                    if (tail_j2c->encode(tail_raw, 0.f))
+                                                    {
+                                                        fetcher->mTextureCache->writeTail(id, tail_level, full_width, full_height,
+                                                                                          tail_raw->getComponents(),
+                                                                                          tail_j2c->getData(), tail_j2c->getDataSize());
+                                                    }
+                                                }
+                                            }
+
+                                            {
+                                                LLMutexLock job_lock(&fetcher->mTailJobsMutex);
+                                                fetcher->mTailJobs.erase(id);
+                                            }
+                                        });
+                                }
+
+                                if (!posted)
+                                {
+                                    LLMutexLock tail_lock(&mFetcher->mTailJobsMutex);
+                                    mFetcher->mTailJobs.erase(mID);
+                                }
+                            }
+                        }
+                    }
                 }
                 LL_DEBUGS(LOG_TXT) << mID << ": Decoded. Discard: " << mDecodedDiscard
                                    << " Raw Image: " << llformat("%dx%d",mRawImage->getWidth(),mRawImage->getHeight()) << LL_ENDL;

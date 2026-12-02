@@ -330,8 +330,12 @@ private:
     LLMutex mQueueMutex;        //to protect mRequestMap and mCommands only
     LLMutex mNetworkQueueMutex; //to protect mHTTPTextureQueue
     LLMutex mCompletedMutex;    //to protect mCompleted
+    LLMutex mTailJobsMutex;     //to protect mTailJobs
 
     LLTextureCache* mTextureCache;
+
+    // In-flight tail encodes
+    std::set<LLUUID> mTailJobs;
 
     // Map of all requests by UUID
     typedef std::map<LLUUID,LLTextureFetchWorker*> map_t;

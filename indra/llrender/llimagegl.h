@@ -146,6 +146,8 @@ public:
     // wait for gl commands to finish on current thread and push
     // a lambda to main thread to swap mNewTexName and mTexName
     void syncToMainThread(LLGLuint new_tex_name);
+    // fence GL work issued on this thread before the main thread uses it
+    static void fenceToMainThread(LL::WorkQueue::weak_t main_queue);
 
     // Read back a raw image for this discard level, if it exists
     bool readBackRaw(S32 discard_level, LLImageRaw* imageraw, bool compressed_ok) const;
@@ -180,6 +182,7 @@ public:
     LLGLenum getFormatType() const { return mFormatType; }
 
     bool getHasGLTexture() const { return mTexName != 0; }
+    bool isCompressed();
     LLGLuint getTexName() const { return mTexName; }
 
     bool getIsAlphaMask() const;
@@ -241,7 +244,6 @@ public:
 private:
     U32 createPickMask(S32 pWidth, S32 pHeight);
     void freePickMask();
-    bool isCompressed();
 
     LL::WorkQueue::weak_t mMainQueue;
     U8* mPickMask;  //downsampled bitmap approximation of alpha channel.  NULL if no alpha channel

@@ -8412,13 +8412,13 @@
     <key>RenderDownScaleMethod</key>
     <map>
         <key>Comment</key>
-        <string>Method to use to downscale images.  0 - FBO, 1 - PBO</string>
+        <string>Method to use to downscale images.  0 - FBO/copy, 1 - PBO, 2 - CPU decode (re-fetch coarser, batched upload on the GL worker)</string>
         <key>Persist</key>
         <integer>1</integer>
         <key>Type</key>
         <string>U32</string>
         <key>Value</key>
-        <integer>0</integer>
+        <integer>2</integer>
     </map>
   <key>RenderDelayCreation</key>
   <map>
@@ -12741,6 +12741,17 @@
       <string>Boolean</string>
       <key>Value</key>
       <integer>0</integer>
+    </map>
+    <key>TextureUnloadDwellRelaxedScale</key>
+    <map>
+      <key>Comment</key>
+      <string>Multiplier on TextureUnloadDwellSeconds for the unload ramp at zero VRAM pressure, blending linearly down to 1x at full pressure, so textures linger longer when memory is plentiful. Values below 1 are treated as 1.</string>
+      <key>Persist</key>
+      <integer>1</integer>
+      <key>Type</key>
+      <string>F32</string>
+      <key>Value</key>
+      <real>4.0</real>
     </map>
     <key>TextureUnloadDwellSeconds</key>
     <map>

@@ -323,15 +323,16 @@ public:
     // mirrored from sEffNearRatio[PRIORITY_ENV] for debug displays.
     static F32 sPixelToTexelRatio;
 
-    // VRAM target (MB) cached from updateClass for the pre-emptive admission
-    // check in preCreateTexture; bytes of GL texture allocations projected by
-    // preCreateTexture since the last updateClass (main-thread only).
+    // Cascade high water (MB) cached from updateClass for the pre-emptive
+    // admission check in preCreateTexture; bytes of GL texture allocations
+    // projected by preCreateTexture since the last updateClass (main-thread only).
     static F32 sVRAMTargetMB;
     static U64 sPendingCreateBytes;
     // Bytes already committed to be freed (queued for scaleDown, not yet
     // executed). The tighten predictor subtracts these so pressure never
     // tightens for bytes that are already being freed (main-thread only).
     static U64 sPendingFreeBytes;
+    static U32 sDownrezPendingCount;
     static U32 sRefetchesThisFrame;
 
     // Frame index the GC was last suspended (kept current while backgrounded).
@@ -427,6 +428,7 @@ public:
     bool createTexture(S32 usename = 0);
     void postCreateTexture();
     void scheduleCreateTexture();
+    void clearDownrez();
 
     void destroyTexture() ;
 
@@ -522,6 +524,12 @@ public:
     bool mCreatePending = false;    // if true, this is in gTextureList.mCreateTextureList
     mutable bool mDownScalePending = false; // if true, this is in gTextureList.mDownScaleQueue
     bool mWasDownScaled = false;
+
+    // RenderDownScaleMethod 2: coarser re-fetch wanted / coarse raw queued for upload.
+    bool mDownrezWanted = false;
+    bool mDownrezQueued = false;
+    LLAtomicU32 mDownrezSerial{ 0 };
+    U64 mDownrezPendingFreeBytes = 0;
 
 protected:
     S32 getCurrentDiscardLevelForFetching() ;

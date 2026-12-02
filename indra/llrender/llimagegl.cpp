@@ -1590,7 +1590,20 @@ bool LLImageGL::createGLTexture(S32 discard_level, const LLImageRaw* imageraw, S
         llassert(mCurrentDiscardLevel >= 0);
         discard_level = mCurrentDiscardLevel;
     }
-    discard_level = llmin(discard_level, MAX_DISCARD_LEVEL);
+
+    if (discard_level > MAX_DISCARD_LEVEL)
+    {
+        S32 deep_max_discard = MAX_DISCARD_LEVEL;
+
+        if (mWidth > 0 && mHeight > 0
+            && (imageraw->getWidth() << discard_level) == mWidth
+            && (imageraw->getHeight() << discard_level) == mHeight)
+        {
+            deep_max_discard = dimDerivedMaxDiscard(mWidth, mHeight);
+        }
+
+        discard_level = llmin(discard_level, deep_max_discard);
+    }
 
     // Actual image width/height = raw image width/height * 2^discard_level
     S32 raw_w = imageraw->getWidth() ;
@@ -1687,8 +1700,15 @@ bool LLImageGL::createGLTexture(S32 discard_level, const U8* data_in, bool data_
         llassert(mCurrentDiscardLevel >= 0);
         discard_level = mCurrentDiscardLevel;
     }
-    discard_level = llclamp(discard_level, 0, (S32)mMaxDiscardLevel);
-    discard_level = llmin(discard_level, MAX_DISCARD_LEVEL);
+
+    S32 max_discard = llmin((S32)mMaxDiscardLevel, MAX_DISCARD_LEVEL);
+
+    if (discard_level > MAX_DISCARD_LEVEL)
+    {
+        max_discard = dimDerivedMaxDiscard(mWidth, mHeight);
+    }
+
+    discard_level = llclamp(discard_level, 0, max_discard);
 
     if (main_thread // <--- always force creation of new_texname when not on main thread ...
         && !defer_copy // <--- ... or defer copy is set
@@ -1716,7 +1736,7 @@ bool LLImageGL::createGLTexture(S32 discard_level, const U8* data_in, bool data_
         {
             gGL.getTexUnit(0)->bind(this, false, false, new_texname);
             glTexParameteri(LLTexUnit::getInternalType(mBindTarget), GL_TEXTURE_BASE_LEVEL, 0);
-            glTexParameteri(LLTexUnit::getInternalType(mBindTarget), GL_TEXTURE_MAX_LEVEL, mMaxDiscardLevel - discard_level);
+            glTexParameteri(LLTexUnit::getInternalType(mBindTarget), GL_TEXTURE_MAX_LEVEL, llmax(mMaxDiscardLevel - discard_level, 0));
         }
     }
 
@@ -1774,7 +1794,8 @@ bool LLImageGL::createGLTexture(S32 discard_level, const U8* data_in, bool data_
     return true;
 }
 
-void LLImageGL::syncToMainThread(LLGLuint new_tex_name)
+// static
+void LLImageGL::fenceToMainThread(LL::WorkQueue::weak_t main_queue)
 {
     LL_PROFILE_ZONE_SCOPED;
     llassert(!on_main_thread());
@@ -1799,7 +1820,7 @@ void LLImageGL::syncToMainThread(LLGLuint new_tex_name)
             auto sync = glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
             glFlush();
             LL::WorkQueue::postMaybe(
-                mMainQueue,
+                main_queue,
                 [=]()
                 {
                     LL_PROFILE_ZONE_NAMED("cglt - wait sync");
@@ -1814,6 +1835,14 @@ void LLImageGL::syncToMainThread(LLGLuint new_tex_name)
                 });
         }
     }
+}
+
+void LLImageGL::syncToMainThread(LLGLuint new_tex_name)
+{
+    LL_PROFILE_ZONE_SCOPED;
+    llassert(!on_main_thread());
+
+    fenceToMainThread(mMainQueue);
 
     ref();
     LL::WorkQueue::postMaybe(
@@ -2631,7 +2660,7 @@ bool LLImageGL::scaleDown(S32 desired_discard)
     }
 
     bool use_copy = false;
-    if (gGLManager.mDownScaleMethod == 0 && mHasMipMaps && !isCompressed() && !(sCompressTextures && mAllowCompression))
+    if ((gGLManager.mDownScaleMethod == 0 || gGLManager.mDownScaleMethod == 2) && mHasMipMaps && !isCompressed() && !(sCompressTextures && mAllowCompression))
     {
         use_copy = true;
     }
@@ -2709,7 +2738,7 @@ bool LLImageGL::scaleDown(S32 desired_discard)
     S32 desired_width = getWidth(desired_discard);
     S32 desired_height = getHeight(desired_discard);
 
-    if (gGLManager.mDownScaleMethod == 0)
+    if (gGLManager.mDownScaleMethod == 0 || gGLManager.mDownScaleMethod == 2)
     { // use an FBO to downscale the texture
         glViewport(0, 0, desired_width, desired_height);
 
