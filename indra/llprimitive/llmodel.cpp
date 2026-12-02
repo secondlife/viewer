@@ -1847,6 +1847,27 @@ void LLModel::Decomposition::fromLLSD(LLSD& decomp)
         const LLSD::Binary& hulls = decomp["HullList"].asBinary();
         const LLSD::Binary& position = decomp["Positions"].asBinary();
 
+        if (position.empty())
+        {
+            return;
+        }
+
+        U64 expected_points = 0;
+        for (U32 i = 0; i < hulls.size(); ++i)
+        {
+            U16 count = (hulls[i] == 0) ? 256 : hulls[i];
+            expected_points += count;
+        }
+
+        const U64 expected_bytes = expected_points * 3 * sizeof(U16);
+        if (expected_bytes > position.size())
+        {
+            LL_WARNS("MESH") << "Decomposition::fromLLSD: Positions buffer too small for HullList ("
+                << position.size() << " bytes available, " << expected_bytes
+                << " bytes required). Discarding malformed hull data." << LL_ENDL;
+            return;
+        }
+
         U16* p = (U16*) &position[0];
 
         mHull.resize(hulls.size());
