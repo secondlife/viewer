@@ -29,9 +29,9 @@
 // headers are used, so a signature change in the viewer breaks this file at
 // compile time rather than silently diverging.
 //
-// LLWorld, LLGridManager and LLAppViewer are never constructed here: the
-// voice client reaches them through instance() accessors, and the stubbed
-// members below don't touch 'this'.
+// The voice client reaches these stubs through instance() accessors, so the
+// test environment creates minimal instances even though their methods don't
+// otherwise need their state.
 
 #include "llviewerprecompiledheaders.h"
 
@@ -69,6 +69,38 @@ LLAgent                   gAgent;
 LLPointer<LLVOAvatarSelf> gAgentAvatarp;
 LLAppViewer*              LLAppViewer::sInstance = nullptr;
 
+namespace
+{
+
+class LLAppViewerStub final : public LLAppViewer
+{
+protected:
+    std::string generateSerialNumber() override { return std::string(); }
+};
+
+std::unique_ptr<LLAppViewerStub> sAppViewerStub;
+
+} // namespace
+
+namespace llvoicewebrtc_test
+{
+
+void createSingletonStubs()
+{
+    LLWorld::createInstance();
+    LLGridManager::createInstance();
+    sAppViewerStub = std::make_unique<LLAppViewerStub>();
+}
+
+void destroySingletonStubs()
+{
+    sAppViewerStub.reset();
+    LLGridManager::deleteSingleton();
+    LLWorld::deleteSingleton();
+}
+
+} // namespace llvoicewebrtc_test
+
 // Without an avatar the voice client skips position tracking; tests set
 // positions directly instead.
 bool isAgentAvatarValid()
@@ -102,6 +134,68 @@ LLAgent::LLAgent()
 }
 
 LLAgent::~LLAgent()
+{
+}
+
+//----------------------------------------------------------------------------
+// Minimal instances used by the shared test environment
+
+LLWorld::LLWorld()
+{
+}
+
+LLGridManager::LLGridManager() : mIsInProductionGrid(false)
+{
+}
+
+LLGridManager::~LLGridManager()
+{
+}
+
+LLAppViewer::LLAppViewer() :
+    mRandomizeFramerate(gSavedSettings, "Randomize Framerate", false),
+    mPeriodicSlowFrame(gSavedSettings, "Periodic Slow Frame", false),
+    mSecondInstance(false),
+    mReportedCrash(false),
+    mGeneralThreadPool(nullptr),
+    mNumSessions(0),
+    mPurgeCache(false),
+    mPurgeCacheOnExit(false),
+    mPurgeUserDataOnExit(false),
+    joystick(nullptr),
+    mSavedFinalSnapshot(false),
+    mSavePerAccountSettings(false),
+    mQuitRequested(false),
+    mClosingFloaters(false),
+    mLogoutRequestSent(false),
+    mSettingsLocationList(nullptr),
+    mMainloopTimeout(nullptr),
+    mFastTimerLogThread(nullptr),
+    mAgentRegionLastAlive(false),
+    mAppCoreHttp(),
+    mIsFirstRun(false)
+{
+    sInstance = this;
+}
+
+LLAppViewer::~LLAppViewer()
+{
+    if (sInstance == this)
+    {
+        sInstance = nullptr;
+    }
+}
+
+LLAppCoreHttp::LLAppCoreHttp() :
+    mRequest(nullptr),
+    mStopHandle(LLCORE_HTTP_HANDLE_INVALID),
+    mStopRequested(0.0),
+    mStopped(false),
+    mPipelined(true)
+{
+}
+
+LLAppCoreHttp::~LLAppCoreHttp()
 {
 }
 

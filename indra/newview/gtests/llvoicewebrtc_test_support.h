@@ -36,7 +36,6 @@
 
 #include "boost/json.hpp"
 #include "httprequest.h"
-#include "llapp.h"
 #include "llerrorcontrol.h"
 #include "lleventcoro.h"
 
@@ -100,30 +99,21 @@ namespace llvoicewebrtc_test
 using Access = LLWebRTCVoiceClientCapResponder;
 using Status = LLVoiceClientStatusObserver::EStatusType;
 
+void createSingletonStubs();
+void destroySingletonStubs();
+
 // Process-wide setup for a test executable; register it once with
 // testing::AddGlobalTestEnvironment().
 class VoiceTestEnvironment : public testing::Environment
 {
-    // Coroutines stop at their next suspend unless the app is running, as
-    // they do when the viewer quits.
-    class RunningApp : public LLApp
-    {
-    public:
-        RunningApp() { setStatus(APP_STATUS_RUNNING); }
-        bool init() override { return true; }
-        bool cleanup() override { return true; }
-        bool frame() override { return true; }
-    };
-
 public:
     void SetUp() override
     {
-        mApp = std::make_unique<RunningApp>();
-
         // Viewer log output, warnings and up, goes to stderr alongside the
         // test output.
         LLError::initForApplication(".", ".", true);
         LLError::setDefaultLevel(LLError::LEVEL_WARN);
+        createSingletonStubs();
 
         // The provisioning coroutines construct LLCore::HttpRequests (the
         // posts themselves go to the TestWorld), which need the service's
@@ -134,11 +124,8 @@ public:
     void TearDown() override
     {
         LLCore::HttpRequest::destroyService();
-        mApp.reset();
+        destroySingletonStubs();
     }
-
-private:
-    std::unique_ptr<RunningApp> mApp;
 };
 
 class RecordingStatusObserver final : public LLVoiceClientStatusObserver
