@@ -367,6 +367,11 @@ bool LLEmbeddedBrowserTab::connectToProducer()
     // 1.0 and unthrottled -- replay whatever the caller asked for so far.
     if (mPageZoom != 1.0f)
     {
+        // Temporary diagnostic for the QA-reported login-page giant-zoom bug, see the
+        // matching log calls in llmediactrl.cpp/llviewermedia.cpp -- tagged
+        // "EmbeddedZoom" so it's easy to grep out of secondlife.log. Confirms what value
+        // actually gets sent at connect time, and that it happens before kSetUrl.
+        LL_INFOS("EmbeddedZoom") << "tab=" << this << " connect-replay zoom=" << mPageZoom << LL_ENDL;
         std::uint8_t zoom_payload[4];
         pack_f32(zoom_payload, mPageZoom);
         mSub->send(kSetPageZoom, zoom_payload, 4);
@@ -969,6 +974,11 @@ void LLEmbeddedBrowserTab::setPageZoom(float zoom)
     // caller sets the zoom once, usually right after create(), long before this tab is
     // connected. See mPageZoom.
     mPageZoom = zoom;
+    // Temporary diagnostic, see connectToProducer()'s matching log call -- shows whether
+    // this tab was already connected (mSub set) when each zoom value was set, or whether
+    // it's relying on the connect-time replay instead.
+    LL_INFOS("EmbeddedZoom") << "tab=" << this << " setPageZoom zoom=" << zoom
+        << " connected=" << (mSub != nullptr) << LL_ENDL;
     if (mSub)
     {
         std::uint8_t payload[4];

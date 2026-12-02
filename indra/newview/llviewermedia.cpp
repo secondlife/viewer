@@ -2438,6 +2438,8 @@ void LLViewerMediaImpl::createMediaSource()
         // it to, rather than relying on that earlier call having reached anything.
         if (zoom != 1.0)
         {
+            // Temporary diagnostic, see setPageZoomFactor()'s matching log call.
+            LL_INFOS("EmbeddedZoom") << "impl=" << this << " post-create apply zoom=" << zoom << LL_ENDL;
             LLEmbeddedBrowser::getInstance()->setPageZoom(mEmbeddedBrowserId, (float)zoom);
         }
         return;
@@ -3345,6 +3347,11 @@ void LLViewerMediaImpl::setPageZoomFactor( double factor )
         S32 height = 0;
         F64 zoom = 1.0;
         getEmbeddedBrowserSize(width, height, zoom);
+        // Temporary diagnostic for the QA-reported login-page giant-zoom bug, see the
+        // matching log calls in llmediactrl.cpp/llembeddedbrowser.cpp -- tagged
+        // "EmbeddedZoom" so it's easy to grep out of secondlife.log.
+        LL_INFOS("EmbeddedZoom") << "impl=" << this << " setPageZoomFactor factor=" << factor
+            << " clamped=" << zoom << LL_ENDL;
         LLEmbeddedBrowser::getInstance()->setPageZoom(mEmbeddedBrowserId, (float)zoom);
     }
     else if (mMediaSource)

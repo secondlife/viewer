@@ -810,6 +810,14 @@ bool LLMediaCtrl::ensureMediaSourceExists()
             mMediaSource->setTrustedBrowser(mTrusted);
 
             F32 scale_factor = LLUI::getScaleFactor().mV[ VX ];
+            // Temporary diagnostic for the QA-reported login-page giant-zoom bug --
+            // tagged "EmbeddedZoom" so it's easy to grep out of secondlife.log. Logs the
+            // very first scale factor this tab ever sees, before any producer connection
+            // exists, to find out whether LLUI::getScaleFactor() is itself transiently
+            // wrong this early on the affected machine.
+            LL_INFOS("EmbeddedZoom") << "ctrl=" << getName() << " url=" << mHomePageUrl
+                << " create scale_factor=" << scale_factor
+                << " cached=" << mMediaSource->getPageZoomFactor() << LL_ENDL;
             if (scale_factor != mMediaSource->getPageZoomFactor())
             {
                 mMediaSource->setPageZoomFactor( scale_factor );
@@ -895,6 +903,12 @@ void LLMediaCtrl::draw()
             F32 scale_factor = LLUI::getScaleFactor().mV[ VX ];
             if (scale_factor != mMediaSource->getPageZoomFactor())
             {
+                // Temporary diagnostic, see the matching log call in
+                // ensureMediaSourceExists() -- only logged when a correction actually
+                // fires, so this doesn't spam every frame.
+                LL_INFOS("EmbeddedZoom") << "ctrl=" << getName() << " url=" << mCurrentNavUrl
+                    << " draw-correct scale_factor=" << scale_factor
+                    << " was=" << mMediaSource->getPageZoomFactor() << LL_ENDL;
                 mMediaSource->setPageZoomFactor( scale_factor );
                 mUpdateScrolls = true;
             }
