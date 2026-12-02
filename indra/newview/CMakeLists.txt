@@ -2643,6 +2643,35 @@ if (LL_TESTS)
   set_source_files_properties(${llwebrtc_gtests_DIR}/llwebrtc_test_support.cpp
     TARGET_DIRECTORY UNIT_TEST_llvoicewebrtc_e2e
     PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
+
+  # GoogleTest suite for llvoicechannel.cpp.  The file is compiled as is,
+  # against stubs for the rest of the viewer (gtests/llvoicechannel_stubs.cpp)
+  # that forward to GoogleMock mocks (gtests/llvoicechannel_mocks.h).
+  # llmessage is deliberately not linked: the stubs stand in for the HTTP
+  # coroutine adapter, so the tests script the ChatSessionRequest replies.
+  set(llvoicechannel_gtest_INCLUDE_DIRS
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${CMAKE_CURRENT_SOURCE_DIR}/gtests
+    )
+  # Headers the viewer pulls in through llvoicechannel.cpp's includes.
+  foreach (lib llmessage llaudio llcharacter llimage llinventory llplugin llprimitive llrender llui
+               llfilesystem llwindow lllogin llappearance)
+    list(APPEND llvoicechannel_gtest_INCLUDE_DIRS $<TARGET_PROPERTY:${lib},INTERFACE_INCLUDE_DIRECTORIES>)
+  endforeach ()
+  ll_add_gtest(llvoicechannel
+    SOURCES
+      llvoicechannel.cpp
+      gtests/llvoicechannel_mocks.h
+      gtests/llvoicechannel_stubs.cpp
+      gtests/llvoicechannel_test.cpp
+    LIBRARIES
+      llcorehttp
+      llxml
+      llmath
+      llcommon
+    INCLUDE_DIRS ${llvoicechannel_gtest_INCLUDE_DIRS}
+    )
+  target_precompile_headers(UNIT_TEST_llvoicechannel PRIVATE llviewerprecompiledheaders.h)
 endif (LL_TESTS)
 
 check_message_template(${VIEWER_BINARY_NAME})
