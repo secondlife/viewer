@@ -2956,7 +2956,10 @@ void LLVoiceWebRTCConnection::breakVoiceConnectionCoro(connectionPtr_t connectio
     if (!regionp || !regionp->capabilitiesReceived())
     {
         LL_DEBUGS("Voice") << "no capabilities for voice provisioning; waiting " << LL_ENDL;
-        connection->setVoiceConnectionState(VOICE_STATE_SESSION_RETRY);
+        if (connection->getVoiceConnectionState() == VOICE_STATE_WAIT_FOR_EXIT)
+        {
+            connection->setVoiceConnectionState(VOICE_STATE_SESSION_RETRY);
+        }
         connection->mOutstandingRequests--;
         return;
     }
@@ -2964,7 +2967,10 @@ void LLVoiceWebRTCConnection::breakVoiceConnectionCoro(connectionPtr_t connectio
     std::string url = regionp->getCapability("ProvisionVoiceAccountRequest");
     if (url.empty())
     {
-        connection->setVoiceConnectionState(VOICE_STATE_SESSION_RETRY);
+        if (connection->getVoiceConnectionState() == VOICE_STATE_WAIT_FOR_EXIT)
+        {
+            connection->setVoiceConnectionState(VOICE_STATE_SESSION_RETRY);
+        }
         connection->mOutstandingRequests--;
         return;
     }
@@ -3160,6 +3166,9 @@ bool LLVoiceWebRTCConnection::connectionStateMachine()
                 setVoiceConnectionState(VOICE_STATE_SESSION_EXIT);
                 break;
             }
+            // Each attempt gets its own session from the provisioning answer;
+            // until that arrives there is nothing to log out of.
+            mViewerSession.setNull();
             mIceCompleted = false;
             setVoiceConnectionState(VOICE_STATE_WAIT_FOR_SESSION_START);
 
@@ -3306,7 +3315,7 @@ bool LLVoiceWebRTCConnection::connectionStateMachine()
             break;
 
         case VOICE_STATE_DISCONNECT:
-            if (!LLWebRTCVoiceClient::isShuttingDown())
+            if (!LLWebRTCVoiceClient::isShuttingDown() && mViewerSession.notNull())
             {
                 mOutstandingRequests++;
                 setVoiceConnectionState(VOICE_STATE_WAIT_FOR_EXIT);
@@ -3317,12 +3326,23 @@ bool LLVoiceWebRTCConnection::connectionStateMachine()
             {
                 // Shutting down: skip the courtesy logout to the sim (the HTTP
                 // round trip would just delay quitting) and go straight to
-                // dropping the webrtc connection.
+                // dropping the webrtc connection.  Likewise when the sim never
+                // gave us a session (the provisioning request was rejected or
+                // its answer was malformed): there's nothing to log out of.
                 setVoiceConnectionState(VOICE_STATE_SESSION_EXIT);
             }
             break;
 
         case VOICE_STATE_WAIT_FOR_EXIT:
+            if (LLWebRTCVoiceClient::isShuttingDown())
+            {
+                // The viewer is quitting with a logout still in flight.  Drop
+                // the webrtc connection now rather than waiting on the sim;
+                // breakVoiceConnectionCoro() leaves the state alone once it's
+                // no longer WAIT_FOR_EXIT, and still releases its outstanding
+                // request.
+                setVoiceConnectionState(VOICE_STATE_SESSION_EXIT);
+            }
             break;
 
         case VOICE_STATE_SESSION_EXIT:

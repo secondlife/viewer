@@ -225,6 +225,19 @@ protected:
         return result;
     }
 
+    static std::vector<HttpPostPtr> logouts()
+    {
+        std::vector<HttpPostPtr> result;
+        for (auto& post : world().mPosts)
+        {
+            if (post->mBody["logout"].asBoolean())
+            {
+                result.push_back(post);
+            }
+        }
+        return result;
+    }
+
     static std::string participantUpdate(const LLUUID& id, const std::string& update)
     {
         return "{\"" + id.asString() + "\":" + update + "}";
@@ -529,6 +542,7 @@ TEST_F(LLVoiceWebRTCTest, UnusableProvisioningAnswerDropsTheConnection)
     connection->offer();
     EXPECT_TRUE(tickUntil([&] { return connection->mShutdownCalls > 0; }));
     EXPECT_TRUE(connection->mAnswers.empty());
+    EXPECT_TRUE(logouts().empty()) << "no session was given, so there's none to log out of";
 }
 
 TEST_F(LLVoiceWebRTCTest, EstablishedSessionReportsLoggedInAndJoined)
@@ -838,6 +852,29 @@ TEST_F(LLVoiceWebRTCTest, FailedProvisioningIsNotRetriedInATightLoop)
     EXPECT_LE(provisioning_requests, 3u);
 }
 
+TEST_F(LLVoiceWebRTCTest, RejectedProvisioningDoesntLogOut)
+{
+    world().mHttpHandler = [](const std::string&, const LLSD&) -> std::optional<LLSD> { return httpFailure(HTTP_INTERNAL_SERVER_ERROR); };
+    FakePeerConnection* connection = startAdHoc();
+    ASSERT_NE(connection, nullptr);
+    connection->offer();
+    ASSERT_TRUE(tickUntil([&] { return connection->mShutdownCalls > 0; }));
+    EXPECT_TRUE(logouts().empty()) << "no session was given, so there's none to log out of";
+}
+
+TEST_F(LLVoiceWebRTCTest, FailedReconnectDoesntLogOutThePreviousSessionAgain)
+{
+    FakePeerConnection* connection = connectAdHoc();
+    connection->renegotiationNeeded();
+    ASSERT_TRUE(tickUntil([&] { return connection->mInitializeCalls == 2; }));
+    ASSERT_EQ(logouts().size(), 1u);
+
+    world().mHttpHandler = [](const std::string&, const LLSD&) -> std::optional<LLSD> { return httpFailure(HTTP_INTERNAL_SERVER_ERROR); };
+    connection->offer();
+    ASSERT_TRUE(tickUntil([&] { return connection->mShutdownCalls == 2; }));
+    EXPECT_EQ(logouts().size(), 1u) << "the earlier session was already logged out";
+}
+
 TEST_F(LLVoiceWebRTCTest, MissingProvisioningCapabilityIsAFailure)
 {
     world().findRegion(REGION_ID)->mCapabilities.erase("ProvisionVoiceAccountRequest");
@@ -915,6 +952,23 @@ TEST_F(LLVoiceWebRTCTest, ConnectionWaitsForTheLogoutBeforeShuttingDown)
 
     TestWorld::completePost(world().pendingPosts()[0], httpSuccess());
     EXPECT_TRUE(tickUntil([&] { return connection->mFreed; }));
+}
+
+TEST_F(LLVoiceWebRTCTest, QuittingDoesntWaitForAPendingLogout)
+{
+    FakePeerConnection* connection = connectAdHoc();
+    world().mHttpHandler = nullptr; // hold the logout
+    connection->renegotiationNeeded();
+    ASSERT_TRUE(tickUntil([&] { return logouts().size() == 1 && !logouts()[0]->mCompleted; }));
+    ASSERT_EQ(connection->mShutdownCalls, 0);
+
+    auto start = std::chrono::steady_clock::now();
+    mClient->terminate();
+    auto elapsed = std::chrono::steady_clock::now() - start;
+
+    EXPECT_EQ(connection->mShutdownCalls, 1);
+    EXPECT_EQ(webrtc().mUnclosedConnectionsAtTerminate, 0u);
+    EXPECT_LT(elapsed, std::chrono::seconds(1)) << "waited out the drain timeout";
 }
 
 TEST_F(LLVoiceWebRTCTest, LeavingStopsPushToTalkWhenAsked)
