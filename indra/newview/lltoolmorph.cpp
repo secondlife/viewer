@@ -297,9 +297,8 @@ bool LLVisualParamHint::render()
             << LL_ENDL;
         LLGLDepthTest gls_depth(GL_TRUE, GL_TRUE);
         gGL.flush();
-        gGL.setSceneBlendType(LLRender::BT_REPLACE);
+        LLGLBlendFunc blend_func(LLRender::BT_REPLACE);
         gPipeline.generateImpostor(gAgentAvatarp, true);
-        gGL.setSceneBlendType(LLRender::BT_ALPHA);
         gGL.flush();
     }
 

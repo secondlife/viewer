@@ -1545,10 +1545,9 @@ void LLManipTranslate::renderSnapGuides()
                     LLGLDepthTest gls_depth(GL_TRUE, GL_FALSE, GL_GREATER);
                     gGL.getTexUnit(0)->bindManual(LLTexUnit::TT_TEXTURE, getGridTexName());
                     gGL.flush();
-                    gGL.blendFunc(LLRender::BF_ZERO, LLRender::BF_ONE_MINUS_SOURCE_ALPHA);
+                    LLGLBlendFunc blend_func(LLRender::BF_ZERO, LLRender::BF_ONE_MINUS_SOURCE_ALPHA);
                     renderGrid(u,v,tiles,0.9f, 0.9f, 0.9f,a*0.15f);
                     gGL.flush();
-                    gGL.setSceneBlendType(LLRender::BT_ALPHA);
                 }
 
                 {

@@ -408,14 +408,13 @@ bool LLTexLayerSet::render( S32 x, S32 y, S32 width, S32 height, LLRenderTarget*
     {
         gGL.flush();
 
-        gGL.setSceneBlendType(LLRender::BT_REPLACE);
+        LLGLBlendFunc blend_func(LLRender::BT_REPLACE);
         gAlphaMaskProgram.setMinimumAlpha(0.f);
 
         gGL.getTexUnit(0)->unbind(LLTexUnit::TT_TEXTURE);
         gGL.color4f( 0.f, 0.f, 0.f, 0.f );
 
         gl_rect_2d_simple( width, height );
-        gGL.setSceneBlendType(LLRender::BT_ALPHA);
 
         gGL.flush();
         gAlphaMaskProgram.setMinimumAlpha(0.004f);
@@ -502,7 +501,7 @@ void LLTexLayerSet::renderAlphaMaskTextures(S32 x, S32 y, S32 width, S32 height,
     const LLTexLayerSetInfo *info = getInfo();
 
     gGL.setColorMask(false, true);
-    gGL.setSceneBlendType(LLRender::BT_REPLACE);
+    LLGLBlendFunc blend_func(LLRender::BT_REPLACE);
 
     // (Optionally) replace alpha with a single component image from a tga file.
     if (!info->mStaticAlphaFileName.empty())
@@ -550,7 +549,6 @@ void LLTexLayerSet::renderAlphaMaskTextures(S32 x, S32 y, S32 width, S32 height,
     gGL.getTexUnit(0)->unbind(LLTexUnit::TT_TEXTURE);
 
     gGL.setColorMask(true, true);
-    gGL.setSceneBlendType(LLRender::BT_ALPHA);
 }
 
 void LLTexLayerSet::applyMorphMask(const U8* tex_data, S32 width, S32 height, S32 num_components)
@@ -1100,17 +1098,27 @@ bool LLTexLayer::render(S32 x, S32 y, S32 width, S32 height, LLRenderTarget* bou
         const bool force_render = true;
         renderMorphMasks(x, y, width, height, net_color, bound_target, force_render);
         alpha_mask_specified = true;
-        gGL.flush();
-        gGL.blendFunc(LLRender::BF_DEST_ALPHA, LLRender::BF_ONE_MINUS_DEST_ALPHA);
     }
 
     gGL.color4fv( net_color.mV);
 
-    if( getInfo()->mWriteAllChannels )
+    LLRender::eBlendFactor src_factor = LLRender::BF_SOURCE_ALPHA;
+    LLRender::eBlendFactor dst_factor = LLRender::BF_ONE_MINUS_SOURCE_ALPHA;
+
+    if (alpha_mask_specified)
     {
-        gGL.flush();
-        gGL.setSceneBlendType(LLRender::BT_REPLACE);
+        src_factor = LLRender::BF_DEST_ALPHA;
+        dst_factor = LLRender::BF_ONE_MINUS_DEST_ALPHA;
     }
+
+    if (getInfo()->mWriteAllChannels)
+    {
+        src_factor = LLRender::BF_ONE;
+        dst_factor = LLRender::BF_ZERO;
+    }
+
+    gGL.flush();
+    LLGLBlendFunc blend_func(src_factor, dst_factor);
 
     if( (getInfo()->mLocalTexture != -1) && !getInfo()->mUseLocalTextureAlphaOnly )
     {
@@ -1188,14 +1196,6 @@ bool LLTexLayer::render(S32 x, S32 y, S32 width, S32 height, LLRenderTarget* bou
         gGL.color4fv( net_color.mV );
         gl_rect_2d_simple( width, height );
         gAlphaMaskProgram.setMinimumAlpha(0.004f);
-    }
-
-    if( alpha_mask_specified || getInfo()->mWriteAllChannels )
-    {
-        // Restore standard blend func value
-        gGL.flush();
-        gGL.setSceneBlendType(LLRender::BT_ALPHA);
-        stop_glerror();
     }
 
     if( !success )
@@ -1329,6 +1329,8 @@ void LLTexLayer::renderMorphMasks(S32 x, S32 y, S32 width, S32 height, const LLC
     gAlphaMaskProgram.setMinimumAlpha(0.f);
     gGL.setColorMask(false, true);
 
+    LLGLBlendFunc blend_func(LLRender::BT_REPLACE);
+
     LLTexLayerParamAlpha* first_param = *mParamAlphaList.begin();
     // Note: if the first param is a mulitply, multiply against the current buffer's alpha
     if( !first_param || !first_param->getMultiplyBlend() )
@@ -1337,7 +1339,6 @@ void LLTexLayer::renderMorphMasks(S32 x, S32 y, S32 width, S32 height, const LLC
 
         // Clear the alpha
         gGL.flush();
-        gGL.setSceneBlendType(LLRender::BT_REPLACE);
 
         gGL.color4f( 0.f, 0.f, 0.f, 0.f );
         gl_rect_2d_simple( width, height );

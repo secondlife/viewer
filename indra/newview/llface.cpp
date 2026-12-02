@@ -628,7 +628,7 @@ void LLFace::renderOneWireframe(const LLColor4 &color, F32 fogCfx, bool wirefram
 {
     if (bRenderHiddenSelections)
     {
-        gGL.blendFunc(LLRender::BF_SOURCE_COLOR, LLRender::BF_ONE);
+        LLGLBlendFunc blend_func(LLRender::BF_SOURCE_COLOR, LLRender::BF_ONE);
         LLGLDepthTest gls_depth(GL_TRUE, GL_FALSE, GL_GEQUAL);
         if (shader)
         {
@@ -646,7 +646,6 @@ void LLFace::renderOneWireframe(const LLColor4 &color, F32 fogCfx, bool wirefram
     }
 
     gGL.flush();
-    gGL.setSceneBlendType(LLRender::BT_ALPHA);
 
     gGL.diffuseColor4f(color.mV[VRED] * 2, color.mV[VGREEN] * 2, color.mV[VBLUE] * 2, color.mV[VALPHA]);
 

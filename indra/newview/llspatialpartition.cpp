@@ -1668,10 +1668,11 @@ void renderOctree(LLSpatialGroup* group)
 {
     //render solid object bounding box, color
     //coded by buffer usage and activity
-    gGL.setSceneBlendType(LLRender::BT_ADD_WITH_ALPHA);
     LLVector4 col;
     if (group->mBuilt > 0.f)
     {
+        LLGLBlendFunc blend_func(LLRender::BT_ADD_WITH_ALPHA);
+
         group->mBuilt -= 2.f * gFrameIntervalSeconds.value();
         col.setVec(0.1f,0.1f,1,0.1f);
 
@@ -1781,8 +1782,6 @@ void renderOctree(LLSpatialGroup* group)
     gGL.diffuseColor4fv(col.mV);
     LLVector4a fudge;
     fudge.splat(0.001f);
-
-    gGL.setSceneBlendType(LLRender::BT_ALPHA);
 
     {
         //draw opaque outline

@@ -53,6 +53,25 @@ private:
 
 //----------------------------------------------------------------------------
 
+class LLGLBlendFunc
+{
+public:
+    LLGLBlendFunc(LLRender::eBlendType type);
+    LLGLBlendFunc(LLRender::eBlendFactor sfactor, LLRender::eBlendFactor dfactor);
+    LLGLBlendFunc(LLRender::eBlendFactor color_sfactor, LLRender::eBlendFactor color_dfactor,
+                  LLRender::eBlendFactor alpha_sfactor, LLRender::eBlendFactor alpha_dfactor);
+
+    ~LLGLBlendFunc();
+
+private:
+    LLRender::eBlendFactor mPrevColorSFactor;
+    LLRender::eBlendFactor mPrevColorDFactor;
+    LLRender::eBlendFactor mPrevAlphaSFactor;
+    LLRender::eBlendFactor mPrevAlphaDFactor;
+};
+
+//----------------------------------------------------------------------------
+
 class LLGLSDefault
 {
 protected:

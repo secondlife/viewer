@@ -226,7 +226,7 @@ void LLDrawPoolWLSky::renderStarsDeferred(const LLVector3& camPosLocal) const
 
     LLGLSPipelineBlendSkyBox gls_sky(true, false);
 
-    gGL.setSceneBlendType(LLRender::BT_ADD_WITH_ALPHA);
+    LLGLBlendFunc blend_func(LLRender::BT_ADD_WITH_ALPHA);
 
     F32 star_alpha = LLEnvironment::instance().getCurrentSky()->getStarBrightness() / 500.0f;
 

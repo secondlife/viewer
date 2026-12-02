@@ -2986,6 +2986,39 @@ LLGLSPipelineBlendSkyBox::LLGLSPipelineBlendSkyBox(bool depth_test, bool depth_w
     gGL.setSceneBlendType(LLRender::BT_ALPHA);
 }
 
+LLGLBlendFunc::LLGLBlendFunc(LLRender::eBlendType type)
+: mPrevColorSFactor(gGL.mCurrBlendColorSFactor)
+, mPrevColorDFactor(gGL.mCurrBlendColorDFactor)
+, mPrevAlphaSFactor(gGL.mCurrBlendAlphaSFactor)
+, mPrevAlphaDFactor(gGL.mCurrBlendAlphaDFactor)
+{
+    gGL.setSceneBlendType(type);
+}
+
+LLGLBlendFunc::LLGLBlendFunc(LLRender::eBlendFactor sfactor, LLRender::eBlendFactor dfactor)
+: mPrevColorSFactor(gGL.mCurrBlendColorSFactor)
+, mPrevColorDFactor(gGL.mCurrBlendColorDFactor)
+, mPrevAlphaSFactor(gGL.mCurrBlendAlphaSFactor)
+, mPrevAlphaDFactor(gGL.mCurrBlendAlphaDFactor)
+{
+    gGL.blendFunc(sfactor, dfactor);
+}
+
+LLGLBlendFunc::LLGLBlendFunc(LLRender::eBlendFactor color_sfactor, LLRender::eBlendFactor color_dfactor,
+                             LLRender::eBlendFactor alpha_sfactor, LLRender::eBlendFactor alpha_dfactor)
+: mPrevColorSFactor(gGL.mCurrBlendColorSFactor)
+, mPrevColorDFactor(gGL.mCurrBlendColorDFactor)
+, mPrevAlphaSFactor(gGL.mCurrBlendAlphaSFactor)
+, mPrevAlphaDFactor(gGL.mCurrBlendAlphaDFactor)
+{
+    gGL.blendFunc(color_sfactor, color_dfactor, alpha_sfactor, alpha_dfactor);
+}
+
+LLGLBlendFunc::~LLGLBlendFunc()
+{
+    gGL.blendFunc(mPrevColorSFactor, mPrevColorDFactor, mPrevAlphaSFactor, mPrevAlphaDFactor);
+}
+
 #if LL_WINDOWS
 // Expose desired use of high-performance graphics processor to Optimus driver and to AMD driver
 // https://docs.nvidia.com/gameworks/content/technologies/desktop/optimus.htm

@@ -8184,7 +8184,7 @@ void LLPipeline::generateGlow(LLRenderTarget* src)
         {
             LLGLEnable blend_on(GL_BLEND);
 
-            gGL.setSceneBlendType(LLRender::BT_ADD_WITH_ALPHA);
+            LLGLBlendFunc blend_func(LLRender::BT_ADD_WITH_ALPHA);
 
             gGlowExtractProgram.bindTexture(LLShaderMgr::DIFFUSE_MAP, src);
 
@@ -9601,7 +9601,7 @@ void LLPipeline::renderDeferredLighting()
 
         if (local_light_count > 0 && (!gCubeSnapshot || probe_level > 0))
         {
-            gGL.setSceneBlendType(LLRender::BT_ADD);
+            LLGLBlendFunc blend_func(LLRender::BT_ADD);
             std::list<LLVector4>        fullscreen_lights;
             LLDrawable::drawable_list_t spot_lights;
             LLDrawable::drawable_list_t fullscreen_spot_lights;
@@ -9952,7 +9952,7 @@ void LLPipeline::doAtmospherics()
         }
 
         LLGLEnable blend(GL_BLEND);
-        gGL.blendFunc(LLRender::BF_ONE, LLRender::BF_SOURCE_ALPHA, LLRender::BF_ZERO, LLRender::BF_SOURCE_ALPHA);
+        LLGLBlendFunc blend_func(LLRender::BF_ONE, LLRender::BF_SOURCE_ALPHA, LLRender::BF_ZERO, LLRender::BF_SOURCE_ALPHA);
         gGL.setColorMask(true, true);
 
         // apply haze
@@ -9974,8 +9974,6 @@ void LLPipeline::doAtmospherics()
         mScreenTriangleVB->drawArrays(LLRender::TRIANGLES, 0, 3);
 
         unbindDeferredShader(haze_shader);
-
-        gGL.setSceneBlendType(LLRender::BT_ALPHA);
     }
 }
 
@@ -10016,7 +10014,7 @@ void LLPipeline::doWaterHaze()
         }
 
         LLGLEnable blend(GL_BLEND);
-        gGL.blendFunc(LLRender::BF_ONE, LLRender::BF_SOURCE_ALPHA, LLRender::BF_ZERO, LLRender::BF_SOURCE_ALPHA);
+        LLGLBlendFunc blend_func(LLRender::BF_ONE, LLRender::BF_SOURCE_ALPHA, LLRender::BF_ZERO, LLRender::BF_SOURCE_ALPHA);
 
         gGL.setColorMask(true, true);
 
@@ -10057,9 +10055,6 @@ void LLPipeline::doWaterHaze()
         }
 
         unbindDeferredShader(haze_shader);
-
-
-        gGL.setSceneBlendType(LLRender::BT_ALPHA);
     }
 }
 

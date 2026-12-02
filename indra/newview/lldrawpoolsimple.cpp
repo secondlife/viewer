@@ -52,7 +52,7 @@ void LLDrawPoolGlow::renderPostDeferred(S32 pass)
     /// Get rid of z-fighting with non-glow pass.
     LLGLEnable polyOffset(GL_POLYGON_OFFSET_FILL);
     glPolygonOffset(-1.0f, -1.0f);
-    gGL.setSceneBlendType(LLRender::BT_ADD);
+    LLGLBlendFunc blend_func(LLRender::BT_ADD);
 
     LLGLDepthTest depth(GL_TRUE, GL_FALSE);
     gGL.setColorMask(false, true);
@@ -67,7 +67,6 @@ void LLDrawPoolGlow::renderPostDeferred(S32 pass)
     pushRiggedBatches(LLRenderPass::PASS_GLOW_RIGGED, true, true);
 
     gGL.setColorMask(true, false);
-    gGL.setSceneBlendType(LLRender::BT_ALPHA);
 }
 
 LLDrawPoolSimple::LLDrawPoolSimple() :

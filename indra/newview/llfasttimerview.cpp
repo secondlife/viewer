@@ -618,7 +618,7 @@ void LLFastTimerView::exportCharts(const std::string& base, const std::string& t
         LLVector3 base_col(0, 0.7f, 0.f);
         LLVector3 cur_col(1.f, 0.f, 0.f);
 
-        gGL.setSceneBlendType(LLRender::BT_ADD);
+        LLGLBlendFunc blend_func(LLRender::BT_ADD);
 
         gGL.color3fv(base_col.mV);
         for (U32 i = 0; i < base_times.size(); ++i)

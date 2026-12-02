@@ -7339,7 +7339,7 @@ void LLSelectNode::renderOneSilhouette(const LLColor4 &color)
         if (LLSelectMgr::sRenderHiddenSelections) // && gFloaterTools && gFloaterTools->getVisible())
         {
             gGL.flush();
-            gGL.blendFunc(LLRender::BF_SOURCE_COLOR, LLRender::BF_ONE);
+            LLGLBlendFunc blend_func(LLRender::BF_SOURCE_COLOR, LLRender::BF_ONE);
 
             LLGLDepthTest gls_depth(GL_TRUE, GL_FALSE, GL_GEQUAL);
             gGL.flush();
@@ -7362,7 +7362,6 @@ void LLSelectNode::renderOneSilhouette(const LLColor4 &color)
         }
 
         gGL.flush();
-        gGL.setSceneBlendType(LLRender::BT_ALPHA);
         gGL.begin(LLRender::TRIANGLES);
         {
             for(S32 i = 0; i < mSilhouetteVertices.size(); i+=2)

@@ -278,14 +278,14 @@ bool LLTexLayerParamAlpha::render(S32 x, S32 y, S32 width, S32 height)
 
     LLTexLayerParamAlphaInfo *info = (LLTexLayerParamAlphaInfo *)getInfo();
     gGL.flush();
+    LLRender::eBlendType blend_type = LLRender::BT_ADD; // Addition: approximates a max() function
+
     if (info->mMultiplyBlend)
     {
-        gGL.blendFunc(LLRender::BF_DEST_ALPHA, LLRender::BF_ZERO); // Multiplication: approximates a min() function
+        blend_type = LLRender::BT_MULT_ALPHA; // Multiplication: approximates a min() function
     }
-    else
-    {
-        gGL.setSceneBlendType(LLRender::BT_ADD);  // Addition: approximates a max() function
-    }
+
+    LLGLBlendFunc blend_func(blend_type);
 
     if (!info->mStaticImageFileName.empty() && !mStaticImageInvalid)
     {
