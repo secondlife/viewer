@@ -161,6 +161,9 @@ private:
     // outstanding; the handle tells it whether the channel still exists.
     static void voiceCallCapCoro(std::string url, LLUUID session_id, LLHandle<LLVoiceChannel> channel_handle);
 
+    // Joins the voice module's non-spatial channel, on first join and on retries.
+    void joinNonSpatialChannel(const LLSD& channel_info);
+
     U32 mRetries;
     bool mIsRetrying;
     bool mIsP2P;

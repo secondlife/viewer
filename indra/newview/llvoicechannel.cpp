@@ -457,9 +457,7 @@ void LLVoiceChannelGroup::activate()
     if (callStarted())
     {
         // we have the channel info, just need to use it now
-        LLVoiceClient::getInstance()->setNonSpatialChannel(mChannelInfo,
-                                                           mIsP2P && (mCallDirection == OUTGOING_CALL),
-                                                           mIsP2P);
+        joinNonSpatialChannel(mChannelInfo);
 
         if (mIsP2P)
         {
@@ -533,10 +531,16 @@ void LLVoiceChannelGroup::setChannelInfo(const LLSD& channelInfo)
     else if ( mIsRetrying )
     {
         // we have the channel info, just need to use it now
-        LLVoiceClient::getInstance()->setNonSpatialChannel(channelInfo,
-                                                           mCallDirection == OUTGOING_CALL,
-                                                           mIsP2P);
+        joinNonSpatialChannel(channelInfo);
     }
+}
+
+void LLVoiceChannelGroup::joinNonSpatialChannel(const LLSD& channel_info)
+{
+    // Outgoing P2P-over-ad-hoc calls wait for the other party to join before
+    // reporting STATUS_JOINED, and hang up when they leave; group calls do neither.
+    bool outgoing_p2p = mIsP2P && (mCallDirection == OUTGOING_CALL);
+    LLVoiceClient::getInstance()->setNonSpatialChannel(channel_info, outgoing_p2p, mIsP2P);
 }
 
 void LLVoiceChannelGroup::handleStatusChange(EStatusType type)
@@ -710,12 +714,8 @@ void LLVoiceChannelProximal::activate()
 {
     if (callStarted()) return;
 
-    if((LLVoiceChannel::sCurrentVoiceChannel != this) && (LLVoiceChannel::getState() == STATE_CONNECTED))
-    {
-        // we're connected to a non-spatial channel, so disconnect.
-        LLVoiceClient::getInstance()->leaveNonSpatialChannel();
-    }
-
+    // LLVoiceChannel::activate() deactivates the previous channel, which leaves
+    // any non-spatial channel it was in.
     LLVoiceClient::getInstance()->activateSpatialChannel(true);
     LLVoiceChannel::activate();
 }

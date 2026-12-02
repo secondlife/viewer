@@ -995,12 +995,49 @@ TEST_F(VoiceChannelGroupTest, ChannelInfoWhileRetryingRejoinsChannel)
     const LLSD           new_info = makeChannelInfo("retry");
     channel->handleError(LLVoiceClientStatusObserver::ERROR_NOT_AVAILABLE);
 
-    // (Unlike activate(), the retry asks to be notified on first join even
-    // for a group call; that isn't checked here.)
-    EXPECT_CALL(*gVoiceClient, setNonSpatialChannel(new_info, _, false));
+    // Joins the same way as the first time: a group call reports JOINED as
+    // soon as we're in, rather than waiting for someone else to join.
+    EXPECT_CALL(*gVoiceClient, setNonSpatialChannel(new_info, false, false));
     channel->setChannelInfo(new_info);
 
     EXPECT_EQ(LLVoiceChannel::STATE_CALL_STARTED, channel->getState());
+}
+
+TEST_F(VoiceChannelGroupTest, OutgoingP2PAdHocRetryRejoinsLikeFirstJoin)
+{
+    LLVoiceChannelGroup* channel  = makeStartedGroup(true);
+    const LLSD           new_info = makeChannelInfo("retry");
+    channel->handleError(LLVoiceClientStatusObserver::ERROR_NOT_AVAILABLE);
+
+    EXPECT_CALL(*gVoiceClient, setNonSpatialChannel(new_info, true, true));
+    channel->setChannelInfo(new_info);
+}
+
+TEST_F(VoiceChannelGroupTest, IncomingP2PAdHocRetryRejoinsLikeFirstJoin)
+{
+    LLVoiceChannelGroup* channel = makeReadyGroup(true);
+    channel->setCallDirection(LLVoiceChannel::INCOMING_CALL);
+    channel->activate();
+    const LLSD new_info = makeChannelInfo("retry");
+    channel->handleError(LLVoiceClientStatusObserver::ERROR_NOT_AVAILABLE);
+
+    EXPECT_CALL(*gVoiceClient, setNonSpatialChannel(new_info, false, true));
+    channel->setChannelInfo(new_info);
+}
+
+TEST_F(VoiceChannelGroupTest, SwitchingToProximalLeavesNonSpatialChannelOnce)
+{
+    LLVoiceChannelGroup* channel = makeStartedGroup();
+    channel->handleStatusChange(LLVoiceClientStatusObserver::STATUS_JOINED);
+    ASSERT_EQ(LLVoiceChannel::STATE_CONNECTED, channel->getState());
+
+    EXPECT_CALL(*gVoiceClient, leaveNonSpatialChannel()).Times(1);
+    EXPECT_CALL(*gVoiceClient, activateSpatialChannel(true));
+    mProximal->activate();
+
+    EXPECT_EQ(LLVoiceChannel::STATE_HUNG_UP, channel->getState());
+    EXPECT_EQ(mProximal, LLVoiceChannel::getCurrentVoiceChannel());
+    EXPECT_TRUE(mProximal->callStarted());
 }
 
 TEST_F(VoiceChannelGroupTest, ChannelInfoWhenNotRetryingOnlyReplacesInfo)
@@ -1303,7 +1340,7 @@ TEST_F(VoiceChannelGroupRequestTest, NotAvailableRetryRequestsNewChannelInfo)
     EXPECT_EQ(session_id, retry->mBody["session-id"].asUUID());
 
     const LLSD new_info = makeChannelInfo("new channel");
-    EXPECT_CALL(*gVoiceClient, setNonSpatialChannel(new_info, _, false));
+    EXPECT_CALL(*gVoiceClient, setNonSpatialChannel(new_info, false, false));
     respond(retry, 200, credentials(new_info));
 
     EXPECT_EQ(LLVoiceChannel::STATE_CALL_STARTED, channel->getState());
