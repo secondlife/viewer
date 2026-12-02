@@ -1207,6 +1207,7 @@ Oryx Tempel
 Overseer333
     secondlife/viewer-p#791
     secondlife/viewer-p#792
+    secondlife/viewer-p#793
 PanteraPolnocy
 	SL-18891
 	SL-18904
