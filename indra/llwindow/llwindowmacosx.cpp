@@ -2154,7 +2154,7 @@ struct HidDevice
 // - hid_axes: hu_AddElement()'s count (hu_device_t::axis), which ndof_init_first()
 //   can be told to match via NDOF_Device::axes_count
 // - ndof_axes: ndof_init()'s count of usable axes, which it reports in
-//   NDOF_Device::axes_count once a device is open (callers cap it at 6)
+//   NDOF_Device::axes_count once a device is open (callers cap it at 6, as ndof_init() does)
 // The viewer uses them to tell apart the interfaces of a device that share the
 // same names, e.g. the SpaceMouse, mouse and keyboard of a Universal Receiver.
 static void count_axes( CFTypeRef elements, long& hid_axes, long& ndof_axes )
@@ -2259,7 +2259,10 @@ static void populate_device_info( io_object_t io_obj_p, CFDictionaryRef device_d
     // (hu_BuildDevice()), and so must we: get_devices() mirrors its filter.
     long ndof_axes = 0;
     count_axes( CFDictionaryGetValue( device_dic, CFSTR( kIOHIDElementKey ) ), devicep->mAxis, ndof_axes );
-    devicep->mNdofAxes = std::min( ndof_axes, 6L ); // NDOF_MAX_AXES_COUNT
+    // ndof_init() stops counting at NDOF_MAX_AXES_COUNT, which is 6 in the macOS
+    // libndofdev (3p-libndofdev).  Not 8: that is open-libndofdev's value, the
+    // ndofdev_external.h of the Linux build.
+    devicep->mNdofAxes = std::min( ndof_axes, 6L );
 
     if ( KERN_SUCCESS == rc )
     {
@@ -2450,6 +2453,10 @@ bool LLWindowMacOSX::getInputDevices(U32 device_type_filter,
         std::list<HidDevice> device_list;
 
         get_devices(device_list, io_iter);
+
+        // get_devices() released each device; the iterator is ours to release too
+        IOObjectRelease( io_iter );
+        io_iter = 0;
 
         std::list<HidDevice>::iterator iter;
 
