@@ -76,6 +76,7 @@ class LLAppViewerStub final : public LLAppViewer
 {
 protected:
     std::string generateSerialNumber() override { return std::string(); }
+    bool restoreErrorTrap() override { return true; }
 };
 
 std::unique_ptr<LLAppViewerStub> sAppViewerStub;
