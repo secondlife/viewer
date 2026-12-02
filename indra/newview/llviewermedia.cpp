@@ -2205,6 +2205,15 @@ static const S32 DEFAULT_EMBEDDED_BROWSER_HEIGHT = 1024;
 static const F64 EMBEDDED_BROWSER_HALF_SIZE_DELAY = 10.0;
 static const S32 EMBEDDED_BROWSER_HALF_SIZE_MIN = 256;
 
+// Mirrors MIN_UI_SCALE/MAX_UI_SCALE in llviewerwindow.cpp: the page zoom applied to
+// embedded-browser content ultimately comes from UIScaleFactor (via
+// LLMediaCtrl::ensureMediaSourceExists()'s setPageZoomFactor() call), which isn't
+// guaranteed clamped at every point it can be set from (e.g. the Debug Settings
+// floater) the way the UI scale slider itself is. Clamp here too so a stray extreme
+// UIScaleFactor can't blow up embedded web content unbounded.
+static const F64 EMBEDDED_BROWSER_MIN_ZOOM = 0.75;
+static const F64 EMBEDDED_BROWSER_MAX_ZOOM = 7.0;
+
 // LLImageGL::setSize() requires power-of-two dimensions; the embedded browser's pixel
 // buffer is sized to the media's actual (non-power-of-two) dimensions, so the GL texture
 // backing it must be padded up to the next power of two, the same way the CEF plugin's
@@ -2828,7 +2837,7 @@ void LLViewerMediaImpl::getEmbeddedBrowserSize(S32& width, S32& height, F64& zoo
 {
     width = (mMediaWidth > 0) ? mMediaWidth : DEFAULT_EMBEDDED_BROWSER_WIDTH;
     height = (mMediaHeight > 0) ? mMediaHeight : DEFAULT_EMBEDDED_BROWSER_HEIGHT;
-    zoom = mZoomFactor;
+    zoom = llclamp(mZoomFactor, EMBEDDED_BROWSER_MIN_ZOOM, EMBEDDED_BROWSER_MAX_ZOOM);
     if (mEmbeddedBrowserHalfSize && width >= EMBEDDED_BROWSER_HALF_SIZE_MIN && height >= EMBEDDED_BROWSER_HALF_SIZE_MIN)
     {
         // Half the pixels each way at half the page zoom: the page keeps the same CSS
