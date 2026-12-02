@@ -83,7 +83,12 @@ LLVoiceChannel::~LLVoiceChannel()
     }
     LLVoiceClient::removeObserver(this);
 
-    sVoiceChannelMap.erase(mSessionID);
+    // a duplicate channel was never registered, so must not unregister the original
+    voice_channel_map_t::iterator found_it = sVoiceChannelMap.find(mSessionID);
+    if (found_it != sVoiceChannelMap.end() && found_it->second == this)
+    {
+        sVoiceChannelMap.erase(found_it);
+    }
 }
 
 void LLVoiceChannel::setChannelInfo(const LLSD &channelInfo)
@@ -303,7 +308,11 @@ LLVoiceChannel* LLVoiceChannel::getCurrentVoiceChannel()
 
 void LLVoiceChannel::updateSessionID(const LLUUID& new_session_id)
 {
-    sVoiceChannelMap.erase(sVoiceChannelMap.find(mSessionID));
+    voice_channel_map_t::iterator found_it = sVoiceChannelMap.find(mSessionID);
+    if (found_it != sVoiceChannelMap.end() && found_it->second == this)
+    {
+        sVoiceChannelMap.erase(found_it);
+    }
     mSessionID = new_session_id;
     sVoiceChannelMap.insert(std::make_pair(mSessionID, this));
 }
@@ -364,7 +373,9 @@ void LLVoiceChannel::suspend()
         sSuspendedVoiceChannel = sCurrentVoiceChannel;
         sSuspended = true;
 
-        sCurrentVoiceChannelChangedSignal(sSuspendedVoiceChannel->mSessionID);
+        // there may be no current channel, e.g. if it was destroyed;
+        // resume() then falls back to the proximal channel
+        sCurrentVoiceChannelChangedSignal(sSuspendedVoiceChannel ? sSuspendedVoiceChannel->mSessionID : LLUUID::null);
     }
 }
 

@@ -356,11 +356,7 @@ TEST_F(VoiceChannelTest, DuplicateSessionIDKeepsFirstChannelRegistered)
     EXPECT_EQ(first, LLVoiceChannel::getChannelByID(session_id));
 }
 
-// DISABLED: fails.  ~LLVoiceChannel() erases its session id from the channel
-// map without checking the entry is its own, so destroying the orphaned
-// duplicate unregisters the first channel, and getChannelByID() then can't
-// find it (e.g. voiceCallCapCoro() drops the ChatSessionRequest reply).
-TEST_F(VoiceChannelTest, DISABLED_DestroyingDuplicateChannelKeepsFirstChannelRegistered)
+TEST_F(VoiceChannelTest, DestroyingDuplicateChannelKeepsFirstChannelRegistered)
 {
     const LLUUID    session_id = LLUUID::generateNewID();
     LLVoiceChannel* first      = makeChannel(session_id);
@@ -369,6 +365,34 @@ TEST_F(VoiceChannelTest, DISABLED_DestroyingDuplicateChannelKeepsFirstChannelReg
     destroy(duplicate);
 
     EXPECT_EQ(first, LLVoiceChannel::getChannelByID(session_id));
+}
+
+TEST_F(VoiceChannelTest, UpdatingDuplicateChannelSessionIDKeepsFirstChannelRegistered)
+{
+    const LLUUID    session_id = LLUUID::generateNewID();
+    const LLUUID    new_id     = LLUUID::generateNewID();
+    LLVoiceChannel* first      = makeChannel(session_id);
+    LLVoiceChannel* duplicate  = makeChannel(session_id);
+
+    duplicate->updateSessionID(new_id);
+
+    EXPECT_EQ(first, LLVoiceChannel::getChannelByID(session_id));
+    EXPECT_EQ(duplicate, LLVoiceChannel::getChannelByID(new_id));
+}
+
+TEST_F(VoiceChannelTest, UpdateSessionIDOfUnregisteredChannelRegistersIt)
+{
+    const LLUUID    session_id = LLUUID::generateNewID();
+    const LLUUID    new_id     = LLUUID::generateNewID();
+    LLVoiceChannel* first      = makeChannel(session_id);
+    LLVoiceChannel* duplicate  = makeChannel(session_id);
+    destroy(first);
+    ASSERT_EQ(nullptr, LLVoiceChannel::getChannelByID(session_id));
+
+    // The duplicate's id isn't in the map at all.
+    duplicate->updateSessionID(new_id);
+
+    EXPECT_EQ(duplicate, LLVoiceChannel::getChannelByID(new_id));
 }
 
 TEST_F(VoiceChannelTest, UpdateSessionIDMovesRegistration)
@@ -741,6 +765,28 @@ TEST_F(VoiceChannelTest, SuspendRemembersCurrentChannelAndSignals)
     // A second suspend does nothing.
     LLVoiceChannel::suspend();
     EXPECT_EQ(1u, changed.sessions().size());
+}
+
+TEST_F(VoiceChannelTest, SuspendWithNoCurrentChannel)
+{
+    LLVoiceChannel* channel = makeReadyChannel();
+    channel->activate();
+    destroy(channel);
+    ASSERT_EQ(nullptr, LLVoiceChannel::getCurrentVoiceChannel());
+    ChannelChangedRecorder changed;
+
+    LLVoiceChannel::suspend();
+
+    EXPECT_TRUE(LLVoiceChannel::isSuspended());
+    EXPECT_EQ(nullptr, VoiceChannelStatics::suspendedChannel());
+    EXPECT_EQ(std::vector<LLUUID>{ LLUUID::null }, changed.sessions());
+
+    // Resuming falls back to the proximal channel.
+    EXPECT_CALL(*gVoiceClient, activateSpatialChannel(true));
+    LLVoiceChannel::resume();
+
+    EXPECT_EQ(mProximal, LLVoiceChannel::getCurrentVoiceChannel());
+    EXPECT_TRUE(mProximal->callStarted());
 }
 
 TEST_F(VoiceChannelTest, ResumeRestartsSuspendedCall)
