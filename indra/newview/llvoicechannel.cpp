@@ -500,7 +500,7 @@ void LLVoiceChannelGroup::requestChannelInfo()
         std::string url = region->getCapability("ChatSessionRequest");
 
         LLCoros::instance().launch("LLVoiceChannelGroup::voiceCallCapCoro",
-            boost::bind(&LLVoiceChannelGroup::voiceCallCapCoro, this, url));
+            boost::bind(&LLVoiceChannelGroup::voiceCallCapCoro, url, mSessionID, getHandle()));
     }
 }
 
@@ -623,7 +623,8 @@ void LLVoiceChannelGroup::setState(EState state)
     }
 }
 
-void LLVoiceChannelGroup::voiceCallCapCoro(std::string url)
+//static
+void LLVoiceChannelGroup::voiceCallCapCoro(std::string url, LLUUID session_id, LLHandle<LLVoiceChannel> channel_handle)
 {
     LLCore::HttpRequest::policy_t httpPolicy(LLCore::HttpRequest::DEFAULT_POLICY_ID);
     LLCoreHttpUtil::HttpCoroutineAdapter::ptr_t
@@ -632,7 +633,7 @@ void LLVoiceChannelGroup::voiceCallCapCoro(std::string url)
 
     LLSD postData;
     postData["method"] = "call";
-    postData["session-id"] = mSessionID;
+    postData["session-id"] = session_id;
     LLSD altParams;
     std::string  preferred_voice_server_type = gSavedSettings.getString("VoiceServerType");
     if (preferred_voice_server_type.empty())
@@ -651,10 +652,11 @@ void LLVoiceChannelGroup::voiceCallCapCoro(std::string url)
     LLSD httpResults = result[LLCoreHttpUtil::HttpCoroutineAdapter::HTTP_RESULTS];
     LLCore::HttpStatus status = LLCoreHttpUtil::HttpCoroutineAdapter::getStatusFromLLSD(httpResults);
 
-    LLVoiceChannel* channelp = LLVoiceChannel::getChannelByID(mSessionID);
+    // the channel may have been destroyed while we were suspended
+    LLVoiceChannel* channelp = channel_handle.get();
     if (!channelp)
     {
-        LL_WARNS("Voice") << "Unable to retrieve channel with Id = " << mSessionID << LL_ENDL;
+        LL_WARNS("Voice") << "Voice channel for session " << session_id << " is gone; dropping its ChatSessionRequest reply" << LL_ENDL;
         return;
     }
 

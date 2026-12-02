@@ -34,7 +34,7 @@
 
 class LLPanel;
 
-class LLVoiceChannel : public LLVoiceClientStatusObserver
+class LLVoiceChannel : public LLVoiceClientStatusObserver, public LLHandleProvider<LLVoiceChannel>
 {
 public:
     typedef enum e_voice_channel_state
@@ -157,7 +157,9 @@ protected:
     void setState(EState state) override;
 
 private:
-    void voiceCallCapCoro(std::string url);
+    // Static, since the channel may be destroyed while the request is
+    // outstanding; the handle tells it whether the channel still exists.
+    static void voiceCallCapCoro(std::string url, LLUUID session_id, LLHandle<LLVoiceChannel> channel_handle);
 
     U32 mRetries;
     bool mIsRetrying;

@@ -1309,6 +1309,57 @@ TEST_F(VoiceChannelGroupRequestTest, NotAvailableRetryRequestsNewChannelInfo)
     EXPECT_EQ(LLVoiceChannel::STATE_CALL_STARTED, channel->getState());
 }
 
+TEST_F(VoiceChannelGroupRequestTest, ReplyForDestroyedChannelIsDropped)
+{
+    const LLUUID         session_id = LLUUID::generateNewID();
+    LLVoiceChannelGroup* channel    = makeRequestingGroup(session_id);
+    std::shared_ptr<HttpPost> post  = lastPost();
+    destroy(channel);
+
+    EXPECT_CALL(*gVoiceClient, setNonSpatialChannel(_, _, _)).Times(0);
+    EXPECT_CALL(*gViewer, notify(_, _)).Times(0);
+    respond(post, 200, credentials(makeChannelInfo(session_id.asString())));
+}
+
+TEST_F(VoiceChannelGroupRequestTest, ErrorReplyForDestroyedChannelIsDropped)
+{
+    LLVoiceChannelGroup*      channel = makeRequestingGroup();
+    std::shared_ptr<HttpPost> post    = lastPost();
+    destroy(channel);
+
+    EXPECT_CALL(*gViewer, notify(_, _)).Times(0);
+    respond(post, 403);
+}
+
+TEST_F(VoiceChannelGroupRequestTest, ReplyForDestroyedChannelIsNotGivenToNewChannelForSameSession)
+{
+    const LLUUID              session_id = LLUUID::generateNewID();
+    LLVoiceChannelGroup*      channel    = makeRequestingGroup(session_id);
+    std::shared_ptr<HttpPost> post       = lastPost();
+    destroy(channel);
+    LLVoiceChannelGroup* replacement = makeGroup(false, session_id);
+
+    respond(post, 200, credentials(makeChannelInfo(session_id.asString())));
+
+    EXPECT_EQ(LLVoiceChannel::STATE_NO_CHANNEL_INFO, replacement->getState());
+}
+
+TEST_F(VoiceChannelGroupRequestTest, ReplyReachesChannelWhoseSessionIDChanged)
+{
+    // Ad-hoc sessions can get a new id from the server while the request is out.
+    const LLUUID         old_id  = LLUUID::generateNewID();
+    const LLUUID         new_id  = LLUUID::generateNewID();
+    LLVoiceChannelGroup* channel = makeRequestingGroup(old_id);
+    EXPECT_EQ(old_id, lastPost()->mBody["session-id"].asUUID());
+    channel->updateSessionID(new_id);
+
+    const LLSD info = makeChannelInfo("adhoc");
+    EXPECT_CALL(*gVoiceClient, setNonSpatialChannel(info, _, _));
+    respond(lastPost(), 200, credentials(info));
+
+    EXPECT_EQ(LLVoiceChannel::STATE_CALL_STARTED, channel->getState());
+}
+
 TEST_F(VoiceChannelGroupRequestTest, P2PChannelDoesNotRequestChannelInfo)
 {
     StrictMock<MockOutgoingCall> outgoing;
