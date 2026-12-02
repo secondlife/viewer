@@ -34,6 +34,7 @@
 #include "llsdutil.h"
 #include "llviewercontrol.h"
 #include "llvoicechannel.h"
+#include "workqueue.h"
 
 #include <memory>
 #include <vector>
@@ -174,16 +175,22 @@ public:
         // (the post itself goes to the stub adapter), which needs the
         // service's request queue.  Its worker thread is never started.
         LLCore::HttpRequest::createService();
+
+        // The viewer's gMainloopWork, which coroutines post work back to;
+        // pumpCoroutines() runs it.
+        mMainloopWork = std::make_unique<LL::WorkQueue>("mainloop");
     }
 
     void TearDown() override
     {
+        mMainloopWork.reset();
         LLCore::HttpRequest::destroyService();
         mApp.reset();
     }
 
 private:
-    std::unique_ptr<RunningApp> mApp;
+    std::unique_ptr<RunningApp>    mApp;
+    std::unique_ptr<LL::WorkQueue> mMainloopWork;
 };
 
 testing::Environment* const sEnvironment = testing::AddGlobalTestEnvironment(new VoiceChannelEnvironment);
@@ -1291,6 +1298,23 @@ TEST_F(VoiceChannelGroupRequestTest, CredentialsInReplyStartCall)
 
     EXPECT_EQ(LLVoiceChannel::STATE_CALL_STARTED, channel->getState());
     EXPECT_EQ(channel, LLVoiceChannel::getCurrentVoiceChannel());
+}
+
+TEST_F(VoiceChannelGroupRequestTest, CredentialsInReplyStartP2PAdHocCall)
+{
+    // WebRTC P2P calls are ad-hoc group channels, so get their credentials
+    // this way; the stubs check the call is started on the main coroutine.
+    const LLUUID         session_id = LLUUID::generateNewID();
+    const LLSD           info       = makeChannelInfo(session_id.asString());
+    LLVoiceChannelGroup* channel    = makeGroup(true, session_id);
+    channel->activate();
+    pumpCoroutines();
+
+    EXPECT_CALL(*gVoiceClient, setNonSpatialChannel(info, true, true));
+    EXPECT_CALL(*gViewer, addSpeakersToRecent(session_id));
+    respond(lastPost(), 200, credentials(info));
+
+    EXPECT_EQ(LLVoiceChannel::STATE_CALL_STARTED, channel->getState());
 }
 
 TEST_F(VoiceChannelGroupRequestTest, ForbiddenReplyNotifiesVoiceNotAllowed)

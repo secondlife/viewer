@@ -44,6 +44,7 @@
 #include "llvoiceclient.h"
 #include "llwind.h"
 #include "lleventcoro.h"
+#include "workqueue.h"
 
 namespace llvoicechannel_test
 {
@@ -54,6 +55,17 @@ namespace llvoicechannel_test
 }
 
 using namespace llvoicechannel_test;
+
+namespace
+{
+    // In the viewer these lock LLMutexes, which assert if locked from a
+    // coroutine (e.g. from voiceCallCapCoro()), so check every call is made
+    // on the main coroutine.
+    void expectMainCoro(const char* function)
+    {
+        EXPECT_TRUE(LLCoros::on_main_coro()) << function << " called from a coroutine";
+    }
+}
 
 //
 // Settings
@@ -90,13 +102,26 @@ bool LLVoiceClient::isCurrentChannel(const LLSD& info) { return gVoiceClient->is
 bool LLVoiceClient::inProximalChannel() { return gVoiceClient->inProximalChannel(); }
 void LLVoiceClient::setNonSpatialChannel(const LLSD& info, bool notify_on_first_join, bool hangup_on_last_leave)
 {
+    expectMainCoro("LLVoiceClient::setNonSpatialChannel");
     gVoiceClient->setNonSpatialChannel(info, notify_on_first_join, hangup_on_last_leave);
 }
-void LLVoiceClient::leaveNonSpatialChannel() { gVoiceClient->leaveNonSpatialChannel(); }
-void LLVoiceClient::activateSpatialChannel(bool activate) { gVoiceClient->activateSpatialChannel(activate); }
+void LLVoiceClient::leaveNonSpatialChannel()
+{
+    expectMainCoro("LLVoiceClient::leaveNonSpatialChannel");
+    gVoiceClient->leaveNonSpatialChannel();
+}
+void LLVoiceClient::activateSpatialChannel(bool activate)
+{
+    expectMainCoro("LLVoiceClient::activateSpatialChannel");
+    gVoiceClient->activateSpatialChannel(activate);
+}
 bool LLVoiceClient::voiceEnabled() { return gVoiceClient->voiceEnabled(); }
 bool LLVoiceClient::isVoiceWorking() const { return gVoiceClient->isVoiceWorking(); }
-void LLVoiceClient::setUserPTTState(bool ptt) { gVoiceClient->setUserPTTState(ptt); }
+void LLVoiceClient::setUserPTTState(bool ptt)
+{
+    expectMainCoro("LLVoiceClient::setUserPTTState");
+    gVoiceClient->setUserPTTState(ptt);
+}
 bool LLVoiceClient::getUserPTTState() { return gVoiceClient->getUserPTTState(); }
 bool LLVoiceClient::getPTTIsToggle() { return gVoiceClient->getPTTIsToggle(); }
 void LLVoiceClient::inputUserControlState(bool down) { gVoiceClient->inputUserControlState(down); }
@@ -138,6 +163,7 @@ void NotificationPriorityValues::declareValues() {}
 
 LLNotificationPtr LLNotificationsUtil::add(const std::string& name, const LLSD& substitutions)
 {
+    expectMainCoro("LLNotificationsUtil::add");
     gViewer->notify(name, substitutions);
     return std::make_shared<LLNotification>(LLNotification::Params().name(name));
 }
@@ -155,6 +181,7 @@ void LLIMMgr::addMessage(const LLUUID& session_id, const LLUUID& target_id, cons
                          bool, const std::string&, EInstantMessage, U32, const LLUUID&, const LLVector3&, bool, U32, LLUUID,
                          std::string_view, const LLSD&)
 {
+    expectMainCoro("LLIMMgr::addMessage");
     gViewer->imAddMessage(session_id, target_id, from, msg);
 }
 
@@ -162,7 +189,11 @@ LLIMModel::LLIMModel() {}
 
 LLIMModel::LLIMSession* LLIMModel::findIMSession(const LLUUID& session_id) const { return gViewer->findIMSession(session_id); }
 
-void LLIMModel::addSpeakersToRecent(const LLUUID& session_id) { gViewer->addSpeakersToRecent(session_id); }
+void LLIMModel::addSpeakersToRecent(const LLUUID& session_id)
+{
+    expectMainCoro("LLIMModel::addSpeakersToRecent");
+    gViewer->addSpeakersToRecent(session_id);
+}
 
 LLIMModel::LLIMSession::LLIMSession(const LLUUID& session_id, const std::string& name, const EInstantMessage& type,
                                     const LLUUID& other_participant_id, const LLSD&, const uuid_vec_t& ids, bool has_offline_msg) :
@@ -197,6 +228,7 @@ bool LLIMModel::LLIMSession::isOutgoingAdHoc() const { return IM_SESSION_CONFERE
 //
 bool LLRecentPeople::add(const LLUUID& id, const LLSD&)
 {
+    expectMainCoro("LLRecentPeople::add");
     gViewer->addRecentPerson(id);
     return true;
 }
@@ -263,9 +295,16 @@ std::vector<std::shared_ptr<HttpPost>> llvoicechannel_test::gHttpPosts;
 
 void llvoicechannel_test::pumpCoroutines()
 {
+    // Each suspend lets every ready coroutine run up to its next suspend, and
+    // the main loop work queue then runs what they posted to it.
+    LL::WorkQueue::ptr_t main_queue = LL::WorkQueue::getInstance("mainloop");
     for (int i = 0; i < 4; ++i)
     {
         llcoro::suspend();
+        if (main_queue)
+        {
+            main_queue->runPending();
+        }
     }
 }
 

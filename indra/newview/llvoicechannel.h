@@ -159,7 +159,10 @@ protected:
 private:
     // Static, since the channel may be destroyed while the request is
     // outstanding; the handle tells it whether the channel still exists.
+    // The coroutine only makes the request; the reply is handled on the main
+    // loop by handleVoiceCallCapResult().
     static void voiceCallCapCoro(std::string url, LLUUID session_id, LLHandle<LLVoiceChannel> channel_handle);
+    static void handleVoiceCallCapResult(const LLUUID& session_id, LLHandle<LLVoiceChannel> channel_handle, LLSD result);
 
     // Joins the voice module's non-spatial channel, on first join and on retries.
     void joinNonSpatialChannel(const LLSD& channel_info);

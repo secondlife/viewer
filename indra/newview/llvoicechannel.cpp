@@ -37,6 +37,7 @@
 #include "llviewerregion.h"
 #include "llvoicechannel.h"
 #include "llcorehttputil.h"
+#include "workqueue.h"
 
 LLVoiceChannel::voice_channel_map_t LLVoiceChannel::sVoiceChannelMap;
 LLVoiceChannel* LLVoiceChannel::sCurrentVoiceChannel = NULL;
@@ -653,10 +654,26 @@ void LLVoiceChannelGroup::voiceCallCapCoro(std::string url, LLUUID session_id, L
 
     LLSD result = httpAdapter->postAndSuspend(httpRequest, url, postData);
 
+    // Act on the reply on the main coroutine: the channel drives the voice
+    // module, notifications and UI, which use LLMutex, and LLMutex mustn't be
+    // locked from a coroutine.
+    LL::WorkQueue::ptr_t main_queue = LL::WorkQueue::getInstance("mainloop");
+    if (!main_queue)
+    {
+        LL_WARNS("Voice") << "No main loop work queue (quitting?); dropping ChatSessionRequest reply for session " << session_id << LL_ENDL;
+        return;
+    }
+    main_queue->post([session_id, channel_handle, result]()
+                     { handleVoiceCallCapResult(session_id, channel_handle, result); });
+}
+
+//static
+void LLVoiceChannelGroup::handleVoiceCallCapResult(const LLUUID& session_id, LLHandle<LLVoiceChannel> channel_handle, LLSD result)
+{
     LLSD httpResults = result[LLCoreHttpUtil::HttpCoroutineAdapter::HTTP_RESULTS];
     LLCore::HttpStatus status = LLCoreHttpUtil::HttpCoroutineAdapter::getStatusFromLLSD(httpResults);
 
-    // the channel may have been destroyed while we were suspended
+    // the channel may have been destroyed while the request was outstanding
     LLVoiceChannel* channelp = channel_handle.get();
     if (!channelp)
     {
@@ -688,10 +705,10 @@ void LLVoiceChannelGroup::voiceCallCapCoro(std::string url, LLUUID session_id, L
     LLSD::map_const_iterator iter;
     for (iter = result.beginMap(); iter != result.endMap(); ++iter)
     {
-        LL_DEBUGS("Voice") << "LLVoiceChannelGroup::voiceCallCapCoro got "
+        LL_DEBUGS("Voice") << "LLVoiceChannelGroup::handleVoiceCallCapResult got "
             << iter->first << LL_ENDL;
     }
-    LL_INFOS("Voice") << "LLVoiceChannelGroup::voiceCallCapCoro got " << result << LL_ENDL;
+    LL_INFOS("Voice") << "LLVoiceChannelGroup::handleVoiceCallCapResult got " << result << LL_ENDL;
 
     channelp->setChannelInfo(result["voice_credentials"]);
 }
