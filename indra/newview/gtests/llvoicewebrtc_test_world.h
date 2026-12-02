@@ -149,6 +149,14 @@ private:
     LLViewerRegion*                          mAgentRegion{ nullptr };
 };
 
+// The voice client calls members of the viewer's LLAppViewer, LLWorld and
+// LLGridManager instances (stubbed in llvoicewebrtc_stubs.cpp), so the test
+// environment creates real, minimal instances of them for the whole run.
+// The app instance reports itself running, so coroutines aren't stopped at
+// their next suspend as they are when the viewer quits.
+void createViewerInstances();
+void destroyViewerInstances();
+
 } // namespace llvoicewebrtc_test
 
 #endif // LLVOICEWEBRTC_TEST_WORLD_H

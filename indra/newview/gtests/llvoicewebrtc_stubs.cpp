@@ -38,6 +38,7 @@
 #include "llvoicewebrtc_test_world_internal.h"
 
 #include "llagent.h"
+#include "llappcorehttp.h"
 #include "llappviewer.h"
 #include "llavatarname.h"
 #include "llavatarnamecache.h"
@@ -46,6 +47,7 @@
 #include "llmutelist.h"
 #include "llnearbyvoicemoderation.h"
 #include "llparcel.h"
+#include "llpatchvertexarray.h"
 #include "llviewercontrol.h"
 #include "llviewernetwork.h"
 #include "llviewerparcelmgr.h"
@@ -68,6 +70,149 @@ LLUUID                    gAgentID;
 LLAgent                   gAgent;
 LLPointer<LLVOAvatarSelf> gAgentAvatarp;
 LLAppViewer*              LLAppViewer::sInstance = nullptr;
+
+//----------------------------------------------------------------------------
+// Viewer instances the voice client calls members of; created for the whole
+// run by createViewerInstances().
+
+LLAppViewer::LLAppViewer() :
+    mMarkerFile(),
+    mLogoutMarkerFile(),
+    mReportedCrash(false),
+    mNumSessions(0),
+    mGeneralThreadPool(nullptr),
+    mPurgeCache(false),
+    mPurgeCacheOnExit(false),
+    mPurgeUserDataOnExit(false),
+    mSecondInstance(false),
+    mSavedFinalSnapshot(false),
+    mSavePerAccountSettings(false),
+    mQuitRequested(false),
+    mClosingFloaters(false),
+    mLogoutRequestSent(false),
+    mMainloopTimeout(nullptr),
+    mAgentRegionLastAlive(false),
+    mRandomizeFramerate(LLCachedControl<bool>(gSavedSettings, "Randomize Framerate", false)),
+    mPeriodicSlowFrame(LLCachedControl<bool>(gSavedSettings, "Periodic Slow Frame", false)),
+    mFastTimerLogThread(nullptr),
+    mSettingsLocationList(nullptr),
+    mIsFirstRun(false)
+{
+    sInstance = this;
+}
+
+LLAppViewer::~LLAppViewer()
+{
+    sInstance = nullptr;
+}
+
+// LLAppViewer's virtuals, none of which the tests use.
+bool LLAppViewer::init() { return true; }
+bool LLAppViewer::cleanup() { return true; }
+bool LLAppViewer::frame() { return true; }
+void LLAppViewer::forceErrorLLError() {}
+void LLAppViewer::forceErrorLLErrorMsg() {}
+void LLAppViewer::forceErrorBreakpoint() {}
+void LLAppViewer::forceErrorBadMemoryAccess() {}
+void LLAppViewer::forceErrorInfiniteLoop() {}
+void LLAppViewer::forceErrorSoftwareException() {}
+void LLAppViewer::forceErrorOSSpecificException() {}
+void LLAppViewer::forceErrorDriverCrash() {}
+void LLAppViewer::forceErrorCoroutineCrash() {}
+void LLAppViewer::forceErrorCoroprocedureCrash() {}
+void LLAppViewer::forceErrorWorkQueueCrash() {}
+void LLAppViewer::forceErrorThreadCrash() {}
+void LLAppViewer::forceExceptionThreadCrash() {}
+void LLAppViewer::setMasterSystemAudioMute(bool) {}
+bool LLAppViewer::getMasterSystemAudioMute() { return false; }
+bool LLAppViewer::initWindow() { return true; }
+void LLAppViewer::initLoggingAndGetLastDuration() {}
+bool LLAppViewer::initSLURLHandler() { return true; }
+bool LLAppViewer::sendURLToOtherInstance(const std::string&) { return false; }
+bool LLAppViewer::meetsRequirementsForMaximizedStart() { return false; }
+void LLAppViewer::sendOutOfDiskSpaceNotification() {}
+
+// A member of LLAppViewer.
+LLAppCoreHttp::LLAppCoreHttp() :
+    mRequest(nullptr),
+    mStopHandle(LLCORE_HTTP_HANDLE_INVALID),
+    mStopRequested(0.0),
+    mStopped(false),
+    mPipelined(true)
+{
+}
+
+LLAppCoreHttp::~LLAppCoreHttp() {}
+
+LLAppCoreHttp::HttpClass::HttpClass() :
+    mPolicy(LLCore::HttpRequest::DEFAULT_POLICY_ID),
+    mConnLimit(0U),
+    mPipelined(false)
+{
+}
+
+void LLAppCoreHttp::onCompleted(LLCore::HttpHandle, LLCore::HttpResponse*) {}
+
+// A member of LLWorld.
+LLPatchVertexArray::LLPatchVertexArray() :
+    mSurfaceWidth(0),
+    mPatchWidth(0),
+    mPatchOrder(0),
+    mRenderLevelp(nullptr),
+    mRenderStridep(nullptr)
+{
+}
+
+LLPatchVertexArray::~LLPatchVertexArray() {}
+
+namespace
+{
+    class TestAppViewer : public LLAppViewer
+    {
+    public:
+        TestAppViewer() { setStatus(APP_STATUS_RUNNING); }
+
+        bool restoreErrorTrap() override { return true; }
+
+    protected:
+        std::string generateSerialNumber() override { return std::string(); }
+    };
+
+    std::unique_ptr<TestAppViewer> sTestApp;
+}
+
+LLWorld::LLWorld() :
+    mLandFarClip(0.f),
+    mLastPacketsIn(0),
+    mLastPacketsOut(0),
+    mLastPacketsLost(0),
+    mNumOfActiveCachedObjects(0),
+    mSpaceTimeUSec(0)
+{
+}
+
+LLGridManager::LLGridManager() :
+    mIsInProductionGrid(false)
+{
+}
+
+LLGridManager::~LLGridManager()
+{
+}
+
+void llvoicewebrtc_test::createViewerInstances()
+{
+    sTestApp = std::make_unique<TestAppViewer>();
+    LLWorld::createInstance();
+    LLGridManager::createInstance();
+}
+
+void llvoicewebrtc_test::destroyViewerInstances()
+{
+    LLGridManager::deleteSingleton();
+    LLWorld::deleteSingleton();
+    sTestApp.reset();
+}
 
 // Without an avatar the voice client skips position tracking; tests set
 // positions directly instead.
