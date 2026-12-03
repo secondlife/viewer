@@ -710,7 +710,7 @@ bool LLPluginClassMedia::textInput(const std::string &text, MASK modifiers, LLSD
 // "forces" each new media instance to have a copy of the cookie
 // so that a page that needs it - e.g. Profiles - finds it and
 // can log in successfully.
-void LLPluginClassMedia::injectOpenIDCookie()
+bool LLPluginClassMedia::injectOpenIDCookie()
 {
     // can be called before we know who the user is at login
     // and there is no OpenID cookie at that point so no
@@ -719,7 +719,9 @@ void LLPluginClassMedia::injectOpenIDCookie()
     {
         setCookie(sOIDcookieUrl, sOIDcookieName,
             sOIDcookieValue, sOIDcookieHost, sOIDcookiePath, sOIDcookieHttpOnly, sOIDcookieSecure);
+        return true;
     }
+    return false;
 }
 
 // We store each component of the OpenI cookie individuality here

@@ -150,7 +150,7 @@ public:
         const std::string host, const std::string path,
         bool httponly, bool secure);
 
-    void injectOpenIDCookie();
+    bool injectOpenIDCookie();
 
     void setCookie(std::string uri, std::string name, std::string value, std::string domain, std::string path, bool httponly, bool secure);
 

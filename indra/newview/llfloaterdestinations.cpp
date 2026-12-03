@@ -29,8 +29,10 @@
 
 #include "llfloaterdestinations.h"
 #include "llmediactrl.h"
+#include "llstartup.h"
 #include "lluictrlfactory.h"
 #include "llviewercontrol.h"
+#include "llviewermedia.h"
 #include "llweb.h"
 
 
@@ -48,6 +50,8 @@ bool LLFloaterDestinations::postBuild()
     LLMediaCtrl* destinations = getChild<LLMediaCtrl>("destination_guide_contents");
     destinations->setErrorPageURL(gSavedSettings.getString("GenericErrorPageURL"));
     std::string url = gSavedSettings.getString("DestinationGuideURL");
+    LL_INFOS("MediaAuth") << "Destinations postBuild: navigating, startup_state=" << LLStartUp::getStartupStateString()
+                          << ", openid_ms=" << LLViewerMedia::getOpenIDElapsedMs() << LL_ENDL;
     destinations->navigateTo(url, HTTP_CONTENT_TEXT_HTML);
 
     // If cookie is there, will set it now. Otherwise will have to wait for login completion

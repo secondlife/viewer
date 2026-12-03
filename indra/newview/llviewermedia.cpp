@@ -172,6 +172,7 @@ static F32 sGlobalVolume = 1.0f;
 static bool sForceUpdate = false;
 static LLUUID sOnlyAudibleTextureID = LLUUID::null;
 static F64 sLowestLoadableImplInterest = 0.0f;
+static F64 sOpenIDSetupStartSec = -1.0;
 
 //////////////////////////////////////////////////////////////////////////////////////////
 static void add_media_impl(LLViewerMediaImpl* media)
@@ -1215,8 +1216,11 @@ LLCore::HttpHeaders::ptr_t LLViewerMedia::getHttpHeaders()
 
 bool LLViewerMedia::getOpenIDCookie(LLMediaCtrl* media_instance) const
 {
+    const std::string target = media_instance ? media_instance->getName() : std::string("(null)");
     if (mOpenIDCookie.empty())
     {
+        LL_INFOS("MediaAuth") << "getOpenIDCookie for '" << target << "': no cookie yet, openid_ms="
+                              << getOpenIDElapsedMs() << LL_ENDL;
         return false;
     }
 
@@ -1248,6 +1252,8 @@ bool LLViewerMedia::getOpenIDCookie(LLMediaCtrl* media_instance) const
     bool secure = true;
     if (!parseRawCookie(mOpenIDCookie, cookie_name, cookie_value, cookie_path, httponly, secure))
     {
+        LL_WARNS("MediaAuth") << "getOpenIDCookie for '" << target << "': failed to parse cookie, openid_ms="
+                              << getOpenIDElapsedMs() << LL_ENDL;
         return false;
     }
     std::string cefUrl(std::string(mOpenIDURL.mURI) + "://" + std::string(mOpenIDURL.mAuthority));
@@ -1258,8 +1264,25 @@ bool LLViewerMedia::getOpenIDCookie(LLMediaCtrl* media_instance) const
 
         media_instance->getMediaPlugin()->storeOpenIDCookie(cefUrl, cookie_name, cookie_value,
             cookie_host, cookie_path, httponly, secure);
+        LL_INFOS("MediaAuth") << "getOpenIDCookie for '" << target << "': cookie sent to plugin, openid_ms="
+                              << getOpenIDElapsedMs() << LL_ENDL;
+    }
+    else
+    {
+        LL_INFOS("MediaAuth") << "getOpenIDCookie for '" << target << "': no media plugin, cookie not sent, openid_ms="
+                              << getOpenIDElapsedMs() << LL_ENDL;
     }
     return true;
+}
+
+// static
+S32 LLViewerMedia::getOpenIDElapsedMs()
+{
+    if (sOpenIDSetupStartSec < 0.0)
+    {
+        return -1;
+    }
+    return (S32)((LLTimer::getTotalSeconds().value() - sOpenIDSetupStartSec) * 1000.0);
 }
 
 /////////////////////////////////////////////////////////////////////////////////////////
@@ -1361,9 +1384,25 @@ void LLViewerMedia::getOpenIDCookieCoro(std::string url)
 
                                 media_instance->getMediaPlugin()->storeOpenIDCookie(cefUrl, cookie_name, cookie_value,
                                     cookie_host, cookie_path, httponly, secure);
+                                LL_INFOS("MediaAuth") << "Late OpenID cookie injected into existing floater '" << mci.floater_name
+                                                      << "', openid_ms=" << getOpenIDElapsedMs() << LL_ENDL;
+                            }
+                            else
+                            {
+                                LL_INFOS("MediaAuth") << "Late OpenID cookie: floater '" << mci.floater_name
+                                                      << "' has no media plugin, not injected, openid_ms=" << getOpenIDElapsedMs() << LL_ENDL;
                             }
                         }
+                        else
+                        {
+                            LL_INFOS("MediaAuth") << "Late OpenID cookie: floater '" << mci.floater_name
+                                                  << "' not built yet, openid_ms=" << getOpenIDElapsedMs() << LL_ENDL;
+                        }
                     }
+                }
+                else
+                {
+                    LL_WARNS("MediaAuth") << "Late OpenID cookie: failed to parse cookie, openid_ms=" << getOpenIDElapsedMs() << LL_ENDL;
                 }
             });
     }
@@ -1413,6 +1452,10 @@ void LLViewerMedia::openIDSetup(const std::string &openidUrl, const std::string 
 {
     LL_DEBUGS("MediaAuth") << "url = \"" << openidUrl << "\", token = \"" << openidToken << "\"" << LL_ENDL;
 
+    sOpenIDSetupStartSec = LLTimer::getTotalSeconds().value();
+    mOpenIDSetupPending = true;
+    LL_INFOS("MediaAuth") << "OpenID setup started, host=" << LLURI(openidUrl).hostName() << LL_ENDL;
+
     LLCoros::instance().launch("LLViewerMedia::openIDSetupCoro",
         boost::bind(&LLViewerMedia::openIDSetupCoro, openidUrl, openidToken));
 }
@@ -1448,17 +1491,23 @@ void LLViewerMedia::openIDSetupCoro(std::string openidUrl, std::string openidTok
 
     LLSD httpResults = result[LLCoreHttpUtil::HttpCoroutineAdapter::HTTP_RESULTS];
     LLCore::HttpStatus status = LLCoreHttpUtil::HttpCoroutineAdapter::getStatusFromLLSD(httpResults);
+    LLSD resultHeaders = httpResults[LLCoreHttpUtil::HttpCoroutineAdapter::HTTP_RESULTS_HEADERS];
+
+    LL_INFOS("MediaAuth") << "OpenID response: status=" << status.toTerseString()
+                          << ", has_set_cookie=" << resultHeaders.has(HTTP_IN_HEADER_SET_COOKIE)
+                          << ", openid_ms=" << getOpenIDElapsedMs() << LL_ENDL;
 
     if (!status)
     {
         LL_WARNS("MediaAuth") << "Error getting Open ID cookie" << LL_ENDL;
+        getInstance()->onOpenIDSetupDone();
         return;
     }
 
-    LLSD resultHeaders = httpResults[LLCoreHttpUtil::HttpCoroutineAdapter::HTTP_RESULTS_HEADERS];
     if (!resultHeaders.has(HTTP_IN_HEADER_SET_COOKIE))
     {
         LL_WARNS("MediaAuth") << "No cookie in response." << LL_ENDL;
+        getInstance()->onOpenIDSetupDone();
         return;
     }
 
@@ -1468,7 +1517,42 @@ void LLViewerMedia::openIDSetupCoro(std::string openidUrl, std::string openidTok
     // *TODO: What about bad status codes?  Does this destroy previous cookies?
     LLViewerMedia::getInstance()->openIDCookieResponse(openidUrl, cookie);
     LL_DEBUGS("MediaAuth") << "OpenID cookie set." << LL_ENDL;
+    getInstance()->onOpenIDSetupDone();
+}
 
+/////////////////////////////////////////////////////////////////////////////////////////
+static void preload_web_floaters()
+{
+    if (LLApp::isExiting() || !gViewerWindow)
+    {
+        return;
+    }
+    LL_INFOS("MediaAuth") << "Preloading web floaters, openid_ms=" << LLViewerMedia::getOpenIDElapsedMs() << LL_ENDL;
+
+    LLFloaterReg::getInstance("destinations");
+}
+
+void LLViewerMedia::preloadAfterOpenID()
+{
+    if (mOpenIDSetupPending)
+    {
+        // Pages preloaded before the OpenID cookie exists can stay signed out (anonymous OpenID check).
+        LL_INFOS("MediaAuth") << "Deferring web floaters preload until OpenID setup completes, openid_ms="
+                              << getOpenIDElapsedMs() << LL_ENDL;
+        mWebFloatersPreloadPending = true;
+        return;
+    }
+    preload_web_floaters();
+}
+
+void LLViewerMedia::onOpenIDSetupDone()
+{
+    mOpenIDSetupPending = false;
+    if (mWebFloatersPreloadPending)
+    {
+        mWebFloatersPreloadPending = false;
+        LLAppViewer::instance()->postToMainCoro([]() { preload_web_floaters(); });
+    }
 }
 
 /////////////////////////////////////////////////////////////////////////////////////////
@@ -1477,6 +1561,13 @@ void LLViewerMedia::openIDCookieResponse(const std::string& url, const std::stri
     LL_DEBUGS("MediaAuth") << "Cookie received: \"" << cookie << "\"" << LL_ENDL;
 
     mOpenIDCookie += cookie;
+
+    std::string cookie_name, cookie_value, cookie_path;
+    bool httponly = true;
+    bool secure = true;
+    bool parsed = parseRawCookie(mOpenIDCookie, cookie_name, cookie_value, cookie_path, httponly, secure);
+    LL_INFOS("MediaAuth") << "OpenID cookie received: parsed=" << parsed << ", name='" << cookie_name
+                          << "', openid_ms=" << getOpenIDElapsedMs() << LL_ENDL;
 
     setOpenIDCookie(url);
 }
@@ -1941,7 +2032,10 @@ bool LLViewerMediaImpl::initializePlugin(const std::string& media_type)
 
     if (media_source)
     {
-        media_source->injectOpenIDCookie();
+        bool oid_injected = media_source->injectOpenIDCookie();
+        LL_INFOS("MediaAuth") << "New media plugin for media id=" << mTextureId << ", used_in_ui=" << mUsedInUI
+                              << ", stored OpenID cookie injected=" << oid_injected
+                              << ", openid_ms=" << LLViewerMedia::getOpenIDElapsedMs() << LL_ENDL;
         media_source->setDisableTimeout(gSavedSettings.getBOOL("DebugPluginDisableTimeout"));
         media_source->setLoop(mMediaLoop);
         media_source->setAutoScale(mMediaAutoScale);
@@ -3495,6 +3589,28 @@ void LLViewerMediaImpl::handleMediaEvent(LLPluginClassMedia* plugin, LLPluginCla
             LL_DEBUGS("Media") << "MEDIA_EVENT_LOCATION_CHANGED, uri is: " << plugin->getLocation() << LL_ENDL;
 
             std::string url = plugin->getLocation();
+
+            if (mUsedInUI)
+            {
+                LLURI uri(url);
+                std::string host = uri.hostName();
+                LLStringUtil::toLower(host);
+                const std::string sl_domain = "secondlife.com";
+                if (host == sl_domain
+                    || (host.size() > sl_domain.size()
+                        && host.compare(host.size() - sl_domain.size() - 1, sl_domain.size() + 1, "." + sl_domain) == 0))
+                {
+                    std::string query = uri.query();
+                    LLStringUtil::toLower(query);
+                    bool has_openid_identifier = query.find("openid_identifier") != std::string::npos;
+                    bool anonymous = has_openid_identifier && query.find("anonymous") != std::string::npos;
+                    LL_INFOS("MediaAuth") << "UI media location changed, media id=" << mTextureId
+                                          << ", url=" << uri.scheme() << "://" << host << uri.path()
+                                          << ", has_openid_identifier=" << has_openid_identifier
+                                          << ", anonymous=" << anonymous
+                                          << ", openid_ms=" << LLViewerMedia::getOpenIDElapsedMs() << LL_ENDL;
+                }
+            }
 
             if(getNavState() == MEDIANAVSTATE_BEGUN)
             {

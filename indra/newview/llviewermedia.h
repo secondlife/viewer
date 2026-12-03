@@ -165,10 +165,16 @@ public:
     LLCore::HttpHeaders::ptr_t getHttpHeaders();
     bool getOpenIDCookie(LLMediaCtrl* media_instance) const;
 
+    static S32 getOpenIDElapsedMs();
+
+    // Preloads Destinations now, or once a pending OpenID setup completes.
+    void preloadAfterOpenID();
+
 private:
     void onAuthSubmit(const LLSD& notification, const LLSD& response);
     static bool parseRawCookie(const std::string raw_cookie, std::string& name, std::string& value, std::string& path, bool& httponly, bool& secure);
     void setOpenIDCookie(const std::string& url);
+    void onOpenIDSetupDone();
     void onTeleportFinished();
 
     static void openIDSetupCoro(std::string openidUrl, std::string openidToken);
@@ -180,6 +186,8 @@ private:
     S32 mMaxIntances = 8;
     LLURL mOpenIDURL;
     std::string mOpenIDCookie;
+    bool mOpenIDSetupPending = false;
+    bool mWebFloatersPreloadPending = false;
     LLPluginClassMedia* mSpareBrowserMediaSource;
     boost::signals2::connection mTeleportFinishConnection;
     boost::signals2::connection mMaxInstancesConnection;
