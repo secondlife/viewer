@@ -133,20 +133,17 @@ LLMediaCtrl::LLMediaCtrl( const Params& p) :
 
     if(!getDecoupleTextureSize())
     {
-        // See reshape()'s own comment for the full explanation -- same bug, different
-        // code path. mMediaSource doesn't exist yet at construction time (it's
-        // default-initialized to null just above), so isUsingEmbeddedBrowser() would
-        // always read false here regardless of backend; read the same saved setting
-        // createMediaSource() itself uses instead, for the same reason reshape() does.
-        // Unlike reshape(), which can be called again later with a corrected size,
-        // this constructor-baked value can persist for the widget's entire lifetime if
-        // nothing ever reshapes it again afterward (e.g. LLPanelLogin's web_browser,
-        // shown once at a fixed size) -- so getting this one right matters even more.
-        bool use_embedded = gSavedSettings.getBOOL("UseEmbeddedBrowser");
-        S32 screen_width = use_embedded ? getRect().getWidth() :
-            ll_round((F32)getRect().getWidth() * LLUI::getScaleFactor().mV[VX]);
-        S32 screen_height = use_embedded ? getRect().getHeight() :
-            ll_round((F32)getRect().getHeight() * LLUI::getScaleFactor().mV[VY]);
+        // TRIAL CHANGE (see matching change + comment in reshape()): always bake
+        // LLUI::getScaleFactor() into the requested buffer size, embedded-browser or
+        // not, paired with the existing setPageZoomFactor(scale_factor) calls in
+        // ensureMediaSourceExists()/draw() -- buffer and zoom now scale together, so
+        // the CSS viewport stays at the widget's own unscaled point size (matching
+        // QA's remote-debugging diagnosis of the giant-zoom bug: an unscaled buffer
+        // plus a scale-factor zoom was halving the CSS viewport instead of holding it
+        // constant). Being re-tested specifically against the two bugs this exact
+        // branch used to dodge by staying unscaled -- see reshape()'s own comment.
+        S32 screen_width = ll_round((F32)getRect().getWidth() * LLUI::getScaleFactor().mV[VX]);
+        S32 screen_height = ll_round((F32)getRect().getHeight() * LLUI::getScaleFactor().mV[VY]);
 
         setTextureSize(screen_width, screen_height);
     }
@@ -562,33 +559,27 @@ void LLMediaCtrl::reshape( S32 width, S32 height, bool called_from_parent )
 {
     if(!getDecoupleTextureSize())
     {
-        // The embedded-browser backend keeps its pixel buffer at the widget's raw,
-        // unscaled size -- UI scaling is applied as a page zoom instead (see
-        // ensureMediaSourceExists()/draw()'s setPageZoomFactor() calls), not as a
-        // resize. Baking LLUI::getScaleFactor() into the requested buffer size here
-        // (as the legacy plugin path still does, below) would ask CEF to actually
-        // resize its browser every time the scale changes, which is real, disruptive
-        // work rather than a cheap re-render -- and see llCefBrowser::
-        // CheckResizeWatchdog(), whose exact-match resize confirmation makes a
-        // never-quite-settling resize show up as a persistent flicker.
+        // TRIAL CHANGE (see matching change + comment in the constructor): the
+        // embedded-browser backend used to keep its pixel buffer at the widget's
+        // raw, unscaled size, relying on setPageZoomFactor(scale_factor) in
+        // ensureMediaSourceExists()/draw() alone to compensate -- but QA's
+        // remote-debugging diagnosis found that leaves the CSS viewport at half
+        // the widget's real size (viewport = buffer-pixels / zoom, and only the
+        // zoom side was being scaled), which is the giant-zoom bug. Now baking
+        // LLUI::getScaleFactor() into the buffer size here too, same as the
+        // legacy plugin path always did, so buffer and zoom scale together and
+        // the CSS viewport lands back on the widget's own unscaled size.
         //
-        // Deliberately NOT mMediaSource->isUsingEmbeddedBrowser(): that flag only
-        // flips true once LLViewerMediaImpl::createMediaSource() has actually run,
-        // which happens lazily on first navigate -- but reshape() can fire earlier
-        // than that (e.g. XUI's own follows="all" auto-layout reshaping a freshly
-        // built LLMediaCtrl before its owning panel's constructor gets around to
-        // calling navigateTo()/navigateToLocalPage(), as LLPanelLogin's does). Using
-        // the lazy flag there meant this reshape() call would still take the legacy-
-        // plugin (scaled) branch, bake that wrong size into setTextureSize(), and
-        // hand it straight to LLEmbeddedBrowser::create() as the tab's initial
-        // buffer size once navigateTo() ran moments later -- an intermittent
-        // mis-sized/mis-laid-out login page (only visible when UIScaleFactor != 1.0,
-        // which is why it wasn't every time). This setting is read the same way, and
-        // decides the same thing, in createMediaSource() itself -- it doesn't change
-        // mid-session, so there's no equivalent race in checking it directly here.
-        bool use_embedded = gSavedSettings.getBOOL("UseEmbeddedBrowser");
-        S32 screen_width = use_embedded ? width : ll_round((F32)width * LLUI::getScaleFactor().mV[VX]);
-        S32 screen_height = use_embedded ? height : ll_round((F32)height * LLUI::getScaleFactor().mV[VY]);
+        // This reopens two bugs the unscaled-buffer behavior was specifically
+        // written to dodge, so watch for both while this is on trial:
+        // - llCefBrowser::CheckResizeWatchdog()'s exact-match resize
+        //   confirmation never quite settling if the requested size keeps
+        //   changing with UI scale, showing up as a persistent flicker.
+        // - the mis-sized/mis-laid-out login page from reshape() firing before
+        //   createMediaSource() has run (so isUsingEmbeddedBrowser() isn't
+        //   reliable yet) with a stale/incorrect size baked into the buffer.
+        S32 screen_width = ll_round((F32)width * LLUI::getScaleFactor().mV[VX]);
+        S32 screen_height = ll_round((F32)height * LLUI::getScaleFactor().mV[VY]);
 
         // when floater is minimized, these sizes are negative
         if ( screen_height > 0 && screen_width > 0 )
