@@ -2523,7 +2523,7 @@ LLUZipHelper::EZipRresult LLUZipHelper::unzip_llsd(LLSD& data_out, const U8* in,
         // It is suspicious if we get such a big llsd block,
         // but it is theoretically possible for something like
         // inventory cache.
-        LL_WARNS() << "unzip_llsd unpacked 256MB of data" << LL_ENDL;
+        LL_WARNS() << "unzip_llsd unpacked more than " << UZIP_SIZE_WARN_THRESHOLD / (1024 * 1024) << " MB of data" << LL_ENDL;
     }
 
     free(result);
