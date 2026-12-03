@@ -232,6 +232,7 @@ protected:
         {
             LLVoiceClient::initParamSingleton(nullptr);
         }
+        gIMMgr = LLIMMgr::getInstance();
         LLVoiceChannel::initClass();
         mProximal = LLVoiceChannelProximal::getInstance();
     }
