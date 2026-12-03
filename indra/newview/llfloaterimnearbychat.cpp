@@ -186,6 +186,12 @@ LLFloaterIMNearbyChat* LLFloaterIMNearbyChat::buildFloater(const LLSD& key)
     return new LLFloaterIMNearbyChat(key);
 }
 
+//static
+LLFloaterIMNearbyChat* LLFloaterIMNearbyChat::findInstance()
+{
+    return LLFloaterReg::findTypedInstance<LLFloaterIMNearbyChat>("nearby_chat");
+}
+
 //virtual
 bool LLFloaterIMNearbyChat::postBuild()
 {

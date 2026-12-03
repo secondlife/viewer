@@ -576,6 +576,7 @@ void                  LLFloaterIMContainer::collapseMessagesPane(bool) {}
 void                  LLFloaterIMContainer::flashConversationItemWidget(const LLUUID&, bool, bool) {}
 void                  LLFloaterIMContainer::highlightConversationItemWidget(const LLUUID&, bool) {}
 
+LLFloaterIMNearbyChat* LLFloaterIMNearbyChat::findInstance() { return nullptr; }
 void LLFloaterIMNearbyChat::addMessage(const LLChat&, bool, const LLSD&) {}
 
 S32 LLToolBarView::hasCommand(const LLCommandId&) const { return 0; }
