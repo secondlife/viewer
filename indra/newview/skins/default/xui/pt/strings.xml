@@ -4386,9 +4386,6 @@ If you continue to receive this message, contact the [SUPPORT_SITE].
 	<string name="IM_moderated_chat_label">
 		(Moderado: Voz desativado por padrão)
 	</string>
-	<string name="IM_unavailable_text_label">
-		Bate-papo de texto não está disponível para esta chamada.
-	</string>
 	<string name="IM_muted_text_label">
 		Seu bate- papo de texto foi desabilitado por um Moderador do Grupo.
 	</string>

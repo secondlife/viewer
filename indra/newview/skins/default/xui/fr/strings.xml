@@ -4506,9 +4506,6 @@ Si ce message persiste, veuillez aller sur la page [SUPPORT_SITE].
 	<string name="IM_moderated_chat_label">
 		(Modéré : Voix désactivées par défaut)
 	</string>
-	<string name="IM_unavailable_text_label">
-		Le chat écrit n'est pas disponible pour cet appel.
-	</string>
 	<string name="IM_muted_text_label">
 		Votre chat écrit a été désactivé par un modérateur de groupe.
 	</string>

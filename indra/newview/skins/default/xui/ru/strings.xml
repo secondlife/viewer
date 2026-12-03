@@ -4500,9 +4500,6 @@ support@secondlife.com.
 	<string name="IM_moderated_chat_label">
 		(Модерируется: голоса по умолчанию отключены)
 	</string>
-	<string name="IM_unavailable_text_label">
-		Во время этого звонка текстовый чат недоступен.
-	</string>
 	<string name="IM_muted_text_label">
 		Ваш текстовый чат отключен модератором группы.
 	</string>

@@ -1058,13 +1058,6 @@ TEST_F(LLVoiceWebRTCTest, ChannelInfoAndComparisons)
     EXPECT_FALSE(mClient->isCurrentChannel(adhocChannelInfo()));
 }
 
-TEST_F(LLVoiceWebRTCTest, OnlyP2PCallsCanBeCalledBack)
-{
-    connectAdHoc(PEER_ID.asString(), true, true);
-    EXPECT_TRUE(mClient->isSessionCallBackPossible(PEER_ID));
-    EXPECT_FALSE(mClient->isSessionCallBackPossible(OTHER_PEER_ID));
-}
-
 //============================================================================
 // Spatial voice
 

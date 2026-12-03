@@ -741,11 +741,8 @@ LLIMModel::LLIMSession::LLIMSession(const LLUUID& session_id,
     mOtherParticipantID(other_participant_id),
     mInitialTargetIDs(ids),
     mVoiceChannel(NULL),
-    mP2PAsAdhocCall(false),
     mSpeakers(NULL),
     mSessionInitialized(false),
-    mCallBackEnabled(true),
-    mTextIMPossible(true),
     mStartCallOnInitialize(false),
     mStartedAsIMCall(!voice_channel_info.isUndefined()),
     mIsDNDsend(false),
@@ -754,11 +751,7 @@ LLIMModel::LLIMSession::LLIMSession(const LLUUID& session_id,
     // set P2P type by default
     mSessionType        = P2P_SESSION;
 
-    if (IM_NOTHING_SPECIAL == mType || IM_SESSION_P2P_INVITE == mType)
-    {
-        mP2PAsAdhocCall = (LLVoiceClient::getInstance()->getOutgoingCallInterface(voice_channel_info) == NULL);
-    }
-    else
+    if (IM_NOTHING_SPECIAL != mType && IM_SESSION_P2P_INVITE != mType)
     {
         // determine whether it is group or conference session
         mSessionType = gAgent.isInGroup(mSessionID) ? GROUP_SESSION : ADHOC_SESSION;
@@ -774,7 +767,7 @@ LLIMModel::LLIMSession::LLIMSession(const LLUUID& session_id,
 
     //we need to wait for session initialization for outgoing ad-hoc and group chat session
     //correct session id for initiated ad-hoc chat will be received from the server
-    if (!LLIMModel::getInstance()->sendStartSession(mSessionID, mOtherParticipantID, mInitialTargetIDs, mType, mP2PAsAdhocCall))
+    if (!LLIMModel::getInstance()->sendStartSession(mSessionID, mOtherParticipantID, mInitialTargetIDs, mType))
     {
         //we don't need to wait for any responses
         //so we're already initialized
@@ -784,12 +777,6 @@ LLIMModel::LLIMSession::LLIMSession(const LLUUID& session_id,
     {
         //tick returns true - timer will be deleted after the tick
         new LLSessionTimeoutTimer(mSessionID, SESSION_INITIALIZATION_TIMEOUT);
-    }
-
-    if (IM_NOTHING_SPECIAL == mType)
-    {
-        mCallBackEnabled = LLVoiceClient::getInstance()->isSessionCallBackPossible(mSessionID);
-        mTextIMPossible = LLVoiceClient::getInstance()->isSessionTextIMPossible(mSessionID);
     }
 
     buildHistoryFileName();
@@ -830,23 +817,10 @@ void LLIMModel::LLIMSession::initVoiceChannel(const LLSD& voiceChannelInfo)
         delete mVoiceChannel;
         mVoiceChannel = NULL;
     }
-    mP2PAsAdhocCall = false;
     if (IM_NOTHING_SPECIAL == mType || IM_SESSION_P2P_INVITE == mType)
     {
-        LLVoiceP2POutgoingCallInterface *outgoingInterface = LLVoiceClient::getInstance()->getOutgoingCallInterface(voiceChannelInfo);
-
-        if (outgoingInterface)
-        {
-            // only use LLVoiceChannelP2P if the provider can handle the special P2P interface,
-            // which uses the voice server to relay calls and invites.  Otherwise,
-            // we use the group voice provider.
-            mVoiceChannel = new LLVoiceChannelP2P(mSessionID, mName, mOtherParticipantID, outgoingInterface);
-        }
-        else
-        {
-            mP2PAsAdhocCall = true;
-            mVoiceChannel  = new LLVoiceChannelGroup(mSessionID, mName, true);
-        }
+        // P2P calls are ad-hoc calls with the other resident.
+        mVoiceChannel = new LLVoiceChannelGroup(mSessionID, mName, true);
     }
     else
     {
@@ -2270,8 +2244,7 @@ bool LLIMModel::sendStartSession(
     const LLUUID& temp_session_id,
     const LLUUID& other_participant_id,
     const uuid_vec_t& ids,
-    EInstantMessage dialog,
-    bool p2p_as_adhoc_call)
+    EInstantMessage dialog)
 {
     if ( dialog == IM_SESSION_GROUP_START )
     {
@@ -2318,7 +2291,7 @@ bool LLIMModel::sendStartSession(
         //we also need to wait for reply from the server in case of ad-hoc chat (we'll get new session id)
         return true;
     }
-    else if (p2p_as_adhoc_call && ((dialog == IM_SESSION_P2P_INVITE) || (dialog == IM_NOTHING_SPECIAL)))
+    else if ((dialog == IM_SESSION_P2P_INVITE) || (dialog == IM_NOTHING_SPECIAL))
     {
         LLViewerRegion *region = gAgent.getRegion();
         if (region)
@@ -2926,21 +2899,12 @@ LLIncomingCallDialog::LLIncomingCallDialog(const LLSD& payload) :
 
 void LLIncomingCallDialog::onLifetimeExpired()
 {
-    LLVoiceP2PIncomingCallInterfacePtr call = LLVoiceClient::getInstance()->getIncomingCallInterface(mPayload["voice_channel_info"]);
-    if (call)
-    {
-        // restart notification's timer if call is still valid
-        mLifetimeTimer.start();
-    }
-    else
-    {
-        // close invitation if call is already not valid
-        mLifetimeTimer.stop();
-        LLUUID session_id = mPayload["session_id"].asUUID();
-        gIMMgr->clearPendingAgentListUpdates(session_id);
-        gIMMgr->clearPendingInvitation(session_id);
-        LLIncomingCallDialog::onReject(this);
-    }
+    // the invitation has gone unanswered: decline it
+    mLifetimeTimer.stop();
+    LLUUID session_id = mPayload["session_id"].asUUID();
+    gIMMgr->clearPendingAgentListUpdates(session_id);
+    gIMMgr->clearPendingInvitation(session_id);
+    LLIncomingCallDialog::onReject(this);
 }
 
 bool LLIncomingCallDialog::postBuild()
@@ -3206,26 +3170,17 @@ void LLIncomingCallDialog::processCallResponse(S32 response, const LLSD &payload
     {
         if (type == IM_SESSION_P2P_INVITE)
         {
-            // decline p2p voice, via the webrtc-style "decline p2p" mechanism.
-            LLVoiceP2PIncomingCallInterfacePtr call = LLVoiceClient::getInstance()->getIncomingCallInterface(payload["voice_channel_info"]);
-            if (call)
+            // decline p2p voice
+            LLViewerRegion *region = gAgent.getRegion();
+            if (region)
             {
-                call->declineInvite();
-            }
-            else
-            {
-                // webrtc-style decline.
-                LLViewerRegion *region = gAgent.getRegion();
-                if (region)
-                {
-                    std::string url = region->getCapability("ChatSessionRequest");
+                std::string url = region->getCapability("ChatSessionRequest");
 
-                    LLSD data;
-                    data["method"]     = "decline p2p voice";
-                    data["session-id"] = session_id;
+                LLSD data;
+                data["method"]     = "decline p2p voice";
+                data["session-id"] = session_id;
 
-                    LLCoreHttpUtil::HttpCoroutineAdapter::messageHttpPost(url, data, "P2P declined", "P2P decline failed.");
-                }
+                LLCoreHttpUtil::HttpCoroutineAdapter::messageHttpPost(url, data, "P2P declined", "P2P decline failed.");
             }
         }
         else

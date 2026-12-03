@@ -2441,7 +2441,6 @@ Pulsa Aceptar o Rehusar para coger o no la llamada. Pulsa Ignorar para ignorar a
 	<notification name="VoiceChannelDisconnected">Has sido desconectado de [VOICE_CHANNEL_NAME].  Vas a ser reconectado al chat de voz.</notification>
 	<notification name="VoiceChannelDisconnectedP2P">[VOICE_CHANNEL_NAME] ha colgado la llamada.  Vas a ser reconectado al chat de voz.</notification>
 	<notification name="P2PCallDeclined">[VOICE_CHANNEL_NAME] ha rehusado tu llamada.  Vas a ser reconectado al chat de voz.</notification>
-	<notification name="P2PCallNoAnswer">[VOICE_CHANNEL_NAME] no está disponible para coger tu llamada.  Vas a ser reconectado al chat de voz.</notification>
 	<notification name="VoiceChannelJoinFailed">Fallo al conectar a [VOICE_CHANNEL_NAME]; por favor, inténtalo más tarde.  Vas a ser reconectado al chat de voz.</notification>
 	<notification name="VoiceEffectsExpired">Una o más de las transformaciones de voz a las que estás suscrito han caducado. 
 [[URL] Pulsa aquí] para renovar la suscripción. 

@@ -96,8 +96,6 @@ public:
     // Returns true if WebRTC has successfully logged in and is not in error state
     bool isVoiceWorking() const override;
 
-    LLSD getP2PChannelInfoTemplate(const LLUUID& id) const override;
-
     void setHidden(bool hidden) override;  // virtual
 
     ///////////////////
@@ -141,17 +139,6 @@ public:
     void getParticipantList(std::set<LLUUID> &participants) override;
     bool isParticipant(const LLUUID& speaker_id) override;
 
-    // Send a text message to the specified user, initiating the session if necessary.
-    // virtual bool sendTextMessage(const LLUUID& participant_id, const std::string& message) const {return false;};
-
-    // Returns true if calling back the session URI after the session has closed is possible.
-    // Currently this will be false only for PSTN P2P calls.
-    // NOTE: this will return true if the session can't be found.
-    bool isSessionCallBackPossible(const LLUUID &session_id) override;
-
-    // WebRTC doesn't preclude text im
-    bool isSessionTextIMPossible(const LLUUID &session_id) override { return true; }
-
     ////////////////////////////
     /// @name Channel stuff
     //@{
@@ -175,10 +162,6 @@ public:
     bool isCurrentChannel(const LLSD &channelInfo) override;
     bool compareChannels(const LLSD &channelInfo1, const LLSD &channelInfo2) override;
     //@}
-
-    LLVoiceP2POutgoingCallInterface *getOutgoingCallInterface() override { return nullptr; }
-
-    LLVoiceP2PIncomingCallInterfacePtr getIncomingCallInterface(const LLSD &voice_call_info) override { return nullptr; }
 
     /////////////////////////
     /// @name Volume/gain
@@ -321,7 +304,6 @@ public:
 
         virtual bool isSpatial() = 0;
         virtual bool isEstate()  = 0;
-        virtual bool isCallbackPossible() = 0;
 
         std::string mHandle;
         std::string mChannelID;
@@ -364,7 +346,6 @@ public:
 
         bool isSpatial() override { return true; }
         bool isEstate() override { return true; }
-        bool isCallbackPossible() override { return false; }
 
       private:
         bool isRegionWebRTCEnabled(const LLUUID& regionID);
@@ -377,7 +358,6 @@ public:
 
         bool isSpatial() override { return true; }
         bool isEstate() override { return false; }
-        bool isCallbackPossible() override { return false; }
     };
 
     class adhocSessionState : public sessionState
@@ -390,9 +370,6 @@ public:
 
         bool isSpatial() override { return false; }
         bool isEstate() override { return false; }
-
-        // only p2p-type adhoc sessions allow callback
-        bool isCallbackPossible() override { return mNotifyOnFirstJoin && mHangupOnLastLeave; }
 
         // don't send spatial data to adhoc sessions.
         void sendData(const std::string &data) override { }
@@ -439,8 +416,6 @@ public:
     // Accessors for data related to nearby speakers
 
     /////////////////////////////
-    sessionStatePtr_t findP2PSession(const LLUUID &agent_id);
-
     sessionStatePtr_t addSession(const std::string &channel_id, sessionState::ptr_t session);
     void deleteSession(const sessionStatePtr_t &session);
 

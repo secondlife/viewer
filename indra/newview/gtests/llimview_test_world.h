@@ -78,12 +78,9 @@ struct Notification
 struct VoiceChannelRecord
 {
     LLVoiceChannel*                  mChannel{ nullptr }; // null once destroyed
-    bool                             mIsP2PChannel{ false }; // an LLVoiceChannelP2P
-    bool                             mGroupIsP2P{ false };   // LLVoiceChannelGroup's is_p2p
+    bool                             mGroupIsP2P{ false }; // LLVoiceChannelGroup's is_p2p
     LLUUID                           mSessionID;
     std::string                      mName;
-    LLUUID                           mOtherUserID;
-    LLVoiceP2POutgoingCallInterface* mOutgoingCallInterface{ nullptr };
     int                              mActivations{ 0 };
     int                              mDeactivations{ 0 };
     int                              mChannelInfoResets{ 0 };
@@ -135,15 +132,6 @@ public:
     // Voice: what LLVoiceClient answers, and the channels created.
     bool                             mVoiceEnabled{ true };
     bool                             mVoiceWorking{ true };
-    bool                             mSessionCallBackPossible{ true };
-    bool                             mSessionTextIMPossible{ true };
-    // Returned by getOutgoingCallInterface(): non-null means the voice
-    // module relays P2P calls itself (LLVoiceChannelP2P); null means P2P
-    // calls go over an ad-hoc channel.
-    LLVoiceP2POutgoingCallInterface* mOutgoingCallInterface{ nullptr };
-    // Returned by getIncomingCallInterface(); records declineInvite().
-    int                              mDeclinedIncomingCalls{ 0 };
-    bool                             mHasIncomingCallInterface{ false };
 
     std::vector<VoiceChannelRecordPtr> mVoiceChannels;
     VoiceChannelRecordPtr              recordFor(const LLVoiceChannel* channel) const;

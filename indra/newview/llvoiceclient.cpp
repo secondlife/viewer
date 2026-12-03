@@ -481,22 +481,6 @@ bool LLVoiceClient::isParticipant(const LLUUID &speaker_id) const
 #endif
 }
 
-
-//--------------------------------------------------
-// text chat
-
-bool LLVoiceClient::isSessionTextIMPossible(const LLUUID& id)
-{
-    // all sessions can do TextIM, as we no longer support PSTN
-    return true;
-}
-
-bool LLVoiceClient::isSessionCallBackPossible(const LLUUID& id)
-{
-    // we don't support PSTN calls anymore.  (did we ever?)
-    return true;
-}
-
 //----------------------------------------------
 // channels
 
@@ -584,40 +568,6 @@ bool LLVoiceClient::compareChannels(const LLSD &channelInfo1, const LLSD &channe
 #else
     return false;
 #endif
-}
-
-LLVoiceP2PIncomingCallInterfacePtr LLVoiceClient::getIncomingCallInterface(const LLSD& voice_call_info)
-{
-    LLVoiceModuleInterface *module = getVoiceModule(voice_call_info["voice_server_type"]);
-    if (module)
-    {
-        return module->getIncomingCallInterface(voice_call_info);
-    }
-    return nullptr;
-
-}
-
-//---------------------------------------
-// outgoing calls
-LLVoiceP2POutgoingCallInterface *LLVoiceClient::getOutgoingCallInterface(const LLSD& voiceChannelInfo)
-{
-    std::string voice_server_type = gSavedSettings.getString("VoiceServerType");
-    if (voice_server_type.empty())
-    {
-        // default to the server type associated with the region we're on.
-        LLVoiceVersionInfo versionInfo = LLVoiceClient::getInstance()->getVersion();
-        voice_server_type = versionInfo.internalVoiceServerType;
-    }
-#ifndef DISABLE_WEBRTC
-    if (voiceChannelInfo.has("voice_server_type") && voiceChannelInfo["voice_server_type"] != voice_server_type)
-    {
-        // there's a mismatch between what the peer is offering and what our server
-        // can handle, so default to webrtc
-        voice_server_type = WEBRTC_VOICE_SERVER_TYPE;
-    }
-#endif
-    LLVoiceModuleInterface *module = getVoiceModule(voice_server_type);
-    return dynamic_cast<LLVoiceP2POutgoingCallInterface *>(module);
 }
 
 //------------------------------------------
@@ -935,22 +885,6 @@ void LLVoiceClient::removeObserver(LLVoiceClientParticipantObserver* observer)
         LLWebRTCVoiceClient::getInstance()->removeObserver(observer);
     }
 #endif
-}
-
-LLSD LLVoiceClient::getP2PChannelInfoTemplate(const LLUUID& id) const
-{
-    if (mNonSpatialVoiceModule)
-    {
-        return mNonSpatialVoiceModule->getP2PChannelInfoTemplate(id);
-    }
-    else if (mSpatialVoiceModule)
-    {
-        return mSpatialVoiceModule->getP2PChannelInfoTemplate(id);
-    }
-    else
-    {
-        return LLSD();
-    }
 }
 
 LLVoiceEffectInterface* LLVoiceClient::getVoiceEffectInterface() const

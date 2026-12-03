@@ -604,16 +604,6 @@ bool LLViewerParcelMgr::allowAgentVoice() const { return true; }
 // The voice client
 //============================================================================
 
-namespace
-{
-    class FakeIncomingCall : public LLVoiceP2PIncomingCallInterface
-    {
-    public:
-        bool answerInvite() override { return true; }
-        void declineInvite() override { ++world().mDeclinedIncomingCalls; }
-    };
-}
-
 LLVoiceClient::LLVoiceClient(LLPumpIO*) :
     mSpatialVoiceModule(nullptr),
     mNonSpatialVoiceModule(nullptr),
@@ -642,21 +632,8 @@ bool LLVoiceClient::compareChannels(const LLSD& info1, const LLSD& info2)
 }
 
 bool LLVoiceClient::isParticipantAvatar(const LLUUID&) { return true; }
-bool LLVoiceClient::isSessionCallBackPossible(const LLUUID&) { return world().mSessionCallBackPossible; }
-bool LLVoiceClient::isSessionTextIMPossible(const LLUUID&) { return world().mSessionTextIMPossible; }
 bool LLVoiceClient::isVoiceWorking() const { return world().mVoiceWorking; }
 bool LLVoiceClient::voiceEnabled() { return world().mVoiceEnabled; }
-
-LLVoiceP2POutgoingCallInterface* LLVoiceClient::getOutgoingCallInterface(const LLSD&) { return world().mOutgoingCallInterface; }
-
-LLVoiceP2PIncomingCallInterfacePtr LLVoiceClient::getIncomingCallInterface(const LLSD&)
-{
-    if (!world().mHasIncomingCallInterface)
-    {
-        return nullptr;
-    }
-    return std::make_shared<FakeIncomingCall>();
-}
 
 const LLVoiceVersionInfo LLVoiceClient::getVersion() { return LLVoiceVersionInfo(); }
 
@@ -792,28 +769,6 @@ void LLVoiceChannelGroup::deactivate() { LLVoiceChannel::deactivate(); }
 void LLVoiceChannelGroup::setChannelInfo(const LLSD& channel_info) { LLVoiceChannel::setChannelInfo(channel_info); }
 void LLVoiceChannelGroup::requestChannelInfo() {}
 void LLVoiceChannelGroup::setState(EState state) { LLVoiceChannel::setState(state); }
-
-LLVoiceChannelP2P::LLVoiceChannelP2P(const LLUUID& session_id, const std::string& session_name, const LLUUID& other_user_id,
-                                     LLVoiceP2POutgoingCallInterface* outgoing_call_interface) :
-    LLVoiceChannelGroup(session_id, session_name, true),
-    mOtherUserID(other_user_id),
-    mReceivedCall(false),
-    mOutgoingCallInterface(outgoing_call_interface)
-{
-    auto record                    = world().recordFor(this);
-    record->mIsP2PChannel          = true;
-    record->mOtherUserID           = other_user_id;
-    record->mOutgoingCallInterface = outgoing_call_interface;
-}
-
-void LLVoiceChannelP2P::handleStatusChange(EStatusType status) { LLVoiceChannel::handleStatusChange(status); }
-void LLVoiceChannelP2P::handleError(EStatusType status) { LLVoiceChannel::handleError(status); }
-void LLVoiceChannelP2P::activate() { LLVoiceChannel::activate(); }
-void LLVoiceChannelP2P::requestChannelInfo() {}
-void LLVoiceChannelP2P::deactivate() { LLVoiceChannel::deactivate(); }
-void LLVoiceChannelP2P::setChannelInfo(const LLSD& channel_info) { LLVoiceChannel::setChannelInfo(channel_info); }
-void LLVoiceChannelP2P::resetChannelInfo() { LLVoiceChannel::resetChannelInfo(); }
-void LLVoiceChannelP2P::setState(EState state) { LLVoiceChannel::setState(state); }
 
 //============================================================================
 // Speakers

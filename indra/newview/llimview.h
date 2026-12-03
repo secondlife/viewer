@@ -156,15 +156,9 @@ public:
 
         LLVoiceChannel* mVoiceChannel;
         LLIMSpeakerMgr* mSpeakers;
-        bool            mP2PAsAdhocCall;
 
         bool mSessionInitialized;
 
-        //true if calling back the session URI after the session has closed is possible.
-        //Currently this will be false only for PSTN P2P calls.
-        bool mCallBackEnabled;
-
-        bool mTextIMPossible;
         bool mStartCallOnInitialize;
 
         //if IM session is created for a voice call
@@ -319,7 +313,7 @@ public:
 
     static void sendLeaveSession(const LLUUID& session_id, const LLUUID& other_participant_id);
     static bool sendStartSession(const LLUUID& temp_session_id, const LLUUID& other_participant_id,
-                          const uuid_vec_t& ids, EInstantMessage dialog, bool p2p_as_adhoc_call);
+                          const uuid_vec_t& ids, EInstantMessage dialog);
     static void sendTypingState(LLUUID session_id, LLUUID other_participant_id, bool typing);
     static void sendMessage(const std::string& utf8_text, const LLUUID& im_session_id,
                                 const LLUUID& other_participant_id, EInstantMessage dialog);

@@ -1600,14 +1600,6 @@ bool LLWebRTCVoiceClient::isVoiceWorking() const
     return mIsCoroutineActive;
 }
 
-// Returns true if calling back the session URI after the session has closed is possible.
-// Currently this will be false only for PSTN P2P calls.
-bool LLWebRTCVoiceClient::isSessionCallBackPossible(const LLUUID &session_id)
-{
-    sessionStatePtr_t session(findP2PSession(session_id));
-    return session && session->isCallbackPossible();
-}
-
 // Channel Management
 
 bool LLWebRTCVoiceClient::setSpatialChannel(const LLSD &channelInfo)
@@ -2247,18 +2239,6 @@ void LLWebRTCVoiceClient::sessionState::clearSessions()
     sSessions.clear();
 }
 
-LLWebRTCVoiceClient::sessionStatePtr_t LLWebRTCVoiceClient::findP2PSession(const LLUUID &agent_id)
-{
-    sessionStatePtr_t result = sessionState::matchSessionByChannelID(agent_id.asString());
-    if (result && !result->isSpatial())
-    {
-        return result;
-    }
-
-    result.reset();
-    return result;
-}
-
 void LLWebRTCVoiceClient::sessionState::shutdownAllConnections()
 {
     mShuttingDown = true;
@@ -2579,11 +2559,6 @@ void LLWebRTCVoiceClient::predAvatarNameResolution(const LLWebRTCVoiceClient::se
 void LLWebRTCVoiceClient::avatarNameResolved(const LLUUID &id, const std::string &name)
 {
     sessionState::for_each(boost::bind(predAvatarNameResolution, _1, id, name));
-}
-
-LLSD LLWebRTCVoiceClient::getP2PChannelInfoTemplate(const LLUUID& id) const
-{
-    return LLSD();
 }
 
 
