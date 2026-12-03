@@ -167,7 +167,7 @@ jobs:
           sudo apt install -y \
             libpulse-dev libunwind-dev \
             libgl1-mesa-dev libglu1-mesa-dev libxinerama-dev \
-            libxcursor-dev libxfixes-dev libgstreamer1.0-dev \
+            libxcursor-dev libxfixes-dev libxi-dev libgstreamer1.0-dev \
             libgstreamer-plugins-base1.0-dev ninja-build libxft-dev \
             libpipewire-0.3-dev libdbus-1-dev libvlc-dev \
             libosmesa6-dev
@@ -480,7 +480,7 @@ jobs:
           tar -xJf "${{ needs.build.outputs.viewer_channel }}.sym.tar.xz" -C _artifacts
       - name: Post Windows symbols
         if: env.BUGSPLAT_DATABASE && env.SYMBOL_UPLOAD_CLIENT_ID
-        uses: BugSplat-Git/symbol-upload@b10247248859357264522ebb6d72f225b99be02b
+        uses: BugSplat-Git/symbol-upload@63a9d67e0d581f4b314d61327ce0e74b77f74823
         with:
           clientId: "${{ env.SYMBOL_UPLOAD_CLIENT_ID }}"
           clientSecret: "${{ env.SYMBOL_UPLOAD_CLIENT_SECRET }}"
@@ -524,7 +524,7 @@ jobs:
           done
       - name: Post Mac symbols
         if: env.BUGSPLAT_DATABASE && env.SYMBOL_UPLOAD_CLIENT_ID
-        uses: BugSplat-Git/symbol-upload@b10247248859357264522ebb6d72f225b99be02b
+        uses: BugSplat-Git/symbol-upload@63a9d67e0d581f4b314d61327ce0e74b77f74823
         with:
           clientId: "${{ env.SYMBOL_UPLOAD_CLIENT_ID }}"
           clientSecret: "${{ env.SYMBOL_UPLOAD_CLIENT_SECRET }}"
