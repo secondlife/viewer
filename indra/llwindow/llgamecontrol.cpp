@@ -1039,10 +1039,14 @@ S16 LLGameControl::Options::AxisOptions::computeModifiedValue(S16 raw_value) con
     }
     else if (mCurve != DEFAULT_AXIS_CURVE)
     {
-        // Apply the response curve to the magnitude, keeping the sign.
-        F32 normalized = (F32)new_value / 32767.f;
-        F32 curved = std::copysign(std::pow(std::fabs(normalized), (F32)mCurve / 100.f), normalized);
-        new_value = (S16)std::clamp((S32)std::lround(curved * 32767.f), -32768, 32767);
+        // Apply the response curve to the travel beyond the dead zone, so the
+        // output rises continuously from 0 at the dead-zone edge, then map it
+        // back onto that same range and restore the sign.
+        F32 range = 32767.f - (F32)mDeadZone;
+        F32 t = std::min(((F32)abs(new_value) - (F32)mDeadZone) / range, 1.f);
+        F32 curved = (F32)mDeadZone + std::pow(t, (F32)mCurve / 100.f) * range;
+        S32 magnitude = (S32)std::lround(curved);
+        new_value = (S16)std::clamp(new_value < 0 ? -magnitude : magnitude, -32768, 32767);
     }
     return new_value;
 }

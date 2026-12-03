@@ -411,14 +411,14 @@
                         multi_select="false"
                         selection_type="header"
                         fg_disable_color="ScrollUnselectedColor">
-                        <scroll_list.columns name="input_glyph" label="Input"          relative_width="0.10"/>
-                        <scroll_list.columns name="input"       label="Axis"           relative_width="0.16"/>
-                        <scroll_list.columns name="raw_value"   label="Raw Value"      relative_width="0.13"/>
-                        <scroll_list.columns name="offset"      label="Offset"         relative_width="0.09"/>
-                        <scroll_list.columns name="invert"      label="Invert"         type="checkbox" relative_width="0.09"/>
-                        <scroll_list.columns name="dead_zone"   label="Dead Zone"      relative_width="0.15"/>
-                        <scroll_list.columns name="curve"       label="Curve %"        relative_width="0.09"/>
-                        <scroll_list.columns name="fixed_value" label="Adjusted Value" relative_width="0.19"/>
+                        <scroll_list.columns name="input_glyph" label="Input"          relative_width="0.08"/>
+                        <scroll_list.columns name="input"       label="Axis"           relative_width="0.152"/>
+                        <scroll_list.columns name="raw_value"   label="Raw Value"      relative_width="0.1407"/>
+                        <scroll_list.columns name="offset"      label="Offset"         relative_width="0.0917"/>
+                        <scroll_list.columns name="invert"      label="Invert"         type="checkbox" relative_width="0.0917"/>
+                        <scroll_list.columns name="dead_zone"   label="Dead Zone"      relative_width="0.1517"/>
+                        <scroll_list.columns name="curve"       label="Curve %"        relative_width="0.0916"/>
+                        <scroll_list.columns name="fixed_value" label="Adjusted Value" relative_width="0.2006"/>
                     </scroll_list>
                 </panel>
                 <panel
