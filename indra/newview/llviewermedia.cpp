@@ -2818,14 +2818,11 @@ void LLViewerMediaImpl::setSize(int width, int height)
     mMediaHeight = height;
     if (mUseEmbeddedBrowser)
     {
-        if (width > 0 && height > 0 && mEmbeddedBrowserHalfSize)
+        if (width > 0 && height > 0)
         {
-            // The zoom too: a size under EMBEDDED_BROWSER_HALF_SIZE_MIN isn't halved.
+            // The zoom too: it goes with the size when the size is fitted to the
+            // buffer limit or halved -- see getEmbeddedBrowserSize().
             applyEmbeddedBrowserSize();
-        }
-        else if (width > 0 && height > 0)
-        {
-            LLEmbeddedBrowser::getInstance()->resize(mEmbeddedBrowserId, width, height);
         }
     }
     else if(mMediaSource)
@@ -2840,6 +2837,24 @@ void LLViewerMediaImpl::getEmbeddedBrowserSize(S32& width, S32& height, F64& zoo
     width = (mMediaWidth > 0) ? mMediaWidth : DEFAULT_EMBEDDED_BROWSER_WIDTH;
     height = (mMediaHeight > 0) ? mMediaHeight : DEFAULT_EMBEDDED_BROWSER_HEIGHT;
     zoom = llclamp(mZoomFactor, EMBEDDED_BROWSER_MIN_ZOOM, EMBEDDED_BROWSER_MAX_ZOOM);
+
+    // Too big for the buffer limit (e.g. a large web floater or the login page on a
+    // HiDPI display, whose size includes the UI scale): scale the size and the page
+    // zoom down together, so the page keeps the same CSS viewport and layout and the
+    // whole page stays visible, at a lower resolution. Clamping the size alone (as
+    // LLEmbeddedBrowser::resize() does with the same limit) would cut the page off.
+    static LLCachedControl<U32> max_width(gSavedSettings, "EmbeddedBrowserMaxWidth", 4096);
+    static LLCachedControl<U32> max_height(gSavedSettings, "EmbeddedBrowserMaxHeight", 4096);
+    const S32 limit_width = llmax((S32)max_width(), 1);
+    const S32 limit_height = llmax((S32)max_height(), 1);
+    if (width > limit_width || height > limit_height)
+    {
+        const F64 fit = llmin((F64)limit_width / width, (F64)limit_height / height);
+        width = llclamp((S32)(width * fit), 1, limit_width);
+        height = llclamp((S32)(height * fit), 1, limit_height);
+        zoom *= fit;
+    }
+
     if (mEmbeddedBrowserHalfSize && width >= EMBEDDED_BROWSER_HALF_SIZE_MIN && height >= EMBEDDED_BROWSER_HALF_SIZE_MIN)
     {
         // Half the pixels each way at half the page zoom: the page keeps the same CSS
