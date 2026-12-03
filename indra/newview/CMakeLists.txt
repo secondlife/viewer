@@ -2672,6 +2672,40 @@ if (LL_TESTS)
     INCLUDE_DIRS ${llvoicechannel_gtest_INCLUDE_DIRS}
     )
   target_precompile_headers(UNIT_TEST_llvoicechannel PRIVATE llviewerprecompiledheaders.h)
+
+  # GoogleTest suite for llimview.cpp.  The file is compiled as is, against
+  # the real llui and llmessage (LLCallDialog and friends are LLFloaters,
+  # whose base classes are far too big to stub) and stubs for the rest of
+  # the viewer (gtests/llimview_stubs.cpp) that record what it does through
+  # a test world (gtests/llimview_test_world.h).
+  set(llimview_gtest_INCLUDE_DIRS
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${CMAKE_CURRENT_SOURCE_DIR}/gtests
+    )
+  foreach (lib llmessage llaudio llcharacter llimage llinventory llplugin llprimitive llrender llui
+               llfilesystem llwindow lllogin llappearance)
+    list(APPEND llimview_gtest_INCLUDE_DIRS $<TARGET_PROPERTY:${lib},INTERFACE_INCLUDE_DIRECTORIES>)
+  endforeach ()
+  ll_add_gtest(llimview
+    SOURCES
+      llimview.cpp
+      llchatservicehistorycore.cpp
+      gtests/llimview_test_world.h
+      gtests/llimview_stubs.cpp
+      gtests/llimview_test.cpp
+    LIBRARIES
+      llui
+      llmessage
+      llinventory
+      llcorehttp
+      llxml
+      llmath
+      llcommon
+    INCLUDE_DIRS ${llimview_gtest_INCLUDE_DIRS}
+    # The tests run a real LLMessageSystem, built from the message template.
+    DEFINITIONS "LLIMVIEW_TEST_MESSAGE_TEMPLATE=\"${CMAKE_SOURCE_DIR}/../scripts/messages/message_template.msg\""
+    )
+  target_precompile_headers(UNIT_TEST_llimview PRIVATE llviewerprecompiledheaders.h)
 endif (LL_TESTS)
 
 check_message_template(${VIEWER_BINARY_NAME})
