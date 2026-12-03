@@ -417,7 +417,7 @@
                         <scroll_list.columns name="offset"      label="Offset"         relative_width="0.0917"/>
                         <scroll_list.columns name="invert"      label="Invert"         type="checkbox" relative_width="0.0917"/>
                         <scroll_list.columns name="dead_zone"   label="Dead Zone"      relative_width="0.1517"/>
-                        <scroll_list.columns name="curve"       label="Curve %"        relative_width="0.0916"/>
+                        <scroll_list.columns name="curve"       label="Curve"        relative_width="0.0916"/>
                         <scroll_list.columns name="fixed_value" label="Adjusted Value" relative_width="0.2006"/>
                     </scroll_list>
                 </panel>

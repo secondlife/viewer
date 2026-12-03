@@ -1039,10 +1039,10 @@ S16 LLGameControl::Options::AxisOptions::computeModifiedValue(S16 raw_value) con
     }
     else if (mCurve != DEFAULT_AXIS_CURVE)
     {
-        // Apply the response curve to the travel beyond the dead zone, so the
-        // output rises continuously from 0 at the dead-zone edge, then map it
-        // back onto that same range and restore the sign.
-        F32 range = 32767.f - (F32)mDeadZone;
+        // Apply the response curve to the travel beyond the dead zone. Output
+        // starts at the dead-zone value (as in the linear case) and still
+        // reaches full scale. S16 reaches one step further on the negative side.
+        F32 range = (new_value < 0 ? 32768.f : 32767.f) - (F32)mDeadZone;
         F32 t = std::min(((F32)abs(new_value) - (F32)mDeadZone) / range, 1.f);
         F32 curved = (F32)mDeadZone + std::pow(t, (F32)mCurve / 100.f) * range;
         S32 magnitude = (S32)std::lround(curved);

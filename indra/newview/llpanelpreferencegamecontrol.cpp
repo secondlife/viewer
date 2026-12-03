@@ -650,17 +650,20 @@ void LLPanelPreferenceGameControl::onAxisStateSelect()
         if (column_index == offset_col || column_index == dead_zone_col || column_index == curve_col)
         {
             fitInRect(mNumericValueEditor, mAxisState, row_index, column_index);
+            // The editor is shared: the curve is a decimal, the other columns are integers.
+            mNumericValueEditor->setPrecision(column_index == curve_col ? 1 : 0);
+            mNumericValueEditor->setIncrement(column_index == curve_col ? 0.1f : 1.f);
             if (column_index == dead_zone_col)  // Dead Zone
             {
                 mNumericValueEditor->setMinValue(0);
                 mNumericValueEditor->setMaxValue(LLGameControl::MAX_AXIS_DEAD_ZONE);
                 mNumericValueEditor->setValue(deviceOptions.getAxisOptions()[row_index].mDeadZone);
             }
-            else if (column_index == curve_col)  // Response curve (percent, 100 = linear)
+            else if (column_index == curve_col)  // Response curve (1.0 = linear)
             {
-                mNumericValueEditor->setMinValue(LLGameControl::MIN_AXIS_CURVE);
-                mNumericValueEditor->setMaxValue(LLGameControl::MAX_AXIS_CURVE);
-                mNumericValueEditor->setValue(deviceOptions.getAxisOptions()[row_index].mCurve);
+                mNumericValueEditor->setMinValue(LLGameControl::MIN_AXIS_CURVE / 100.f);
+                mNumericValueEditor->setMaxValue(LLGameControl::MAX_AXIS_CURVE / 100.f);
+                mNumericValueEditor->setValue(deviceOptions.getAxisOptions()[row_index].mCurve / 100.f);
             }
             else  // Offset
             {
@@ -717,8 +720,10 @@ void LLPanelPreferenceGameControl::onCommitNumericValue()
             value = std::clamp<S32>(value, 0, LLGameControl::MAX_AXIS_DEAD_ZONE);
             deviceOptions.getAxisOptions()[row_index].mDeadZone = (U16)value;
         }
-        else if (column_index == curve_col)  // Response curve (percent, 100 = linear)
+        else if (column_index == curve_col)  // Response curve (1.0 = linear)
         {
+            // Convert the decimal shown (steps of 0.1) to the stored percentage.
+            value = (S32)std::lround(mNumericValueEditor->getValue().asReal() * 10.0) * 10;
             value = std::clamp<S32>(value, LLGameControl::MIN_AXIS_CURVE, LLGameControl::MAX_AXIS_CURVE);
             deviceOptions.getAxisOptions()[row_index].mCurve = (U16)value;
 
@@ -734,7 +739,7 @@ void LLPanelPreferenceGameControl::onCommitNumericValue()
 
                 if (LLScrollListItem* other_row = mAxisState->getItemByIndex(other_row_index))
                 {
-                    setNumericLabel(other_row->getColumn(curve_col), value);
+                    setCurveLabel(other_row->getColumn(curve_col), value);
                 }
             }
         }
@@ -743,7 +748,14 @@ void LLPanelPreferenceGameControl::onCommitNumericValue()
             value = std::clamp<S32>(value, -LLGameControl::MAX_AXIS_OFFSET, LLGameControl::MAX_AXIS_OFFSET);
             deviceOptions.getAxisOptions()[row_index].mOffset = (S16)value;
         }
-        setNumericLabel(row->getColumn(column_index), value);
+        if (column_index == curve_col)
+        {
+            setCurveLabel(row->getColumn(column_index), value);
+        }
+        else
+        {
+            setNumericLabel(row->getColumn(column_index), value);
+        }
         LLGameControl::setDeviceOptions(mStateSelectedDeviceGUID, deviceOptions);
     }
 }
@@ -1654,7 +1666,7 @@ void LLPanelPreferenceGameControl::populateAxisStateOptionCells()
         rows[i]->getColumn(invert_col)->setValue(axis_options.mMultiplier == -1);  // Invert checkbox
         setNumericLabel(rows[i]->getColumn(offset_col), axis_options.mOffset);      // Offset
         setNumericLabel(rows[i]->getColumn(dead_zone_col), axis_options.mDeadZone); // Dead Zone
-        setNumericLabel(rows[i]->getColumn(curve_col), axis_options.mCurve);        // Response curve (%)
+        setCurveLabel(rows[i]->getColumn(curve_col), axis_options.mCurve);          // Response curve
     }
 }
 
@@ -1997,6 +2009,12 @@ S32 LLPanelPreferenceGameControl::axisStateColumn(const std::string& name) const
 void LLPanelPreferenceGameControl::setNumericLabel(LLScrollListCell* cell, S32 value)
 {
     cell->setValue(llformat("%d ", value));
+}
+
+// Shows the stored curve percentage as a decimal (100 -> "1.0").
+void LLPanelPreferenceGameControl::setCurveLabel(LLScrollListCell* cell, S32 percent)
+{
+    cell->setValue(llformat("%.1f ", percent / 100.f));
 }
 
 // Positions a UI control (combobox or spin control) to overlay a specific table cell.

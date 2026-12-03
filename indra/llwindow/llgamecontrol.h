@@ -273,8 +273,8 @@ public:
     static const U16 MAX_AXIS_DEAD_ZONE = 16384;
     static const U16 MAX_AXIS_OFFSET = 16384;
 
-    // Response curve exponent, stored as an integer percentage so it can be edited
-    // with the integer spinner: 100 = linear, <100 = more sensitive near the center
+    // Response curve exponent, stored as an integer percentage (the UI shows it
+    // as a decimal, 1.0 = 100): 100 = linear, <100 = more sensitive near the center
     // of travel, >100 = finer control near the center (exponent = value / 100).
     static constexpr U16 DEFAULT_AXIS_CURVE = 100;
     static constexpr U16 MIN_AXIS_CURVE = 50;
