@@ -30,6 +30,11 @@
 
 #include "llviewerprecompiledheaders.h"
 
+// X11 (via the precompiled header) defines None, which gtest uses as a type name
+#ifdef None
+#undef None
+#endif
+
 #include "llgtest.h"
 
 #include "llimview_test_world.h"
