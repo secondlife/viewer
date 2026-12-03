@@ -2655,8 +2655,8 @@ if (LL_TESTS)
     $<TARGET_PROPERTY:llwebrtc,INTERFACE_INCLUDE_DIRECTORIES>
     )
   # Headers the viewer pulls in through llvoicewebrtc.h and its includes.
-  foreach (lib llmessage llaudio llcharacter llimage llplugin llprimitive llrender llui
-               llfilesystem llwindow lllogin llappearance)
+  foreach (lib llmessage llaudio llcharacter llimage llplugin llembeddedbrowser llprimitive
+               llrender llui llfilesystem llwindow lllogin llappearance)
     list(APPEND llvoicewebrtc_gtest_INCLUDE_DIRS $<TARGET_PROPERTY:${lib},INTERFACE_INCLUDE_DIRECTORIES>)
   endforeach ()
 
