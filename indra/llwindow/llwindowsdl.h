@@ -37,6 +37,8 @@
 #include "SDL3/SDL.h"
 #include "SDL3/SDL_endian.h"
 
+#include <functional>
+
 #ifdef LL_WAYLAND
 #include <wayland-client-protocol.h>
 #endif
@@ -121,6 +123,9 @@ public:
 
     void gatherInput(bool app_has_focus) override;
 
+    // Keep native input responsive while yielding between frames.
+    void waitForInput(U32 milliseconds, const std::function<bool()>& app_has_focus);
+
     SDL_AppResult handleEvent(const SDL_Event& event, bool app_has_focus);
     static SDL_AppResult handleEvents(const SDL_Event& event, bool app_has_focus);
 
@@ -204,12 +209,14 @@ protected:
 
     bool SDLReallyCaptureInput(bool capture);
     U32 SDLCheckGrabbyKeys(U32 keysym, bool gain);
+    bool updatePointerGrab();
 
     //
     // Platform specific variables
     //
     U32 mGrabbyKeyFlags = 0;
     S32 mReallyCapturedCount = 0;
+    bool mMouseClipped = false;
     SDL_Window *mWindow = nullptr;
     SDL_GLContext mContext = nullptr;
     SDL_Cursor *mSDLCursors[UI_CURSOR_COUNT];
@@ -244,6 +251,9 @@ public:
         Display* xdisplay = nullptr;
         Window xwindow = 0;
         int xscreen = -1;
+        // XInput2 master pointer used for pointer grabs, or -1 when SDL isn't
+        // reading the mouse through XInput2 (then core grabs are used).
+        int xi_pointer = -1;
     };
     static X11_DATA sX11Data;
 #endif

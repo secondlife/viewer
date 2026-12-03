@@ -200,7 +200,7 @@ public:
     void setFilterSubString(const std::string& string);
     const std::string getFilterSubString();
     void setSinceLogoff(bool sl);
-    void setHoursAgo(U32 hours);
+    void setHoursAgo(F32 hours);
     void setDateSearchDirection(U32 direction);
     bool getSinceLogoff();
     void setFilterLinks(U64 filter_links);
@@ -244,7 +244,7 @@ public:
 
     // Find whichever inventory panel is active / on top.
     // "Auto_open" determines if we open an inventory panel if none are open.
-    static LLInventoryPanel *getActiveInventoryPanel(bool auto_open = true);
+    static LLInventoryPanel *getActiveInventoryPanel(bool auto_open = true, bool restore_minimized = true);
 
     static void openInventoryPanelAndSetSelection(bool auto_open,
                                                     const LLUUID& obj_id,

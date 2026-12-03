@@ -36,6 +36,7 @@
 #include "llatomic.h"
 
 #include <atomic>
+#include <mutex>
 #include <vector>
 
 class LLStreamedAudioSourceOpenAL;
@@ -92,6 +93,7 @@ class LLAudioEngine_OpenAL : public LLAudioEngine
         static const float WIND_BUFFER_SIZE_SEC; // 1/20th sec
 
         ALCdevice* mALDevice;
+        std::mutex mALDeviceMutex;
 
         bool mHasReopenExt;
         LPALCREOPENDEVICESOFT mReopenDeviceSOFT;
@@ -134,6 +136,7 @@ class LLAudioBufferOpenAL : public LLAudioBuffer{
         virtual ~LLAudioBufferOpenAL();
 
         bool loadWAV(const std::string& filename);
+        bool loadWAV(const std::vector<U8>& wav_data);
         U32 getLength();
 
         friend class LLAudioChannelOpenAL;
