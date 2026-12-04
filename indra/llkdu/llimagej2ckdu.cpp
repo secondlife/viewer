@@ -497,7 +497,40 @@ bool LLImageJ2CKDU::initDecode(LLImageJ2C &base, LLImageRaw &raw_image, F32 deco
         kdu_dims dims; mCodeStreamp->get_dims(0,dims);
         S32 channels = base.getComponents() - first_channel;
         channels = llmin(channels,max_channel_count);
-        raw_image.resize(dims.size.x, dims.size.y, channels);
+
+        // Sanity check
+        if (dims.size.x <= 0
+            || dims.size.y <= 0
+            || channels <= 0)
+        {
+            base.setLastError("J2C decoded dimensions or channel count are invalid");
+            base.decodeFailed();
+            cleanupCodeStream();
+            LL_DEBUGS("Texture") << "J2C decoded dimensions or channel count are invalid!" << LL_ENDL;
+            return false;
+        }
+
+        if (dims.size.x > U16_MAX // permitting larger images than normal for upload purposes/scaling
+            || dims.size.y > U16_MAX
+            || (U64)dims.size.x * dims.size.y * channels > (U64)MAX_IMAGE_DATA_SIZE)
+        {
+            base.setLastError("J2C decoded dimensions exceed limits");
+            base.decodeFailed();
+            cleanupCodeStream();
+            LL_DEBUGS("Texture") << "J2C decoded dimensions " << dims.size.x << "x" << dims.size.y
+                << " exceed limits; refusing image." << LL_ENDL;
+            return false;
+        }
+
+        if (!raw_image.resize((U16)dims.size.x, (U16)dims.size.y, channels))
+        {
+            base.setLastError("Failed to resize raw image");
+            base.decodeFailed();
+            cleanupCodeStream();
+            LL_DEBUGS("Texture") << "Failed to resize raw image to " << (S32)dims.size.x << "x" << (S32)dims.size.y
+                << " with " << channels << " channels." << LL_ENDL;
+            return false;
+        }
 
         if (!mTileIndicesp)
         {
@@ -514,6 +547,11 @@ bool LLImageJ2CKDU::initDecode(LLImageJ2C &base, LLImageRaw &raw_image, F32 deco
     catch (const KDUError& msg)
     {
         base.setLastError(msg.what());
+        base.decodeFailed();
+        if (mCodeStreamp->exists())
+        {
+            cleanupCodeStream();
+        }
         return false;
     }
     catch (const kdu_exception& kdu_value)
@@ -523,12 +561,22 @@ bool LLImageJ2CKDU::initDecode(LLImageJ2C &base, LLImageRaw &raw_image, F32 deco
         // specially because boost::current_exception_diagnostic_information()
         // could do nothing with it.
         base.setLastError(report_kdu_exception(kdu_value));
+        base.decodeFailed();
+        if (mCodeStreamp->exists())
+        {
+            cleanupCodeStream();
+        }
         return false;
     }
     catch (...)
     {
         base.setLastError("Unknown J2C error: " +
                           boost::current_exception_diagnostic_information());
+        base.decodeFailed();
+        if (mCodeStreamp->exists())
+        {
+            cleanupCodeStream();
+        }
         return false;
     }
 
@@ -554,7 +602,6 @@ bool LLImageJ2CKDU::decodeImpl(LLImageJ2C &base, LLImageRaw &raw_image, F32 deco
         if (!initDecode(base, raw_image, decode_time, mode, first_channel, max_channel_count))
         {
             // Initializing the J2C decode failed, bail out.
-            cleanupCodeStream();
             return true; // done
         }
     }

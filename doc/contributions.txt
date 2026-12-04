@@ -956,6 +956,8 @@ Luban Yiyuan
 Luc Starsider
 Luminous Luminos
 	STORM-959
+Luna Witch
+	secondlife/viewer#6810
 Lunita Savira
 Maccus McCullough
 maciek marksman
@@ -1204,6 +1206,10 @@ Ollie Kubrick
 Orenj Marat
 Orion Delphis
 Oryx Tempel
+Overseer333
+    secondlife/viewer-p#791
+    secondlife/viewer-p#792
+    secondlife/viewer-p#793
 PanteraPolnocy
 	SL-18891
 	SL-18904
