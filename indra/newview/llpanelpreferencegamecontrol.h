@@ -127,6 +127,7 @@ protected:
     // change here.  Returns -1 if no such column exists.
     S32 axisStateColumn(const std::string& name) const;
     static void setNumericLabel(LLScrollListCell* cell, S32 value);  // Format numeric cell
+    static void setCurveLabel(LLScrollListCell* cell, F32 curve);
     static void fitInRect(LLUICtrl* ctrl, LLScrollListCtrl* grid, S32 row_index, S32 col_index);  // Position editor over cell
 
 private:
