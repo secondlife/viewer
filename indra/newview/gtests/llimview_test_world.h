@@ -50,6 +50,7 @@
 #include <vector>
 
 class LLIMSpeakerMgr;
+class LLViewerRegion;
 
 namespace llimview_test
 {
@@ -72,6 +73,12 @@ struct Notification
     LLSD        mSubstitutions;
     LLSD        mPayload;
     std::function<void(const LLSD&, const LLSD&)> mFunctor;
+};
+
+struct HttpPost
+{
+    std::string mUrl;
+    LLSD        mBody;
 };
 
 // An LLVoiceChannel created by llimview.cpp, and what was done to it.
@@ -117,6 +124,8 @@ public:
     std::map<LLUUID, std::string> mGroups;                    // group id -> name
     bool                       mDoNotDisturb{ false };
     bool                       mGodlike{ false };
+    LLViewerRegion*            mAgentRegion{ nullptr };
+    std::map<std::string, std::string> mCapabilities;
 
     //------------------------------------------------------------------
     // Friends (LLAvatarTracker), and the mute list.
@@ -157,6 +166,7 @@ public:
     std::vector<LLUUID>         mRecentPeople;
     std::vector<LLUUID>         mIMsStarted; // LLAvatarActions::startIM()
     std::vector<std::pair<LLUUID, LLUUID>> mDoNotDisturbReplies; // to, session
+    std::vector<HttpPost>       mHttpPosts;
     std::vector<std::pair<std::string, std::string>> mLoggedLines; // LLLogChat::saveHistory(): file, line
     std::vector<std::string>    mHistoryLoads; // LLLogChat::loadChatHistory() file names
     std::vector<LLUUID>         mPrioritizedResidents; // LLChatServiceHistory
@@ -168,6 +178,8 @@ public:
 
     std::vector<Notification> notificationsNamed(const std::string& name) const;
     std::vector<LLSD>         floatersShown(const std::string& name) const;
+
+    static LLViewerRegion* fakeRegion();
 
 private:
     TestWorld() = default;

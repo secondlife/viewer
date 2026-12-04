@@ -43,6 +43,7 @@
 #include "llcallingcard.h"
 #include "llchatservicehistory.h"
 #include "llconversationlog.h"
+#include "llcorehttputil.h"
 #include "llfloaterimcontainer.h"
 #include "llfloaterimnearbychat.h"
 #include "llfloaterimsession.h"
@@ -62,9 +63,11 @@
 #include "llviewercontrol.h"
 #include "llviewermessage.h"
 #include "llviewerparcelmgr.h"
+#include "llviewerregion.h"
 #include "llvoicechannel.h"
 #include "llvoiceclient.h"
 #include "message.h"
+#include "llhost.h"
 
 #include <algorithm>
 
@@ -165,6 +168,12 @@ std::vector<LLSD> TestWorld::floatersShown(const std::string& name) const
         }
     }
     return result;
+}
+
+LLViewerRegion* TestWorld::fakeRegion()
+{
+    static LLViewerRegion* sRegion = new LLViewerRegion(0, LLHost(), 0, 0, 256.f);
+    return sRegion;
 }
 
 //============================================================================
@@ -325,11 +334,39 @@ bool LLAgent::getGroupData(const LLUUID& group_id, LLGroupData& data) const
 bool LLAgent::isDoNotDisturb() const { return world().mDoNotDisturb; }
 bool LLAgent::isGodlike() const { return world().mGodlike; }
 
-// The agent is never in a region.  Everything llimview.cpp asks a region for
-// leads to an HTTP request through the real llmessage, which can't be
-// answered here, so the tests take the region-less paths.
-LLViewerRegion* LLAgent::getRegion() const { return nullptr; }
+// Region capabilities and HTTP posts are recorded by TestWorld.
+LLViewerRegion* LLAgent::getRegion() const { return world().mAgentRegion; }
 std::string     LLAgent::getRegionCapability(const std::string&) { return std::string(); }
+
+LLViewerRegion::LLViewerRegion(const U64&, const LLHost&, const U32, const U32, const F32) :
+    mImpl(nullptr),
+    mRegionFlags(0)
+{
+}
+
+LLViewerRegion::~LLViewerRegion() {}
+
+std::string LLViewerRegion::getCapability(std::string_view name) const
+{
+    auto found = world().mCapabilities.find(std::string(name));
+    return found == world().mCapabilities.end() ? std::string() : found->second;
+}
+
+const LLHost& LLViewerRegion::getHost() const
+{
+    static const LLHost host;
+    return host;
+}
+
+std::string LLViewerRegion::getDescription() const { return std::string(); }
+
+namespace LLCoreHttpUtil
+{
+void HttpCoroutineAdapter::messageHttpPost(const std::string& url, const LLSD& postData, const std::string&, const std::string&)
+{
+    world().mHttpPosts.push_back({ url, postData });
+}
+}
 
 const LLVector3& LLAgent::getPositionAgent()
 {
@@ -555,7 +592,8 @@ void        LLTranslate::translateMessage(const std::string&, const std::string&
 }
 
 //============================================================================
-// Floaters, toolbars and controls: none ever exist.
+// Most floaters, toolbars and controls never exist; the call-dialog expiry
+// test constructs its dialog directly.
 //============================================================================
 
 LLFloaterIMSession* LLFloaterIMSession::findInstance(const LLUUID&) { return nullptr; }

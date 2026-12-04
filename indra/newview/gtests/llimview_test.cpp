@@ -60,6 +60,7 @@
 #include "message.h"
 
 #include <algorithm>
+#include <filesystem>
 #include <memory>
 #include <string>
 #include <vector>
@@ -154,7 +155,7 @@ void declareBool(LLControlGroup& group, const std::string& name)
     }
 }
 
-// Process-wide setup: logging, the message system, the voice client, the
+// Process-wide setup: logging, UI, the message system, the voice client, the
 // name cache, the settings llimview.cpp reads, and the HTTP node tree.
 class IMViewEnvironment : public testing::Environment
 {
@@ -165,6 +166,10 @@ public:
         LLError::setDefaultLevel(LLError::LEVEL_ERROR);
 
         ll_init_apr();
+
+        std::filesystem::path viewer_dir =
+            std::filesystem::path(LLIMVIEW_TEST_MESSAGE_TEMPLATE).parent_path().parent_path().parent_path() / "indra/newview";
+        gDirUtilp->initAppDirs("SecondLife", viewer_dir.string());
 
         // Starting group and conference sessions builds
         // ImprovedInstantMessage messages in the real message system.  It's
@@ -199,7 +204,32 @@ public:
             gSavedSettings.declareString("VoiceServerType", "", "", LLControlVariable::PERSIST_NO);
         }
 
+        LLUI::settings_map_t ui_settings;
+        ui_settings["config"]  = &gSavedSettings;
+        ui_settings["floater"] = &gSavedSettings;
+        ui_settings["ignores"] = &gSavedSettings;
+        ui_settings["account"] = &gSavedPerAccountSettings;
+        LLUI::createInstance(ui_settings, nullptr, nullptr, nullptr);
+
+        LLFontManager::initClass();
+        LLFontGL::initClass(96.f, 1.f, 1.f, gDirUtilp->getAppRODataDir(), false);
+        LLFloaterView::Params floater_view_params;
+        floater_view_params.name("Floater View");
+        floater_view_params.rect(LLRect(0, 480, 640, 0));
+        floater_view_params.mouse_opaque(false);
+        floater_view_params.follows.flags(FOLLOWS_ALL);
+        floater_view_params.tab_stop(false);
+        gFloaterView = LLUICtrlFactory::create<LLFloaterView>(floater_view_params);
+
         LLHTTPRegistrar::buildAllServices(sHttpRoot);
+    }
+
+    void TearDown() override
+    {
+        delete gFloaterView;
+        gFloaterView = nullptr;
+        LLUI::deleteSingleton();
+        LLFontManager::cleanupClass();
     }
 
     static LLHTTPNode sHttpRoot;
@@ -1998,6 +2028,30 @@ TEST_F(IMViewTest, GroupInvitationForACallAlreadyStartedKeepsTheCall)
 
 namespace
 {
+    class ExpiringIncomingCallDialog : public LLIncomingCallDialog
+    {
+    public:
+        explicit ExpiringIncomingCallDialog(const LLSD& payload) : LLIncomingCallDialog(payload)
+        {
+            setIsSingleInstance(true);
+        }
+
+        void expire()
+        {
+            mLifetime = -1;
+            mLifetimeTimer.start();
+            draw();
+        }
+
+        void closeFloater(bool app_quitting = false) override
+        {
+            mClosed = true;
+            LLIncomingCallDialog::closeFloater(app_quitting);
+        }
+
+        bool mClosed{ false };
+    };
+
     LLSD invitePayload(const LLUUID& session_id, const LLUUID& caller_id, const std::string& session_name, EInstantMessage type,
                        const std::string& notify_box_type, const LLSD& voice_channel_info)
     {
@@ -2064,6 +2118,38 @@ TEST_F(IMViewTest, DecliningAP2PCallStartsNoSession)
         1, invitePayload(session_id, ALICE_ID, "Alice", IM_SESSION_P2P_INVITE, "VoiceInviteP2P", channelInfo("sip:alice")));
 
     EXPECT_FALSE(gIMMgr->hasSession(session_id));
+}
+
+TEST_F(IMViewTest, P2PInvitationExpiryClearsPendingStateClosesDialogAndDeclinesOnce)
+{
+    LLUUID session_id = ALICE_ID ^ AGENT_ID;
+    gIMMgr->inviteToSession(session_id, "Alice", ALICE_ID, "Alice Tester", IM_SESSION_P2P_INVITE,
+                            LLIMMgr::INVITATION_TYPE_VOICE, channelInfo("sip:alice"));
+    auto shown = world().floatersShown("incoming_call");
+    ASSERT_EQ(shown.size(), 1u);
+    LLSD payload = shown.front();
+    gIMMgr->addPendingAgentListUpdates(session_id, LLSD().with("updates", LLSD().with(BOB_ID.asString(), "ENTER")));
+
+    world().mAgentRegion = TestWorld::fakeRegion();
+    world().mCapabilities["ChatSessionRequest"] = "https://sim.test/ChatSessionRequest";
+
+    ExpiringIncomingCallDialog dialog(payload);
+    dialog.setVisible(true);
+    dialog.expire();
+
+    EXPECT_TRUE(dialog.mClosed);
+    EXPECT_FALSE(dialog.getVisible());
+    EXPECT_TRUE(gIMMgr->getPendingAgentListUpdates(session_id).isUndefined());
+    EXPECT_FALSE(gIMMgr->hasSession(session_id));
+    ASSERT_EQ(world().mHttpPosts.size(), 1u);
+    EXPECT_EQ(world().mHttpPosts[0].mUrl, "https://sim.test/ChatSessionRequest");
+    EXPECT_EQ(world().mHttpPosts[0].mBody["method"].asString(), "decline p2p voice");
+    EXPECT_EQ(world().mHttpPosts[0].mBody["session-id"].asUUID(), session_id);
+
+    gIMMgr->inviteToSession(session_id, "Alice", ALICE_ID, "Alice Tester", IM_SESSION_P2P_INVITE,
+                            LLIMMgr::INVITATION_TYPE_VOICE, channelInfo("sip:alice"));
+    EXPECT_EQ(world().floatersShown("incoming_call").size(), 2u);
+    EXPECT_EQ(world().mHttpPosts.size(), 1u);
 }
 
 TEST_F(IMViewTest, AcceptingAGroupCallJoinsTheGroupSession)
