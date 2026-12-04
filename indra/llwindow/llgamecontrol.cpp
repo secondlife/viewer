@@ -1041,10 +1041,13 @@ S16 LLGameControl::Options::AxisOptions::computeModifiedValue(S16 raw_value) con
     {
         // Apply the response curve to the travel beyond the dead zone. Output
         // starts at the dead-zone value (as in the linear case) and still
-        // reaches full scale. S16 reaches one step further on the negative side.
-        F32 range = (new_value < 0 ? 32768.f : 32767.f) - (F32)mDeadZone;
+        // ends where the linear case does: at the farthest value this side of
+        // the axis can reach once offset and invert are applied.
+        S32 raw_end = (new_value < 0) == (mMultiplier > 0) ? -32768 : 32767;
+        S32 reach = abs(std::clamp((raw_end + S32(mOffset)) * mMultiplier, -32768, 32767));
+        F32 range = std::max((F32)(reach - mDeadZone), 1.f);
         F32 t = std::min(((F32)abs(new_value) - (F32)mDeadZone) / range, 1.f);
-        F32 curved = (F32)mDeadZone + std::pow(t, (F32)mCurve / 100.f) * range;
+        F32 curved = (F32)mDeadZone + std::pow(t, mCurve) * range;
         S32 magnitude = (S32)std::lround(curved);
         new_value = (S16)std::clamp(new_value < 0 ? -magnitude : magnitude, -32768, 32767);
     }
@@ -1167,7 +1170,7 @@ std::string LLGameControl::Options::AxisOptions::saveToString() const
     }
     if (mCurve != DEFAULT_AXIS_CURVE)
     {
-        options.push_back(llformat("curve:%u", mCurve));
+        options.push_back(llformat("curve:%.1f", mCurve));
     }
 
     std::string result = LLStringUtil::join(options);
@@ -1307,11 +1310,11 @@ void LLGameControl::Options::AxisOptions::loadFromString(std::string options)
     std::string curve = pairs["curve"];
     if (!curve.empty())
     {
-        U32 number;
-        if (LLStringUtil::convertToU32(curve, number) && number >= MIN_AXIS_CURVE && number <= MAX_AXIS_CURVE
-            && std::to_string(number) == curve)
+        F32 number;
+        if (LLStringUtil::convertToF32(curve, number) && number >= MIN_AXIS_CURVE && number <= MAX_AXIS_CURVE
+            && llformat("%.1f", number) == curve)
         {
-            mCurve = (U16)number;
+            mCurve = number;
         }
         else
         {

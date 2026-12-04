@@ -37,6 +37,7 @@
 #include "llbutton.h"
 #include "llcheckboxctrl.h"
 #include "llcombobox.h"
+#include "llresmgr.h"
 #include "llsliderctrl.h"
 #include "lltabcontainer.h"
 #include "llspinctrl.h"
@@ -650,7 +651,8 @@ void LLPanelPreferenceGameControl::onAxisStateSelect()
         if (column_index == offset_col || column_index == dead_zone_col || column_index == curve_col)
         {
             fitInRect(mNumericValueEditor, mAxisState, row_index, column_index);
-            // The editor is shared: the curve is a decimal, the other columns are integers.
+            // The editor is shared: the curve is a decimal, the other columns
+            // are integers.
             mNumericValueEditor->setPrecision(column_index == curve_col ? 1 : 0);
             mNumericValueEditor->setIncrement(column_index == curve_col ? 0.1f : 1.f);
             if (column_index == dead_zone_col)  // Dead Zone
@@ -661,9 +663,9 @@ void LLPanelPreferenceGameControl::onAxisStateSelect()
             }
             else if (column_index == curve_col)  // Response curve (1.0 = linear)
             {
-                mNumericValueEditor->setMinValue(LLGameControl::MIN_AXIS_CURVE / 100.f);
-                mNumericValueEditor->setMaxValue(LLGameControl::MAX_AXIS_CURVE / 100.f);
-                mNumericValueEditor->setValue(deviceOptions.getAxisOptions()[row_index].mCurve / 100.f);
+                mNumericValueEditor->setMinValue(LLGameControl::MIN_AXIS_CURVE);
+                mNumericValueEditor->setMaxValue(LLGameControl::MAX_AXIS_CURVE);
+                mNumericValueEditor->setValue(deviceOptions.getAxisOptions()[row_index].mCurve);
             }
             else  // Offset
             {
@@ -722,10 +724,10 @@ void LLPanelPreferenceGameControl::onCommitNumericValue()
         }
         else if (column_index == curve_col)  // Response curve (1.0 = linear)
         {
-            // Convert the decimal shown (steps of 0.1) to the stored percentage.
-            value = (S32)std::lround(mNumericValueEditor->getValue().asReal() * 10.0) * 10;
-            value = std::clamp<S32>(value, LLGameControl::MIN_AXIS_CURVE, LLGameControl::MAX_AXIS_CURVE);
-            deviceOptions.getAxisOptions()[row_index].mCurve = (U16)value;
+            // The curve is a decimal, so read it again and keep one decimal.
+            F32 curve = std::round((F32)mNumericValueEditor->getValue().asReal() * 10.f) / 10.f;
+            curve = std::clamp(curve, LLGameControl::MIN_AXIS_CURVE, LLGameControl::MAX_AXIS_CURVE);
+            deviceOptions.getAxisOptions()[row_index].mCurve = curve;
 
             if (row_index == LLGameControl::AXIS_LEFT_TRIGGER
                     || row_index == LLGameControl::AXIS_RIGHT_TRIGGER)
@@ -735,11 +737,11 @@ void LLPanelPreferenceGameControl::onCommitNumericValue()
                 S32 other_row_index = row_index == LLGameControl::AXIS_LEFT_TRIGGER
                         ? LLGameControl::AXIS_RIGHT_TRIGGER
                         : LLGameControl::AXIS_LEFT_TRIGGER;
-                deviceOptions.getAxisOptions()[other_row_index].mCurve = (U16)value;
+                deviceOptions.getAxisOptions()[other_row_index].mCurve = curve;
 
                 if (LLScrollListItem* other_row = mAxisState->getItemByIndex(other_row_index))
                 {
-                    setCurveLabel(other_row->getColumn(curve_col), value);
+                    setCurveLabel(other_row->getColumn(curve_col), curve);
                 }
             }
         }
@@ -750,7 +752,7 @@ void LLPanelPreferenceGameControl::onCommitNumericValue()
         }
         if (column_index == curve_col)
         {
-            setCurveLabel(row->getColumn(column_index), value);
+            setCurveLabel(row->getColumn(column_index), deviceOptions.getAxisOptions()[row_index].mCurve);
         }
         else
         {
@@ -862,7 +864,8 @@ bool LLPanelPreferenceGameControl::postBuild()
 
     mAxisState = getChild<LLScrollListCtrl>("axis_state");
     // The axis-state table is now editable: its Invert/Offset/Dead Zone/Curve
-    // columns tune the state device's axis options while its Raw/Adjusted columns update live.
+    // columns tune the state device's axis options while its Raw/Adjusted
+    // columns update live.
     mAxisState->setCommitCallback([this](LLUICtrl*, const LLSD&) { onAxisStateSelect(); });
     mButtonState = getChild<LLScrollListCtrl>("button_state");
 
@@ -1594,9 +1597,8 @@ void LLPanelPreferenceGameControl::updateDeviceStateList()
 // Axis-state table columns (input, raw_value, invert, offset, dead_zone, curve,
 // fixed_value); their display order is defined entirely by the XML.  Raw/Adjusted
 // are filled live in draw(); Invert/Offset/Dead Zone/Curve are editable axis
-// options.
-// All cells are addressed by column name (see axisStateColumn), so reordering the
-// columns in the XML requires no change here.
+// options.  All cells are addressed by column name (see axisStateColumn), so
+// reordering the columns in the XML requires no change here.
 void LLPanelPreferenceGameControl::populateAxisStateRows()
 {
     mAxisState->clearRows();
@@ -1644,9 +1646,10 @@ void LLPanelPreferenceGameControl::populateAxisStateRows()
 }
 
 // Fills the Device State axis table's editable option cells (Invert / Offset /
-// Dead Zone / Curve) from the state tab's selected device.  Called when rows are built and
-// whenever the selected state device changes; the per-frame draw() only refreshes
-// the Raw/Adjusted columns, so it never clobbers these while the user edits.
+// Dead Zone / Curve) from the state tab's selected device.  Called when rows are
+// built and whenever the selected state device changes; the per-frame draw()
+// only refreshes the Raw/Adjusted columns, so it never clobbers these while the
+// user edits.
 void LLPanelPreferenceGameControl::populateAxisStateOptionCells()
 {
     auto options_it = mDeviceOptions.find(mStateSelectedDeviceGUID);
@@ -1732,11 +1735,12 @@ void LLPanelPreferenceGameControl::populateDeviceStateValues()
         return;
     }
 
-    // Each row is a physical axis, and its Invert/Offset/Dead-Zone/Curve options are keyed by
-    // physical axis, so Raw/Adjusted must be too.  State::mAxes/mRawAxes are keyed by
-    // canonical output axis (post-mapping), which would land on the wrong row; instead
-    // read mPhysicalRawAxes (pre-fix) / mPhysicalFixedAxes (post-fix), the pre-map values
-    // onAxis() preserves by physical index specifically for this table.
+    // Each row is a physical axis, and its Invert/Offset/Dead-Zone/Curve options
+    // are keyed by physical axis, so Raw/Adjusted must be too.  State::mAxes and
+    // mRawAxes are keyed by canonical output axis (post-mapping), which would land
+    // on the wrong row; instead read mPhysicalRawAxes (pre-fix) and
+    // mPhysicalFixedAxes (post-fix), the pre-map values onAxis() preserves by
+    // physical index specifically for this table.
     std::vector<LLScrollListItem*> axisRows = mAxisState->getAllData();
     S32 raw_col   = axisStateColumn("raw_value");
     S32 fixed_col = axisStateColumn("fixed_value");
@@ -2011,10 +2015,11 @@ void LLPanelPreferenceGameControl::setNumericLabel(LLScrollListCell* cell, S32 v
     cell->setValue(llformat("%d ", value));
 }
 
-// Shows the stored curve percentage as a decimal (100 -> "1.0").
-void LLPanelPreferenceGameControl::setCurveLabel(LLScrollListCell* cell, S32 percent)
+// Shows the curve with one decimal, formatted like the spin control.
+void LLPanelPreferenceGameControl::setCurveLabel(LLScrollListCell* cell, F32 curve)
 {
-    cell->setValue(llformat("%.1f ", percent / 100.f));
+    LLLocale locale(LLLocale::USER_LOCALE);
+    cell->setValue(llformat("%.1f ", curve));
 }
 
 // Positions a UI control (combobox or spin control) to overlay a specific table cell.
@@ -2131,9 +2136,8 @@ void LLPanelPreferenceGameControl::onResetDeviceToDefaults()
 }
 
 // Resets the state-tab device's per-axis tuning (Invert / Offset / Dead Zone /
-// Curve) to
-// defaults for every axis, leaving the axis/button remaps untouched.  This backs
-// the Device Options tab's "Restore Defaults" button.
+// Curve) to defaults for every axis, leaving the axis/button remaps untouched.
+// This backs the Device Options tab's "Restore Defaults" button.
 void LLPanelPreferenceGameControl::onResetDeviceOptionsToDefaults()
 {
     clearSelectionState();
