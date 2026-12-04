@@ -337,7 +337,7 @@ std::ostream& operator <<(std::ostream& s, const LLCredential& cred);
 class LLCertException: public LLException
 {
 public:
-    LLCertException(const LLSD& cert_data, const std::string& msg, bool suppress_warning = false);
+    LLCertException(const LLSD& cert_data, const std::string& msg, bool log_cert_warnings = true);
     virtual ~LLCertException() throw() {}
     LLSD getCertData() const { return mCertData; }
 protected:
@@ -391,8 +391,8 @@ protected:
 class LLCertValidationExpirationException : public LLCertException
 {
 public:
-    LLCertValidationExpirationException(const LLSD& cert_data, LLDate current_time, bool suppress_warning = false) :
-        LLCertException(cert_data, "CertExpired", suppress_warning)
+    LLCertValidationExpirationException(const LLSD& cert_data, LLDate current_time, bool log_cert_warnings = true) :
+        LLCertException(cert_data, "CertExpired", log_cert_warnings)
     {
         mTime = current_time;
     }

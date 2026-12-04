@@ -41,14 +41,11 @@
 #include <openssl/pem.h>
 #include <openssl/err.h>
 #include <openssl/evp.h>
-#include "llxorcipher.h"
 #include <openssl/ossl_typ.h>
 #include <openssl/x509.h>
 #include <openssl/x509v3.h>
-#include <openssl/pem.h>
 #include <openssl/asn1.h>
 #include <openssl/rand.h>
-#include <openssl/err.h>
 #include "../llmachineid.h"
 
 #define ensure_throws(str, exc_type, cert, func, ...) \
@@ -128,11 +125,14 @@ S32 LLMachineID::getLegacyID(unsigned char *unique_id, size_t len)
 S32 LLMachineID::init() { return 1; }
 
 
-LLCertException::LLCertException(const LLSD& cert_data, const std::string& msg, bool suppress_warning)
+LLCertException::LLCertException(const LLSD& cert_data, const std::string& msg, bool log_cert_warnings)
     : LLException(msg),
     mCertData(cert_data)
 {
-    LL_WARNS("SECAPI") << "Certificate Error: " << msg << LL_ENDL;
+    if (log_cert_warnings)
+        LL_WARNS("SECAPI") << "Certificate Error: " << msg << LL_ENDL;
+    else
+        LL_DEBUGS("SECAPI") << "Certificate Error: " << msg << LL_ENDL;
 }
 
 
@@ -1073,7 +1073,7 @@ namespace tut
         ensure("didn't find cert", current_cert == test_vector->end());
 
         // try to instantiate a vector from the OS system store
-        test_vector = new LLSystemCertificateVector(false);
+        test_vector = new LLSystemCertificateVector(true);
         ensure("found certs from system store", test_vector->size() > 0);
     }
 

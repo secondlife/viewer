@@ -81,7 +81,7 @@ class LLBasicCertificateVector : virtual public LLCertificateVector
 {
 public:
     LLBasicCertificateVector() : mLoaded(0), mRejected(0) {}
-    LLBasicCertificateVector(const std::string& path, bool isSystem, bool suppress_expire_warning);
+    LLBasicCertificateVector(const std::filesystem::path& filename, bool isSystem, bool suppress_expire_warning);
 
     virtual ~LLBasicCertificateVector() {}
 
@@ -153,14 +153,14 @@ public:
 
 protected:
     // verify the certificate and if it is valid and not expired add it to this certificate vector
-    int verify_and_add(const unsigned char* cert_bytes, long length, bool system, bool suppress_expire_warning);
-    int verify_and_add(X509* cert, bool system, bool suppress_expire_warning);
+    int verifyAndAdd(const unsigned char* cert_bytes, long length, bool system, bool suppress_expire_warning);
+    int verifyAndAdd(X509* cert, bool system, bool suppress_expire_warning);
     // load certificates from a file or directory
-    int load_from(const std::filesystem::path& path, bool system, bool suppress_expire_warning);
-    int load_from(const std::string& path, bool system, bool suppress_expire_warning)
+    int loadFrom(const std::filesystem::path& path, bool system, bool suppress_expire_warning);
+    int loadFrom(const std::string& path, bool system, bool suppress_expire_warning)
     {
         const std::filesystem::path file_path = fsyspath(path);
-        return load_from(file_path, system, suppress_expire_warning);
+        return loadFrom(file_path, system, suppress_expire_warning);
     }
 
     int mLoaded;
@@ -181,7 +181,7 @@ public:
     virtual ~LLSystemCertificateVector() {}
 
 private:
-    int load_from_system(bool suppress_expire_warning);
+    int loadFromSystem(bool suppress_expire_warning);
 };
 
 // class LLCertificateStore
@@ -192,7 +192,7 @@ class LLBasicCertificateStore : virtual public LLBasicCertificateVector, public 
 {
 public:
     // Load the certificate bundle from the file
-    LLBasicCertificateStore(const std::string& filename) :
+    LLBasicCertificateStore(const std::filesystem::path& filename) :
         LLBasicCertificateVector(filename, false, false),
         mFilename(filename) {}
 
@@ -220,7 +220,7 @@ private:
     typedef std::map<std::string, std::pair<LLDate, LLDate> > t_cert_cache;
     t_cert_cache mTrustedCertCache;
 
-    std::string mFilename;
+    std::filesystem::path mFilename;
 };
 
 // class LLCertificateChain

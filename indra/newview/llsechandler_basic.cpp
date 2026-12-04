@@ -84,21 +84,19 @@ static void _validateCert(int validation_policy,
                           LLPointer<LLCertificate> cert,
                           const LLSD& validation_params,
                           int depth,
-                          bool suppress_expire_warning = false);
+                          bool log_cert_warnings = true);
 
 LLBasicCertificate::LLBasicCertificate(const std::string& pem_cert, bool isSystem,
                                        const LLSD* validation_params) : mSystem(isSystem)
 {
-    // BIO_new_mem_buf returns a read only bio, but takes a void* which isn't const
-    // so we need to cast it.
-    BIO * pem_bio = BIO_new_mem_buf((void*)pem_cert.c_str(), static_cast<int>(pem_cert.length()));
-    if(pem_bio == NULL)
+    BIO * pem_bio = BIO_new_mem_buf(pem_cert.c_str(), static_cast<int>(pem_cert.length()));
+    if(pem_bio == nullptr)
     {
         LL_WARNS("SECAPI") << "Could not allocate an openssl memory BIO." << LL_ENDL;
         LLTHROW(LLAllocationCertException(LLSD::emptyMap()));
     }
-    mCert = NULL;
-    PEM_read_bio_X509(pem_bio, &mCert, 0, NULL);
+    mCert = nullptr;
+    PEM_read_bio_X509(pem_bio, &mCert, 0, nullptr);
     BIO_free(pem_bio);
     if (!mCert)
     {
@@ -124,7 +122,7 @@ LLBasicCertificate::~LLBasicCertificate()
     if(mCert)
     {
         X509_free(mCert);
-        mCert = NULL;
+        mCert = nullptr;
     }
 }
 
@@ -132,7 +130,7 @@ LLBasicCertificate::~LLBasicCertificate()
 // retrieve the pem using the openssl functionality
 std::string LLBasicCertificate::getPem() const
 {
-    char * pem_bio_chars = NULL;
+    char * pem_bio_chars = nullptr;
     // a BIO is the equivalent of a 'std::stream', and
     // can be a file, mem stream, whatever.  Grab a memory based
     // BIO for the result
@@ -153,7 +151,7 @@ std::string LLBasicCertificate::getPem() const
 // DER is a binary encoding format for certs...
 std::vector<U8> LLBasicCertificate::getBinary() const
 {
-    U8 * der_bio_data = NULL;
+    U8 * der_bio_data = nullptr;
     // get a memory bio
     BIO *der_bio = BIO_new(BIO_s_mem());
     if (!der_bio)
@@ -203,13 +201,13 @@ LLSD& LLBasicCertificate::_initLLSD()
     }
 
     ASN1_INTEGER *sn = X509_get_serialNumber(mCert);
-    if (sn != NULL)
+    if (sn != nullptr)
     {
         mLLSDInfo[CERT_SERIAL_NUMBER] = cert_string_from_asn1_integer(sn);
     }
 
     ASN1_OCTET_STRING* skeyid = (ASN1_OCTET_STRING*)X509_get_ext_d2i(mCert, NID_subject_key_identifier, nullptr, nullptr);
-    if (skeyid != NULL)
+    if (skeyid != nullptr)
     {
         mLLSDInfo[CERT_SUBJECT_KEY_IDENTIFIER] = cert_string_from_octet_string(skeyid->data, skeyid->length);
         ASN1_OCTET_STRING_free(skeyid);
@@ -237,7 +235,7 @@ LLSD& LLBasicCertificate::_initLLSD()
 LLSD _basic_constraints_ext(X509* cert)
 {
     LLSD result;
-    BASIC_CONSTRAINTS *bs = (BASIC_CONSTRAINTS *)X509_get_ext_d2i(cert, NID_basic_constraints, NULL, NULL);
+    BASIC_CONSTRAINTS *bs = (BASIC_CONSTRAINTS *)X509_get_ext_d2i(cert, NID_basic_constraints, nullptr, nullptr);
     if(bs)
     {
         result = LLSD::emptyMap();
@@ -269,7 +267,7 @@ LLSD _basic_constraints_ext(X509* cert)
 LLSD _key_usage_ext(X509* cert)
 {
     LLSD result;
-    ASN1_STRING *usage_str = (ASN1_STRING *)X509_get_ext_d2i(cert, NID_key_usage, NULL, NULL);
+    ASN1_STRING *usage_str = (ASN1_STRING *)X509_get_ext_d2i(cert, NID_key_usage, nullptr, nullptr);
     if(usage_str)
     {
         result = LLSD::emptyArray();
@@ -303,7 +301,7 @@ LLSD _key_usage_ext(X509* cert)
 LLSD _ext_key_usage_ext(X509* cert)
 {
     LLSD result;
-    EXTENDED_KEY_USAGE *eku = (EXTENDED_KEY_USAGE *)X509_get_ext_d2i(cert, NID_ext_key_usage, NULL, NULL);
+    EXTENDED_KEY_USAGE *eku = (EXTENDED_KEY_USAGE *)X509_get_ext_d2i(cert, NID_ext_key_usage, nullptr, nullptr);
     if(eku)
     {
         result = LLSD::emptyArray();
@@ -331,7 +329,7 @@ LLSD _ext_key_usage_ext(X509* cert)
 std::string _subject_key_identifier(X509 *cert)
 {
     std::string result;
-    ASN1_OCTET_STRING *skeyid = (ASN1_OCTET_STRING *)X509_get_ext_d2i(cert, NID_subject_key_identifier, NULL, NULL);
+    ASN1_OCTET_STRING *skeyid = (ASN1_OCTET_STRING *)X509_get_ext_d2i(cert, NID_subject_key_identifier, nullptr, nullptr);
     if (skeyid)
     {
         result = cert_string_from_octet_string(skeyid->data, skeyid->length);
@@ -344,7 +342,7 @@ std::string _subject_key_identifier(X509 *cert)
 LLSD _authority_key_identifier(X509* cert)
 {
     LLSD result;
-    AUTHORITY_KEYID *akeyid = (AUTHORITY_KEYID *)X509_get_ext_d2i(cert, NID_authority_key_identifier, NULL, NULL);
+    AUTHORITY_KEYID *akeyid = (AUTHORITY_KEYID *)X509_get_ext_d2i(cert, NID_authority_key_identifier, nullptr, nullptr);
     if (akeyid)
     {
         result = LLSD::emptyMap();
@@ -375,7 +373,7 @@ X509* LLBasicCertificate::getOpenSSLX509() const
 // name of the cert.
 std::string cert_string_name_from_X509_NAME(X509_NAME* name)
 {
-    char * name_bio_chars = NULL;
+    char * name_bio_chars = nullptr;
     // get a memory bio
     BIO *name_bio = BIO_new(BIO_s_mem());
     // stream the name into the bio.  The name will be in the 'short name' format
@@ -417,7 +415,7 @@ LLSD cert_name_from_X509_NAME(X509_NAME* name)
 std::string cert_string_from_asn1_integer(ASN1_INTEGER* value)
 {
     std::string result;
-    BIGNUM *bn = ASN1_INTEGER_to_BN(value, NULL);
+    BIGNUM *bn = ASN1_INTEGER_to_BN(value, nullptr);
     if(bn)
     {
         char * ascii_bn = BN_bn2hex(bn);
@@ -524,11 +522,11 @@ bool cert_hash_from_public_key(X509* cert, std::string &hash)
 // This class represents a list of certificates, implemented by a vector of certificate pointers.
 // it contains implementations of the virtual functions for iterators, search, add, remove, etc.
 // and also a function to load certificates from files
-LLBasicCertificateVector::LLBasicCertificateVector(const std::string& filename, bool isSystem, bool suppress_expire_warning) :
+LLBasicCertificateVector::LLBasicCertificateVector(const std::filesystem::path& filename, bool isSystem, bool log_cert_warnings) :
     mLoaded(0),
     mRejected(0)
 {
-    if (load_from(filename, isSystem, suppress_expire_warning))
+    if (loadFrom(filename, isSystem, log_cert_warnings))
     {
         LL_INFOS("SECAPI") << "Loaded " << size() << " unique certificates successfully (good: "
                            << mLoaded << ", rejected: " << mRejected << ") from " << filename << LL_ENDL;
@@ -616,25 +614,25 @@ LLPointer<LLCertificate> LLBasicCertificateVector::erase(iterator _iter)
         mCerts.erase(basic_iter->mIter);
         return result;
     }
-    return NULL;
+    return nullptr;
 }
 
 // load a certificate from a file or directory and add all found certificates to the store if valid
-int LLBasicCertificateVector::load_from(const std::filesystem::path& file_path, bool system, bool suppress_expire_warning)
+int LLBasicCertificateVector::loadFrom(const std::filesystem::path& file_path, bool system, bool log_cert_warnings)
 {
     int loaded = 0;
 
     // scan the PEM file extracting each certificate
     if (LLFile::isfile(file_path))
     {
-        // On Windows path is expected to be UTF-8 encoded
+        // On Windows, BIO_new_file() expects path to be UTF-8 encoded
         BIO* file_bio = BIO_new_file((const char*)file_path.u8string().c_str(), "rt");
         if (file_bio)
         {
             X509* cert_x509 = nullptr;
             while ((PEM_read_bio_X509(file_bio, &cert_x509, 0, nullptr)) && (cert_x509 != nullptr))
             {
-                loaded += verify_and_add(cert_x509, system, suppress_expire_warning);
+                loaded += verifyAndAdd(cert_x509, system, log_cert_warnings);
                 X509_free(cert_x509);
                 cert_x509 = nullptr;
             }
@@ -653,7 +651,7 @@ int LLBasicCertificateVector::load_from(const std::filesystem::path& file_path, 
         std::vector<std::string> vec_files = gDirUtilp->getFilesInDir(file_path);
         for (const std::string& filename : vec_files)
         {
-            loaded += load_from(file_path / filename, system, suppress_expire_warning);
+            loaded += loadFrom(file_path / filename, system, log_cert_warnings);
         }
     }
     else
@@ -666,13 +664,13 @@ int LLBasicCertificateVector::load_from(const std::filesystem::path& file_path, 
 
 // verify the certificate to be valid and not expired and add it to the store. If the certificate
 // already exists in the store (based on CERT_SUBJECT_KEY_IDENTIFIER), it will be ignored
-int LLBasicCertificateVector::verify_and_add(const unsigned char* cert_bytes, long length, bool system, bool suppress_expire_warning)
+int LLBasicCertificateVector::verifyAndAdd(const unsigned char* cert_bytes, long length, bool system, bool log_cert_warnings)
 {
     int loaded  = 0;
     X509* cert_x509 = d2i_X509(nullptr, &cert_bytes, length);
     if (cert_x509)
     {
-        loaded = verify_and_add(cert_x509, system, suppress_expire_warning);
+        loaded = verifyAndAdd(cert_x509, system, log_cert_warnings);
         X509_free(cert_x509);
     }
     return loaded;
@@ -680,13 +678,13 @@ int LLBasicCertificateVector::verify_and_add(const unsigned char* cert_bytes, lo
 
 // verify the certificate to be valid and not expired and add it to the store. If the certificate
 // already exists in the store (based on CERT_SUBJECT_KEY_IDENTIFIER), it will be ignored
-int LLBasicCertificateVector::verify_and_add(X509* cert_x509, bool isSystem, bool suppress_expire_warning)
+int LLBasicCertificateVector::verifyAndAdd(X509* cert_x509, bool isSystem, bool log_cert_warnings)
 {
     try
     {
         LLPointer<LLBasicCertificate> new_cert(new LLBasicCertificate(cert_x509, isSystem));
         LLSD                          validation_params, llsd;
-        _validateCert(VALIDATION_POLICY_TIME, new_cert, validation_params, 0, suppress_expire_warning);
+        _validateCert(VALIDATION_POLICY_TIME, new_cert, validation_params, 0, log_cert_warnings);
         if (add(new_cert))
         {
             new_cert->getLLSD(llsd);
@@ -716,10 +714,10 @@ int LLBasicCertificateVector::verify_and_add(X509* cert_x509, bool isSystem, boo
 
 // constructor for the system certification store, which enumerates the certificates for the current
 // operating system
-LLSystemCertificateVector::LLSystemCertificateVector(bool suppress_expire_warning)
+LLSystemCertificateVector::LLSystemCertificateVector(bool log_cert_warnings)
 {
     // Try to load the system store through the platform API
-    if (load_from_system(suppress_expire_warning))
+    if (loadFromSystem(log_cert_warnings))
     {
         LL_INFOS("SECAPI") << "Loaded " << size() << " unique certificates successfully (good: "
                            << mLoaded << ", rejected: " << mRejected << ") from system store" << LL_ENDL;
@@ -727,35 +725,38 @@ LLSystemCertificateVector::LLSystemCertificateVector(bool suppress_expire_warnin
 }
 
 #if LL_WINDOWS
-static bool validate_certificate(PCCERT_CONTEXT pTargetCert, bool suppress_expire_warning)
+static bool validate_certificate(PCCERT_CONTEXT pTargetCert, bool log_cert_warnings)
 {
     if (!pTargetCert) return false;
 
     // Configure the chain engine parameters
-    CERT_CHAIN_PARA chainPara;
-    ZeroMemory(&chainPara, sizeof(CERT_CHAIN_PARA));
-    chainPara.cbSize = sizeof(CERT_CHAIN_PARA);
+    CERT_CHAIN_PARA chainPara = { sizeof(CERT_CHAIN_PARA) };
 
     // Request basic usage checking (e.g., Server Authentication)
-    LPCSTR pszUsageOid = szOID_PKIX_KP_SERVER_AUTH;
+    LPCSTR pszUsageOids[] = {
+        szOID_PKIX_KP_SERVER_AUTH,
+    };
     chainPara.RequestedUsage.dwType = USAGE_MATCH_TYPE_AND;
-    chainPara.RequestedUsage.Usage.cUsageIdentifier = 1;
-    chainPara.RequestedUsage.Usage.rgpszUsageIdentifier = (LPSTR*)&pszUsageOid;
+    chainPara.RequestedUsage.Usage.cUsageIdentifier = sizeof(pszUsageOids) / sizeof(pszUsageOids[0]);
+    chainPara.RequestedUsage.Usage.rgpszUsageIdentifier = (LPSTR*)pszUsageOids;
 
-    PCCERT_CHAIN_CONTEXT pChainContext = NULL;
+    PCCERT_CHAIN_CONTEXT pChainContext = nullptr;
 
     // Build the chain from the target certificate
-    // Flags tell Windows to perform online revocation checks (CRL/OCSP)
-    DWORD dwFlags = CERT_CHAIN_REVOCATION_CHECK_CHAIN;
+    // Tell Windows to not perform online revocation checks (CRL/OCSP) and exclude the root from revocation checking
+    // Online revocation checks can be slow and may fail if the system is offline or the revocation server is unreachable,
+    // which would unnecessarily cause long delays during initialization. Excluding the root from revocation checking is
+    // a common practice since root certificates can be self-signed.
+    DWORD dwFlags = CERT_CHAIN_REVOCATION_CHECK_CACHE_ONLY | CERT_CHAIN_REVOCATION_CHECK_CHAIN_EXCLUDE_ROOT;
 
     BOOL bResult = CertGetCertificateChain(
-        NULL,                  // Use default system chain engine
+        nullptr,               // Use default system chain engine
         pTargetCert,           // Target certificate to verify
-        NULL,                  // Use current system time
-        NULL,                  // Search default store locations
+        nullptr,               // Use current system time
+        nullptr,               // Search default store locations
         &chainPara,            // Verification parameters
         dwFlags,               // Revocation/validation flags
-        NULL,                  // Reserved
+        nullptr,               // Reserved
         &pChainContext         // Out: Pointer to created chain context
     );
 
@@ -779,7 +780,7 @@ static bool validate_certificate(PCCERT_CONTEXT pTargetCert, bool suppress_expir
 
         // Double check that the root certificate is actually a CA and Self-Signed
         DWORD dwThumbprintSize = 0;
-        if (CertGetCertificateContextProperty(pRootCert, CERT_HASH_PROP_ID, NULL, &dwThumbprintSize))
+        if (CertGetCertificateContextProperty(pRootCert, CERT_HASH_PROP_ID, nullptr, &dwThumbprintSize))
         {
             BYTE* pThumbprint = new BYTE[dwThumbprintSize];
             if (CertGetCertificateContextProperty(pRootCert, CERT_HASH_PROP_ID, pThumbprint, &dwThumbprintSize))
@@ -791,13 +792,10 @@ static bool validate_certificate(PCCERT_CONTEXT pTargetCert, bool suppress_expir
             delete[] pThumbprint;
         }
     }
-    else
+    else if (log_cert_warnings)
     {
-        LL_WARNS("SECAPI") << "Chain trust evaluation failed. Bitmask error flags: 0x"
-                           << std::hex << pChainContext->TrustStatus.dwErrorStatus << LL_ENDL;
-
         // Pinpointing specific error reasons
-        if (pChainContext->TrustStatus.dwErrorStatus & CERT_TRUST_IS_NOT_TIME_VALID && !suppress_expire_warning)
+        if (pChainContext->TrustStatus.dwErrorStatus & CERT_TRUST_IS_NOT_TIME_VALID)
         {
             LL_WARNS("SECAPI") << " - A certificate in the chain has expired or is not yet valid." << LL_ENDL;
         }
@@ -809,6 +807,24 @@ static bool validate_certificate(PCCERT_CONTEXT pTargetCert, bool suppress_expir
         {
             LL_WARNS("SECAPI") << " - A certificate in the chain was explicitly revoked." << LL_ENDL;
         }
+        if (pChainContext->TrustStatus.dwErrorStatus & CERT_TRUST_IS_NOT_VALID_FOR_USAGE)
+        {
+            LL_WARNS("SECAPI") << " - A certificate in the chain is not valid for the intended usage." << LL_ENDL;
+        }
+        if (pChainContext->TrustStatus.dwErrorStatus & CERT_TRUST_IS_PARTIAL_CHAIN)
+        {
+            LL_WARNS("SECAPI") << " - The chain is incomplete or missing a certificate." << LL_ENDL;
+        }
+        // Some other error flags may exist, so log them as well
+        if (pChainContext->TrustStatus.dwErrorStatus & ~(CERT_TRUST_IS_NOT_TIME_VALID |
+                                                         CERT_TRUST_IS_UNTRUSTED_ROOT |
+                                                         CERT_TRUST_IS_REVOKED |
+                                                         CERT_TRUST_IS_NOT_VALID_FOR_USAGE |
+                                                         CERT_TRUST_IS_PARTIAL_CHAIN))
+        {
+            LL_WARNS("SECAPI") << "Chain trust evaluation failed. Bitmask error flags: 0x" << std::hex
+                               << pChainContext->TrustStatus.dwErrorStatus << LL_ENDL;
+        }
     }
 
     // Always clean up CAPI unmanaged resources
@@ -816,14 +832,14 @@ static bool validate_certificate(PCCERT_CONTEXT pTargetCert, bool suppress_expir
     return isTrusted;
 }
 #elif LL_DARWIN
-static CFDataRef validate_certificate(SecPolicyRef policy, SecCertificateRef certRef)
+static bool validate_certificate(SecPolicyRef policy, SecCertificateRef certRef, bool log_cert_warnings)
 {
     SecTrustRef trustRef = nullptr;
     OSStatus status = SecTrustCreateWithCertificates(certRef, policy, &trustRef);
     if (status)
     {
         LL_WARNS("SECAPI") << "Failed to create trust evaluation context." << LL_ENDL;
-        return nullptr;
+        return false;
     }
 
     status = SecTrustSetNetworkFetchAllowed(trustRef, false);
@@ -831,12 +847,12 @@ static CFDataRef validate_certificate(SecPolicyRef policy, SecCertificateRef cer
     {
         LL_WARNS("SECAPI") << "Failed to set network fetch to false." << LL_ENDL;
         CFRelease(trustRef);
-        return nullptr;
+        return false;
     }
 
+    bool isValid = false;
     SecTrustResultType resultType;
     CFErrorRef errorRef = nullptr;
-    CFDataRef derRef = nullptr;
 
     (void)SecTrustEvaluateWithError(trustRef, &errorRef);
     status = SecTrustGetTrustResult(trustRef, &resultType);
@@ -848,15 +864,17 @@ static CFDataRef validate_certificate(SecPolicyRef policy, SecCertificateRef cer
                 /* cert chain valid, no special UserTrust assignments */
             case kSecTrustResultProceed:
                 /* cert chain valid AND user explicitly trusts this */
-                derRef = SecCertificateCopyData(certRef);
+                isValid = true;
                 break;
             case kSecTrustResultDeny:
                 /* The user specified that the certificate should not be trusted. */
-                LL_WARNS("SECAPI") << "Explicitly untrusted certificate." << LL_ENDL;
+                if (log_cert_warnings)
+                    LL_WARNS("SECAPI") << "Explicitly untrusted certificate." << LL_ENDL;
                 break;
             default:
                 /* Some other error when evaluating the trust */
-                LL_WARNS("SECAPI") << "Some other certificate trust problem." << LL_ENDL;
+                if (log_cert_warnings)
+                    LL_WARNS("SECAPI") << "Some other certificate trust problem." << LL_ENDL;
                 break;
         }
     }
@@ -865,10 +883,10 @@ static CFDataRef validate_certificate(SecPolicyRef policy, SecCertificateRef cer
         CFRelease(errorRef);
     }
     CFRelease(trustRef);
-    return derRef;
+    return isValid;
 }
 
-static std::string stringFromCFString(CFStringRef stringRef)
+static std::string string_from_cf_string(CFStringRef stringRef)
 {
     std::string nameStr;
     CFIndex usedBufferLength;
@@ -885,7 +903,7 @@ static std::string stringFromCFString(CFStringRef stringRef)
 #endif
 
 // Enumerate the certificates in the system store
-int LLSystemCertificateVector::load_from_system(bool suppress_expire_warning)
+int LLSystemCertificateVector::loadFromSystem(bool log_cert_warnings)
 {
     int loaded = 0;
 #if LL_WINDOWS
@@ -908,10 +926,14 @@ int LLSystemCertificateVector::load_from_system(bool suppress_expire_warning)
         PCCERT_CONTEXT cert_ctxt = CertEnumCertificatesInStore(cert_store, nullptr);
         for (; cert_ctxt; cert_ctxt = CertEnumCertificatesInStore(cert_store, cert_ctxt))
         {
-            if (validate_certificate(cert_ctxt, suppress_expire_warning))
+            if (validate_certificate(cert_ctxt, log_cert_warnings))
             {
                 const unsigned char* cert = reinterpret_cast<const unsigned char*>(cert_ctxt->pbCertEncoded);
-                certificates += verify_and_add(cert, cert_ctxt->cbCertEncoded, true, suppress_expire_warning);
+                certificates += verifyAndAdd(cert, cert_ctxt->cbCertEncoded, true, log_cert_warnings);
+            }
+            else
+            {
+                mRejected++;
             }
         }
         CertCloseStore(cert_store, 0);
@@ -948,42 +970,34 @@ int LLSystemCertificateVector::load_from_system(bool suppress_expire_warning)
                 for (idx = 0; idx < count; idx++)
                 {
                     SecCertificateRef certRef = (SecCertificateRef)CFArrayGetValueAtIndex(certArrayRef, idx);
-                    CFDataRef derRef = validate_certificate(policyRef, certRef);
-                    if (derRef)
+                    if (validate_certificate(policyRef, certRef, log_cert_warnings))
                     {
-                        const unsigned char* cert = reinterpret_cast<const unsigned char*>(CFDataGetBytePtr(derRef));
-                        certificates += verify_and_add(cert, CFDataGetLength(derRef), true, suppress_expire_warning);
-                        CFRelease(derRef);
+                        CFDataRef derRef = SecCertificateCopyData(certRef);
+                        if (derRef)
+                        {
+                            const unsigned char* cert = reinterpret_cast<const unsigned char*>(CFDataGetBytePtr(derRef));
+                            certificates += verifyAndAdd(cert, CFDataGetLength(derRef), true, log_cert_warnings);
+                            CFRelease(derRef);
+                        }
                     }
                     else
                     {
-                        CFStringRef nameRef = nullptr;
-                        if (!SecCertificateCopyCommonName(certRef, &nameRef))
+                        if (log_cert_warnings)
                         {
-                            if (suppress_expire_warning)
+                            CFStringRef nameRef = nullptr;
+                            if (!SecCertificateCopyCommonName(certRef, &nameRef))
                             {
-                                LL_DEBUGS("SECAPI") << "Certificate '" << stringFromCFString(nameRef) << "' rejected. Ignore it." << LL_ENDL;
-                            }
-                            else
-                            {
-                                LL_WARNS("SECAPI") << "Certificate '" << stringFromCFString(nameRef) << "' rejected. Ignore it." << LL_ENDL;
-                            }
-                        }
-                        else
-                        {
-                            if (suppress_expire_warning)
-                            {
-                                LL_DEBUGS("SECAPI") << "Unnamed certificate rejected. Ignore it." << LL_ENDL;
+                                LL_WARNS("SECAPI") << "Certificate '" << string_from_cf_string(nameRef) << "' rejected. Ignore it." << LL_ENDL;
                             }
                             else
                             {
                                 LL_WARNS("SECAPI") << "Unnamed certificate rejected. Ignore it." << LL_ENDL;
                             }
-                        }
 
-                        if (nameRef != nullptr)
-                        {
-                            CFRelease(nameRef);
+                            if (nameRef != nullptr)
+                            {
+                                CFRelease(nameRef);
+                            }
                         }
                         mRejected++;
                     }
@@ -1028,8 +1042,9 @@ int LLSystemCertificateVector::load_from_system(bool suppress_expire_warning)
     const char* env_val = getenv("SSL_CERT_FILE");
     if (env_val && LLFile::exists(env_val))
     {
-        loaded += load_from(fsyspath(env_val), true, suppress_expire_warning);
-        LL_INFOS("SECAPI") << "System Certificate store '" << env_val << "': loaded "
+        const std::string file_name(env_val);
+        loaded += loadFrom(file_name, true, log_cert_warnings);
+        LL_INFOS("SECAPI") << "System Certificate store '" << file_name << "': loaded "
                            << loaded << " certificates " << LL_ENDL;
     }
 
@@ -1043,10 +1058,10 @@ int LLSystemCertificateVector::load_from_system(bool suppress_expire_warning)
         // See: https://www.openssl.org/docs/man1.0.2/man1/c_rehash.html
         for (boost::split_iterator<std::string::const_iterator>
              ti(dir_list, boost::first_finder(":")), tend;
-             ti != tend && !loaded; ++ti)
+             ti != tend; ++ti)
         {
             const std::string certDir = std::string(ti->begin(), ti->end());
-            loaded += load_from(certDir, true, suppress_expire_warning);
+            loaded += loadFrom(certDir, true, log_cert_warnings);
             if (loaded)
             {
                 LL_INFOS("SECAPI") << "System Certificate store '" << certDir << "': loaded "
@@ -1062,7 +1077,7 @@ int LLSystemCertificateVector::load_from_system(bool suppress_expire_warning)
         // valid cert bundle
         for (const std::string& certFile : certFiles)
         {
-            loaded += load_from(certFile, true, suppress_expire_warning);
+            loaded += loadFrom(certFile, true, log_cert_warnings);
             if (loaded)
             {
                 LL_INFOS("SECAPI") << "System Certificate store '" << certFile << "': loaded "
@@ -1078,7 +1093,7 @@ int LLSystemCertificateVector::load_from_system(bool suppress_expire_warning)
         // we found one that contains any valid certificates
         for (const std::string& certDir : certDirs)
         {
-            loaded += load_from(certDir, true, suppress_expire_warning);
+            loaded += loadFrom(certDir, true, log_cert_warnings);
             if (loaded)
             {
                 LL_INFOS("SECAPI") << "System Certificate store '" << certDir << "': loaded "
@@ -1141,7 +1156,7 @@ LLBasicCertificateChain::LLBasicCertificateChain(X509_STORE_CTX* store)
 
     // we're passed in a context, which contains a cert, and a blob of untrusted
     // certificates which compose the chain.
-    if((store == NULL) || X509_STORE_CTX_get0_cert(store) == NULL)
+    if((store == nullptr) || X509_STORE_CTX_get0_cert(store) == nullptr)
     {
         LL_WARNS("SECAPI") << "An invalid store context was passed in when trying to create a certificate chain" << LL_ENDL;
         return;
@@ -1150,7 +1165,7 @@ LLBasicCertificateChain::LLBasicCertificateChain(X509_STORE_CTX* store)
     LLPointer<LLCertificate> current = new LLBasicCertificate(X509_STORE_CTX_get0_cert(store));
 
     add(current);
-    if(X509_STORE_CTX_get0_untrusted(store) != NULL)
+    if(X509_STORE_CTX_get0_untrusted(store) != nullptr)
     {
         // if there are other certs in the chain, we build up a vector
         // of untrusted certs so we can search for the parents of each
@@ -1328,7 +1343,7 @@ void _validateCert(int validation_policy,
                   LLPointer<LLCertificate> cert,
                   const LLSD& validation_params,
                   int depth,
-                  bool suppress_expire_warning)
+                  bool log_cert_warnings)
 {
     LLSD current_cert_info;
     cert->getLLSD(current_cert_info);
@@ -1359,7 +1374,7 @@ void _validateCert(int validation_policy,
 
     if (validation_policy & VALIDATION_POLICY_TIME)
     {
-        LLDate validation_date((double)time(NULL));
+        LLDate validation_date((double)time(nullptr));
         if (validation_params.has(CERT_VALIDATION_DATE))
         {
             validation_date = validation_params[CERT_VALIDATION_DATE];
@@ -1368,7 +1383,7 @@ void _validateCert(int validation_policy,
         if ((validation_date < current_cert_info[CERT_VALID_FROM].asDate()) ||
            (validation_date > current_cert_info[CERT_VALID_TO].asDate()))
         {
-            LLTHROW(LLCertValidationExpirationException(current_cert_info, validation_date, suppress_expire_warning));
+            LLTHROW(LLCertValidationExpirationException(current_cert_info, validation_date, log_cert_warnings));
         }
     }
 
@@ -1440,7 +1455,7 @@ bool _verify_signature(LLPointer<LLCertificate> parent,
     child->getLLSD(cert2);
     X509 *signing_cert = parent->getOpenSSLX509();
     X509 *child_cert = child->getOpenSSLX509();
-    if((signing_cert != NULL) && (child_cert != NULL))
+    if ((signing_cert != nullptr) && (child_cert != nullptr))
     {
         EVP_PKEY *pkey = X509_get_pubkey(signing_cert);
 
@@ -1551,7 +1566,7 @@ void LLBasicCertificateStore::validate(int validation_policy,
                         << LL_ENDL;
 
     X509_free(cert_x509);
-    cert_x509 = NULL;
+    cert_x509 = nullptr;
     if (skeyid.empty())
     {
         LLTHROW(LLCertException(current_cert_info, "No Subject Key Id"));
@@ -1570,7 +1585,7 @@ void LLBasicCertificateStore::validate(int validation_policy,
             }
             else
             {
-                validation_date = LLDate((double)time(NULL)); // current time
+                validation_date = LLDate((double)time(nullptr)); // current time
             }
 
             if ((validation_date < cache_entry->second.first) ||
@@ -1710,7 +1725,6 @@ void LLBasicCertificateStore::validate(int validation_policy,
     }
 }
 
-
 // LLSecAPIBasicHandler Class
 // Interface handler class for the various security storage handlers.
 
@@ -1737,21 +1751,22 @@ void LLSecAPIBasicHandler::init()
         mProtectedDataFilename = gDirUtilp->getExpandedFilename(LL_PATH_USER_SETTINGS, "bin_conf.dat");
         mLegacyPasswordPath = gDirUtilp->getExpandedFilename(LL_PATH_USER_SETTINGS, "password.dat");
 
-        std::string store_file = gDirUtilp->getExpandedFilename(LL_PATH_USER_SETTINGS, "CA.pem");
+        std::filesystem::path store_file = fsyspath(gDirUtilp->getExpandedFilename(LL_PATH_USER_SETTINGS, "CA.pem"));
 
         LL_INFOS("SECAPI") << "Loading user certificate store from " << store_file << LL_ENDL;
         mStore = new LLBasicCertificateStore(store_file);
 
         // load the system certificate store
-        bool suppress_expire_warning = true;
-        LLPointer<LLBasicCertificateVector> system_store = new LLSystemCertificateVector(suppress_expire_warning);
+        // Do not log warnings for invalid system certs, as there are frequently untrusted or expired certs in the store
+        bool log_cert_warnings = false;
+        LLPointer<LLBasicCertificateVector> system_store = new LLSystemCertificateVector(log_cert_warnings);
         if (system_store->size() == 0)
         {
             // fall back grabbing instead the application ca-bundle.crt file shipped with the product
             // that contains the well-known certs, so we have at least something
-            std::string filename = gDirUtilp->getCAFile();
+            std::filesystem::path filename = fsyspath(gDirUtilp->getCAFile());
             LL_INFOS("SECAPI") << "Loading application certificate store from " << filename << LL_ENDL;
-            system_store = new LLBasicCertificateVector(filename, true, suppress_expire_warning);
+            system_store = new LLBasicCertificateVector(filename, true, log_cert_warnings);
         }
 
         if (system_store->size() > 0)
@@ -1774,6 +1789,7 @@ void LLSecAPIBasicHandler::init()
     _readProtectedData(); // initialize mProtectedDataMap
                           // may throw LLProtectedDataException if saved datamap is not decryptable
 }
+
 LLSecAPIBasicHandler::~LLSecAPIBasicHandler()
 {
     _writeProtectedData();
@@ -1817,7 +1833,7 @@ void LLSecAPIBasicHandler::_readProtectedData(unsigned char *unique_id, U32 id_l
         EVP_CIPHER_CTX *ctx = EVP_CIPHER_CTX_new();
         // todo: ctx error handling
 
-        EVP_DecryptInit(ctx, EVP_rc4(), salt, NULL);
+        EVP_DecryptInit(ctx, EVP_rc4(), salt, nullptr);
         // allocate memory:
         std::string decrypted_data;
 
@@ -1891,14 +1907,14 @@ void LLSecAPIBasicHandler::_writeProtectedData()
     std::string tmp_filename = mProtectedDataFilename + ".tmp";
 
     llofstream protected_data_stream(tmp_filename, std::ios_base::binary);
-    EVP_CIPHER_CTX *ctx = NULL;
+    EVP_CIPHER_CTX *ctx = nullptr;
     try
     {
 
         ctx = EVP_CIPHER_CTX_new();
         // todo: ctx error handling
 
-        EVP_EncryptInit(ctx, EVP_rc4(), salt, NULL);
+        EVP_EncryptInit(ctx, EVP_rc4(), salt, nullptr);
         unsigned char unique_id[MAC_ADDRESS_BYTES];
         LLMachineID::getUniqueID(unique_id, sizeof(unique_id));
         LLXORCipher cipher(unique_id, sizeof(unique_id));
