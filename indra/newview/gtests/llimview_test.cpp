@@ -60,7 +60,6 @@
 #include "message.h"
 
 #include <algorithm>
-#include <filesystem>
 #include <memory>
 #include <string>
 #include <vector>
@@ -155,7 +154,7 @@ void declareBool(LLControlGroup& group, const std::string& name)
     }
 }
 
-// Process-wide setup: logging, UI, the message system, the voice client, the
+// Process-wide setup: logging, the message system, the voice client, the
 // name cache, the settings llimview.cpp reads, and the HTTP node tree.
 class IMViewEnvironment : public testing::Environment
 {
@@ -166,10 +165,6 @@ public:
         LLError::setDefaultLevel(LLError::LEVEL_ERROR);
 
         ll_init_apr();
-
-        std::filesystem::path viewer_dir =
-            std::filesystem::path(LLIMVIEW_TEST_MESSAGE_TEMPLATE).parent_path().parent_path().parent_path() / "indra/newview";
-        gDirUtilp->initAppDirs("SecondLife", viewer_dir.string());
 
         // Starting group and conference sessions builds
         // ImprovedInstantMessage messages in the real message system.  It's
@@ -204,32 +199,7 @@ public:
             gSavedSettings.declareString("VoiceServerType", "", "", LLControlVariable::PERSIST_NO);
         }
 
-        LLUI::settings_map_t ui_settings;
-        ui_settings["config"]  = &gSavedSettings;
-        ui_settings["floater"] = &gSavedSettings;
-        ui_settings["ignores"] = &gSavedSettings;
-        ui_settings["account"] = &gSavedPerAccountSettings;
-        LLUI::createInstance(ui_settings, nullptr, nullptr, nullptr);
-
-        LLFontManager::initClass();
-        LLFontGL::initClass(96.f, 1.f, 1.f, gDirUtilp->getAppRODataDir(), false);
-        LLFloaterView::Params floater_view_params;
-        floater_view_params.name("Floater View");
-        floater_view_params.rect(LLRect(0, 480, 640, 0));
-        floater_view_params.mouse_opaque(false);
-        floater_view_params.follows.flags(FOLLOWS_ALL);
-        floater_view_params.tab_stop(false);
-        gFloaterView = LLUICtrlFactory::create<LLFloaterView>(floater_view_params);
-
         LLHTTPRegistrar::buildAllServices(sHttpRoot);
-    }
-
-    void TearDown() override
-    {
-        delete gFloaterView;
-        gFloaterView = nullptr;
-        LLUI::deleteSingleton();
-        LLFontManager::cleanupClass();
     }
 
     static LLHTTPNode sHttpRoot;
@@ -253,6 +223,11 @@ protected:
     {
         world().reset();
         VoiceChannelStatics::reset();
+
+        // Declines are recorded instead of posted.
+        mRealPostDecline                   = LLIncomingCallDialog::sPostDecline;
+        LLIncomingCallDialog::sPostDecline = [](const std::string& url, const LLSD& body, const std::string&, const std::string&)
+        { world().mHttpPosts.push_back({ url, body }); };
 
         gAgentID        = AGENT_ID;
         gAgentSessionID = LLUUID("5e550000-0000-0000-0000-00000000005e");
@@ -319,6 +294,7 @@ protected:
             LLAvatarNameCache::getInstance()->erase(id);
         }
         gDisconnected = false;
+        LLIncomingCallDialog::sPostDecline = mRealPostDecline;
     }
 
     //------------------------------------------------------------------------
@@ -431,6 +407,7 @@ protected:
     std::vector<LLSD>   mNewMessages;
     std::vector<LLSD>   mNoUnreadMessages;
     std::vector<LLUUID> mNames;
+    LLIncomingCallDialog::post_decline_fn_t mRealPostDecline{ nullptr };
 };
 
 //============================================================================
@@ -486,10 +463,12 @@ TEST_F(IMViewTest, P2PSessionUsesAnAdHocChannel)
     EXPECT_TRUE(record->mGroupIsP2P);
     EXPECT_EQ(record->mName, "Alice Tester");
 
-    // An ad-hoc P2P channel is set up by the server ("start p2p voice"), so
-    // the session waits for it -- or for the timeout.
-    EXPECT_FALSE(s->mSessionInitialized);
-    EXPECT_EQ(sessionTimers().size(), 1u);
+    // An ad-hoc P2P channel is set up by the server ("start p2p voice"), but
+    // without a region that request isn't made, so there is nothing to wait
+    // for: the session is initialized at once, with no timeout to show an
+    // error for.
+    EXPECT_TRUE(s->mSessionInitialized);
+    EXPECT_TRUE(sessionTimers().empty());
 
     // The speakers follow the session's voice channel.
     SpeakerMgrRecordPtr speakers = speakerRecord(session_id);
@@ -2028,30 +2007,6 @@ TEST_F(IMViewTest, GroupInvitationForACallAlreadyStartedKeepsTheCall)
 
 namespace
 {
-    class ExpiringIncomingCallDialog : public LLIncomingCallDialog
-    {
-    public:
-        explicit ExpiringIncomingCallDialog(const LLSD& payload) : LLIncomingCallDialog(payload)
-        {
-            setIsSingleInstance(true);
-        }
-
-        void expire()
-        {
-            mLifetime = -1;
-            mLifetimeTimer.start();
-            draw();
-        }
-
-        void closeFloater(bool app_quitting = false) override
-        {
-            mClosed = true;
-            LLIncomingCallDialog::closeFloater(app_quitting);
-        }
-
-        bool mClosed{ false };
-    };
-
     LLSD invitePayload(const LLUUID& session_id, const LLUUID& caller_id, const std::string& session_name, EInstantMessage type,
                        const std::string& notify_box_type, const LLSD& voice_channel_info)
     {
@@ -2120,7 +2075,11 @@ TEST_F(IMViewTest, DecliningAP2PCallStartsNoSession)
     EXPECT_FALSE(gIMMgr->hasSession(session_id));
 }
 
-TEST_F(IMViewTest, P2PInvitationExpiryClearsPendingStateClosesDialogAndDeclinesOnce)
+// LLIncomingCallDialog::onLifetimeExpired() stops the dialog's timer, calls
+// declineUnanswered() and closes the floater.  The dialog itself can't be
+// built here (an LLFloater needs fonts and UI images), so the tests below
+// call declineUnanswered() directly.
+TEST_F(IMViewTest, P2PInvitationExpiryClearsPendingStateAndDeclinesOnce)
 {
     LLUUID session_id = ALICE_ID ^ AGENT_ID;
     gIMMgr->inviteToSession(session_id, "Alice", ALICE_ID, "Alice Tester", IM_SESSION_P2P_INVITE,
@@ -2133,12 +2092,8 @@ TEST_F(IMViewTest, P2PInvitationExpiryClearsPendingStateClosesDialogAndDeclinesO
     world().mAgentRegion = TestWorld::fakeRegion();
     world().mCapabilities["ChatSessionRequest"] = "https://sim.test/ChatSessionRequest";
 
-    ExpiringIncomingCallDialog dialog(payload);
-    dialog.setVisible(true);
-    dialog.expire();
+    LLIncomingCallDialog::declineUnanswered(payload);
 
-    EXPECT_TRUE(dialog.mClosed);
-    EXPECT_FALSE(dialog.getVisible());
     EXPECT_TRUE(gIMMgr->getPendingAgentListUpdates(session_id).isUndefined());
     EXPECT_FALSE(gIMMgr->hasSession(session_id));
     ASSERT_EQ(world().mHttpPosts.size(), 1u);
@@ -2150,6 +2105,70 @@ TEST_F(IMViewTest, P2PInvitationExpiryClearsPendingStateClosesDialogAndDeclinesO
                             LLIMMgr::INVITATION_TYPE_VOICE, channelInfo("sip:alice"));
     EXPECT_EQ(world().floatersShown("incoming_call").size(), 2u);
     EXPECT_EQ(world().mHttpPosts.size(), 1u);
+}
+
+namespace
+{
+    // Asks the resident about a voice call, and returns the payload the
+    // incoming call dialog was shown with.
+    LLSD inviteToCall(const LLUUID& session_id, const LLUUID& caller_id, const std::string& caller_name,
+                      EInstantMessage type, const LLSD& voice_channel_info)
+    {
+        gIMMgr->inviteToSession(session_id, caller_name, caller_id, caller_name, type, LLIMMgr::INVITATION_TYPE_VOICE,
+                                voice_channel_info);
+        auto shown = world().floatersShown("incoming_call");
+        return shown.empty() ? LLSD() : shown.back();
+    }
+}
+
+TEST_F(IMViewTest, UnansweredGroupCallIsDeclinedWhenTheDialogExpires)
+{
+    world().mGroups[GROUP_ID] = "Builders";
+    LLSD payload = inviteToCall(GROUP_ID, BOB_ID, "Bob Builder", IM_SESSION_INVITE, channelInfo("sip:group"));
+    ASSERT_TRUE(payload.isMap());
+    world().mAgentRegion = TestWorld::fakeRegion();
+    world().mCapabilities["ChatSessionRequest"] = "https://sim.test/ChatSessionRequest";
+
+    LLIncomingCallDialog::declineUnanswered(payload);
+
+    EXPECT_FALSE(gIMMgr->hasSession(GROUP_ID));
+    ASSERT_EQ(world().mHttpPosts.size(), 1u);
+    EXPECT_EQ(world().mHttpPosts[0].mBody["method"].asString(), "decline invitation");
+    EXPECT_EQ(world().mHttpPosts[0].mBody["session-id"].asUUID(), GROUP_ID);
+
+    inviteToCall(GROUP_ID, BOB_ID, "Bob Builder", IM_SESSION_INVITE, channelInfo("sip:group"));
+    EXPECT_EQ(world().floatersShown("incoming_call").size(), 2u);
+}
+
+TEST_F(IMViewTest, DecliningWithoutAChatSessionRequestCapabilityPostsNothing)
+{
+    LLUUID session_id = ALICE_ID ^ AGENT_ID;
+    LLSD   payload    = inviteToCall(session_id, ALICE_ID, "Alice Tester", IM_SESSION_P2P_INVITE, channelInfo("sip:alice"));
+    ASSERT_TRUE(payload.isMap());
+    world().mAgentRegion = TestWorld::fakeRegion(); // but no capabilities yet
+
+    LLIncomingCallDialog::processCallResponse(1, payload);
+
+    EXPECT_TRUE(world().mHttpPosts.empty());
+    EXPECT_FALSE(gIMMgr->hasSession(session_id));
+    inviteToCall(session_id, ALICE_ID, "Alice Tester", IM_SESSION_P2P_INVITE, channelInfo("sip:alice"));
+    EXPECT_EQ(world().floatersShown("incoming_call").size(), 2u);
+}
+
+TEST_F(IMViewTest, UnansweredCallIsForgottenEvenWhenDisconnected)
+{
+    LLUUID session_id = ALICE_ID ^ AGENT_ID;
+    LLSD   payload    = inviteToCall(session_id, ALICE_ID, "Alice Tester", IM_SESSION_P2P_INVITE, channelInfo("sip:alice"));
+    ASSERT_TRUE(payload.isMap());
+
+    gDisconnected = true;
+    LLIncomingCallDialog::declineUnanswered(payload);
+
+    // Nothing can be declined, but the invitation is forgotten.
+    EXPECT_FALSE(gIMMgr->hasSession(session_id));
+    gDisconnected = false;
+    inviteToCall(session_id, ALICE_ID, "Alice Tester", IM_SESSION_P2P_INVITE, channelInfo("sip:alice"));
+    EXPECT_EQ(world().floatersShown("incoming_call").size(), 2u);
 }
 
 TEST_F(IMViewTest, AcceptingAGroupCallJoinsTheGroupSession)

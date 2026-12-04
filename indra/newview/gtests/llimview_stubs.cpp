@@ -43,7 +43,6 @@
 #include "llcallingcard.h"
 #include "llchatservicehistory.h"
 #include "llconversationlog.h"
-#include "llcorehttputil.h"
 #include "llfloaterimcontainer.h"
 #include "llfloaterimnearbychat.h"
 #include "llfloaterimsession.h"
@@ -334,7 +333,9 @@ bool LLAgent::getGroupData(const LLUUID& group_id, LLGroupData& data) const
 bool LLAgent::isDoNotDisturb() const { return world().mDoNotDisturb; }
 bool LLAgent::isGodlike() const { return world().mGodlike; }
 
-// Region capabilities and HTTP posts are recorded by TestWorld.
+// The agent is in TestWorld::mAgentRegion, if any, whose capabilities are
+// TestWorld::mCapabilities.  Declines posted to them are recorded by the
+// fixture (see LLIncomingCallDialog::sPostDecline).
 LLViewerRegion* LLAgent::getRegion() const { return world().mAgentRegion; }
 std::string     LLAgent::getRegionCapability(const std::string&) { return std::string(); }
 
@@ -360,13 +361,9 @@ const LLHost& LLViewerRegion::getHost() const
 
 std::string LLViewerRegion::getDescription() const { return std::string(); }
 
-namespace LLCoreHttpUtil
-{
-void HttpCoroutineAdapter::messageHttpPost(const std::string& url, const LLSD& postData, const std::string&, const std::string&)
-{
-    world().mHttpPosts.push_back({ url, postData });
-}
-}
+// The fake region's wind (llwind.cpp isn't built into the test).
+LLWind::LLWind() {}
+LLWind::~LLWind() {}
 
 const LLVector3& LLAgent::getPositionAgent()
 {
@@ -592,8 +589,7 @@ void        LLTranslate::translateMessage(const std::string&, const std::string&
 }
 
 //============================================================================
-// Most floaters, toolbars and controls never exist; the call-dialog expiry
-// test constructs its dialog directly.
+// Floaters, toolbars and controls: none ever exist.
 //============================================================================
 
 LLFloaterIMSession* LLFloaterIMSession::findInstance(const LLUUID&) { return nullptr; }

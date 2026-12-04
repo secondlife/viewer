@@ -2293,13 +2293,14 @@ bool LLIMModel::sendStartSession(
     }
     else if ((dialog == IM_SESSION_P2P_INVITE) || (dialog == IM_NOTHING_SPECIAL))
     {
+        // Without a region no request is made, so there is no reply to wait for.
         LLViewerRegion *region = gAgent.getRegion();
         if (region)
         {
             std::string url = region->getCapability("ChatSessionRequest");
             LLCoros::instance().launch("startP2PVoiceCoro", boost::bind(&startP2PVoiceCoro, url, temp_session_id, gAgent.getID(), other_participant_id));
+            return true;
         }
-        return true;
     }
     return false;
 }
@@ -2891,6 +2892,10 @@ bool is_voice_call_type(const std::string &value)
     return std::find(voice_call_types.begin(), voice_call_types.end(), value) != voice_call_types.end();
 }
 
+// static
+LLIncomingCallDialog::post_decline_fn_t LLIncomingCallDialog::sPostDecline =
+    &LLCoreHttpUtil::HttpCoroutineAdapter::messageHttpPost;
+
 LLIncomingCallDialog::LLIncomingCallDialog(const LLSD& payload) :
     LLCallDialog(payload),
     mAvatarNameCacheConnection()
@@ -2899,12 +2904,23 @@ LLIncomingCallDialog::LLIncomingCallDialog(const LLSD& payload) :
 
 void LLIncomingCallDialog::onLifetimeExpired()
 {
-    // the invitation has gone unanswered: decline it
     mLifetimeTimer.stop();
-    LLUUID session_id = mPayload["session_id"].asUUID();
-    gIMMgr->clearPendingAgentListUpdates(session_id);
-    gIMMgr->clearPendingInvitation(session_id);
-    LLIncomingCallDialog::onReject(this);
+    declineUnanswered(mPayload);
+    closeFloater();
+}
+
+// static
+void LLIncomingCallDialog::declineUnanswered(const LLSD& payload)
+{
+    // The invitation is forgotten even when it can't be declined (once
+    // disconnected, processCallResponse() does nothing).
+    LLUUID session_id = payload["session_id"].asUUID();
+    if (gIMMgr)
+    {
+        gIMMgr->clearPendingAgentListUpdates(session_id);
+        gIMMgr->clearPendingInvitation(session_id);
+    }
+    processCallResponse(1, payload);
 }
 
 bool LLIncomingCallDialog::postBuild()
@@ -3168,33 +3184,25 @@ void LLIncomingCallDialog::processCallResponse(S32 response, const LLSD &payload
     }
     case 1: // decline
     {
-        if (type == IM_SESSION_P2P_INVITE)
+        bool p2p = (type == IM_SESSION_P2P_INVITE);
+        LLViewerRegion *region = gAgent.getRegion();
+        if (region)
         {
-            // decline p2p voice
-            LLViewerRegion *region = gAgent.getRegion();
-            if (region)
+            std::string url = region->getCapability("ChatSessionRequest");
+            if (url.empty())
             {
-                std::string url = region->getCapability("ChatSessionRequest");
-
-                LLSD data;
-                data["method"]     = "decline p2p voice";
-                data["session-id"] = session_id;
-
-                LLCoreHttpUtil::HttpCoroutineAdapter::messageHttpPost(url, data, "P2P declined", "P2P decline failed.");
+                LL_WARNS("IMVIEW") << "No ChatSessionRequest capability; can't decline "
+                                   << (p2p ? "P2P call" : "invitation") << " for session " << session_id << LL_ENDL;
             }
-        }
-        else
-        {
-            LLViewerRegion *region = gAgent.getRegion();
-            if (region)
+            else
             {
-                std::string url = region->getCapability("ChatSessionRequest");
-
                 LLSD data;
-                data["method"]     = "decline invitation";
+                data["method"]     = p2p ? "decline p2p voice" : "decline invitation";
                 data["session-id"] = session_id;
 
-                LLCoreHttpUtil::HttpCoroutineAdapter::messageHttpPost(url, data, "Invitation declined", "Invitation decline failed.");
+                sPostDecline(url, data,
+                             p2p ? "P2P declined" : "Invitation declined",
+                             p2p ? "P2P decline failed." : "Invitation decline failed.");
             }
         }
     }

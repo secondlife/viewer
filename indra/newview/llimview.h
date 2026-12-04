@@ -628,6 +628,16 @@ public:
     static void onStartIM(void* user_data);
 
     static void processCallResponse(S32 response, const LLSD& payload);
+
+    // Declines an invitation that went unanswered for the dialog's lifetime.
+    static void declineUnanswered(const LLSD& payload);
+
+    // How a decline is posted to the region's ChatSessionRequest capability:
+    // LLCoreHttpUtil::HttpCoroutineAdapter::messageHttpPost(), unless a test
+    // replaces it to see what is posted.
+    typedef void (*post_decline_fn_t)(const std::string& url, const LLSD& body,
+                                      const std::string& success, const std::string& failure);
+    static post_decline_fn_t sPostDecline;
 private:
     void setCallerName(const std::string& ui_title,
         const std::string& ui_label,
