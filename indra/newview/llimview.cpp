@@ -810,6 +810,14 @@ void LLIMModel::LLIMSession::initVoiceChannel(const LLSD& voiceChannelInfo)
         if (!voiceChannelInfo.isMap())
         {
             LL_WARNS() << "initVoiceChannel called without voiceChannelInfo" << LL_ENDL;
+            if (mVoiceChannel->callStarted())
+            {
+                // No info isn't different info: keep the call in progress.
+                // (Auto-accepting an invite for a call already started gets
+                // here; rebuilding the channel would start a new call, whose
+                // request re-invites the other party, who then does the same.)
+                return;
+            }
         }
         if (mVoiceChannel->isThisVoiceChannel(voiceChannelInfo))
         {
