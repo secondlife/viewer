@@ -681,7 +681,8 @@ void LLDrawPoolAlpha::renderAlpha(U32 mask, bool depth_only, bool rigged)
                 }
                 else
                 {
-                    mat = LLPipeline::sRenderingHUDs ? nullptr : params.mMaterial;
+                    // Impostors need unlit color (they're lit later), so skip the lit material shaders
+                    mat = (LLPipeline::sRenderingHUDs || LLPipeline::sImpostorRender) ? nullptr : params.mMaterial;
 
                     if (params.mFullbright)
                     {
