@@ -25,6 +25,8 @@
 
 #extension GL_ARB_texture_cube_map_array : require
 
+/*[EXTRA_CODE_HERE]*/
+
 #define FLT_MAX 3.402823466e+38
 
 #if defined(SSR)
