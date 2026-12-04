@@ -4,7 +4,7 @@
  *
  * These start real capture and playout, so they need a machine with working
  * audio devices, and they grab the microphone while they run.  They are only
- * built into UNIT_TEST_llwebrtc_shutdown when the build is configured with
+ * built into INTEGRATION_TEST_llwebrtc_shutdown when the build is configured with
  * LL_TESTS_AUDIO_DEVICES=ON, e.g.:
  *
  *   autobuild configure -c RelWithDebInfoOS -- -DLL_TESTS=ON -DLL_TESTS_AUDIO_DEVICES=ON

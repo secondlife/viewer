@@ -132,6 +132,7 @@ if (LL_TESTS)
 
     # Tests that share one llwebrtc instance for the whole run.
     ll_add_gtest(llwebrtc
+        TYPE INTEGRATION
         RESOURCE_LOCK llwebrtc
         SOURCES
             ${llwebrtc_gtest_SUPPORT_FILES}
@@ -157,6 +158,7 @@ if (LL_TESTS)
         list(APPEND llwebrtc_shutdown_gtest_SOURCES gtests/llwebrtc_shutdown_audio_device_test.cpp)
     endif ()
     ll_add_gtest(llwebrtc_shutdown
+        TYPE INTEGRATION
         PER_TEST_PROCESS
         RESOURCE_LOCK llwebrtc
         SOURCES
