@@ -4207,6 +4207,7 @@ void LLMeshPhysicsShapeHandler::processData(LLCore::BufferArray * /* body */, S3
     LL_PROFILE_ZONE_SCOPED;
     if ((!MESH_PHYS_SHAPE_PROCESS_FAILED)
         && ((data != NULL) == (data_size > 0)) // if we have data but no size or have size but no data, something is wrong
+        && data_size >= 0 && (U32)data_size >= mRequestedBytes
         && gMeshRepo.mThread->physicsShapeReceived(mMeshID, data, data_size) == MESH_OK)
     {
         // good fetch from sim, write to cache for caching
@@ -4215,16 +4216,7 @@ void LLMeshPhysicsShapeHandler::processData(LLCore::BufferArray * /* body */, S3
         S32 offset = mOffset + CACHE_PREAMBLE_SIZE;
         S32 size = mRequestedBytes;
 
-        if (data_size < size)
-        {
-            // Received data doesn't match header. Treat as a failure
-            // instead of writing partial/incorrect data to cache.
-
-            LL_WARNS(LOG_MESH) << "Mesh shape response for " << mMeshID
-                << " was shorter than requested (" << data_size
-                << " < " << size << ").  Not caching." << LL_ENDL;
-        }
-        else if (file.getSize() >= offset+size)
+        if (file.getSize() >= offset+size)
         {
             LLMeshRepository::sCacheBytesWritten += size;
             ++LLMeshRepository::sCacheWrites;
