@@ -37,15 +37,10 @@
 #   include "llwin32headers.h"
 #elif LL_LINUX || LL_DARWIN
 #   include <errno.h>
-#   include <sys/time.h>
+#   include <time.h>
 #else
 #   error "architecture not supported"
 #endif
-
-//
-// Locally used constants
-//
-const U64 SEC_TO_MICROSEC_U64 = 1000000;
 
 //---------------------------------------------------------------------------
 // Globals and statics
@@ -234,7 +229,6 @@ F64 calc_clock_frequency()
 
 
 #if LL_LINUX || LL_DARWIN
-// Both Linux and Mac use gettimeofday for accurate time
 F64 calc_clock_frequency()
 {
     return 1000000.0; // microseconds, so 1 MHz.
@@ -242,10 +236,16 @@ F64 calc_clock_frequency()
 
 U64 get_clock_count()
 {
-    // Linux clocks are in microseconds
-    struct timeval tv;
-    gettimeofday(&tv, NULL);
-    return tv.tv_sec*SEC_TO_MICROSEC_U64 + tv.tv_usec;
+    // Count time spent suspended, as before, while ignoring wall-clock steps.
+#if LL_DARWIN
+    constexpr clockid_t clock_id = CLOCK_MONOTONIC_RAW;
+#else
+    constexpr clockid_t clock_id = CLOCK_BOOTTIME;
+#endif
+    timespec now;
+    const int result = clock_gettime(clock_id, &now);
+    llassert_always(result == 0);
+    return U64(now.tv_sec) * USEC_PER_SEC + now.tv_nsec / 1000;
 }
 #endif
 
@@ -269,13 +269,14 @@ TimerInfo& get_timer_info()
 
 ///////////////////////////////////////////////////////////////////////////////
 
-// returns a U64 number that represents the number of
-// microseconds since the Unix epoch - Jan 1, 1970
+// Returns monotonic microseconds anchored to the Unix epoch on first use.
 U64MicrosecondsImplicit totalTime()
 {
-    // Unix timestamps must follow system-clock corrections and suspend/resume.
-    return U64Microseconds(std::chrono::duration_cast<std::chrono::microseconds>(
-        std::chrono::system_clock::now().time_since_epoch()).count());
+    // Anchor once so elapsed measurements ignore wall-clock adjustments.
+    static const auto epoch_offset = std::chrono::system_clock::now().time_since_epoch()
+                                  - std::chrono::steady_clock::now().time_since_epoch();
+    const auto elapsed = epoch_offset + std::chrono::steady_clock::now().time_since_epoch();
+    return U64Microseconds(std::chrono::duration_cast<std::chrono::microseconds>(elapsed).count());
 }
 
 
@@ -305,9 +306,9 @@ void LLTimer::cleanupClass()
 // static
 U64MicrosecondsImplicit LLTimer::getTotalTime()
 {
-    // simply call into the implementation function.
-    U64MicrosecondsImplicit total_time = totalTime();
-    return total_time;
+    // Unix timestamps must follow system-clock corrections and suspend/resume.
+    return U64Microseconds(std::chrono::duration_cast<std::chrono::microseconds>(
+        std::chrono::system_clock::now().time_since_epoch()).count());
 }
 
 // static
