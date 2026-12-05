@@ -167,6 +167,7 @@ public:
     std::vector<LLUUID>         mIMsStarted; // LLAvatarActions::startIM()
     std::vector<std::pair<LLUUID, LLUUID>> mDoNotDisturbReplies; // to, session
     std::vector<HttpPost>       mHttpPosts;
+    std::vector<std::pair<std::string, LLUUID>> mP2PVoiceStarts; // "start p2p voice": url, session
     std::vector<std::pair<std::string, std::string>> mLoggedLines; // LLLogChat::saveHistory(): file, line
     std::vector<std::string>    mHistoryLoads; // LLLogChat::loadChatHistory() file names
     std::vector<LLUUID>         mPrioritizedResidents; // LLChatServiceHistory

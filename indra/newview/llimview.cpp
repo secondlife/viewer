@@ -129,6 +129,13 @@ bool LLSessionTimeoutTimer::tick()
     return true;
 }
 
+bool LLSessionStartRetryTimer::tick()
+{
+    // Done once the session is gone, initialized, or the request is sent.
+    LLIMModel::LLIMSession* session = LLIMModel::getInstance()->findIMSession(mSessionId);
+    return !session || session->mSessionInitialized || session->startSession();
+}
+
 
 void notify_of_message(const LLSD& msg, bool is_dnd_msg);
 
@@ -767,16 +774,11 @@ LLIMModel::LLIMSession::LLIMSession(const LLUUID& session_id,
 
     //we need to wait for session initialization for outgoing ad-hoc and group chat session
     //correct session id for initiated ad-hoc chat will be received from the server
-    if (!LLIMModel::getInstance()->sendStartSession(mSessionID, mOtherParticipantID, mInitialTargetIDs, mType))
+    if (!startSession())
     {
-        //we don't need to wait for any responses
-        //so we're already initialized
-        mSessionInitialized = true;
-    }
-    else
-    {
-        //tick returns true - timer will be deleted after the tick
-        new LLSessionTimeoutTimer(mSessionID, SESSION_INITIALIZATION_TIMEOUT);
+        // Until it can be started, the session isn't initialized: messages
+        // typed into it are queued, and calls can't be made.
+        new LLSessionStartRetryTimer(mSessionID);
     }
 
     buildHistoryFileName();
@@ -787,6 +789,24 @@ LLIMModel::LLIMSession::LLIMSession(const LLUUID& session_id,
     if (isAdHocSessionType() && IM_SESSION_INVITE == mType)
     {
         mAvatarNameCacheConnection = LLAvatarNameCache::get(mOtherParticipantID,boost::bind(&LLIMModel::LLIMSession::onAdHocNameCache,this, _2));
+    }
+}
+
+bool LLIMModel::LLIMSession::startSession()
+{
+    switch (LLIMModel::sendStartSession(mSessionID, mOtherParticipantID, mInitialTargetIDs, mType))
+    {
+    case LLIMModel::START_NOT_NEEDED:
+        // we don't need to wait for any responses, so we're already initialized
+        mSessionInitialized = true;
+        return true;
+    case LLIMModel::START_SENT:
+        // tick returns true - timer will be deleted after the tick
+        new LLSessionTimeoutTimer(mSessionID, SESSION_INITIALIZATION_TIMEOUT);
+        return true;
+    case LLIMModel::START_DEFERRED:
+    default:
+        return false;
     }
 }
 
@@ -2238,9 +2258,9 @@ void start_deprecated_conference_chat(
     delete[] bucket;
 }
 
-// Returns true if any messages were sent, false otherwise.
-// Is sort of equivalent to "does the server need to do anything?"
-bool LLIMModel::sendStartSession(
+// Says whether the session waits for the server (START_SENT), needs nothing
+// from it (START_NOT_NEEDED), or can't be started yet (START_DEFERRED).
+LLIMModel::EStartSession LLIMModel::sendStartSession(
     const LLUUID& temp_session_id,
     const LLUUID& other_participant_id,
     const uuid_vec_t& ids,
@@ -2258,7 +2278,7 @@ bool LLIMModel::sendStartSession(
                 EMPTY_BINARY_BUCKET_SIZE);
         gAgent.sendReliableMessage();
 
-        return true;
+        return START_SENT;
     }
     else if (dialog == IM_SESSION_CONFERENCE_START )
     {
@@ -2289,21 +2309,31 @@ bool LLIMModel::sendStartSession(
         }
 
         //we also need to wait for reply from the server in case of ad-hoc chat (we'll get new session id)
-        return true;
+        return START_SENT;
     }
     else if ((dialog == IM_SESSION_P2P_INVITE) || (dialog == IM_NOTHING_SPECIAL))
     {
-        // Without a region no request is made, so there is no reply to wait for.
+        // The server must be told before a call can be made in the session,
+        // so if it can't be told yet, wait until it can.
         LLViewerRegion *region = gAgent.getRegion();
-        if (region)
+        std::string url = region ? region->getCapability("ChatSessionRequest") : std::string();
+        if (url.empty())
         {
-            std::string url = region->getCapability("ChatSessionRequest");
-            LLCoros::instance().launch("startP2PVoiceCoro", boost::bind(&startP2PVoiceCoro, url, temp_session_id, gAgent.getID(), other_participant_id));
-            return true;
+            return START_DEFERRED;
         }
+        sStartP2PVoice(url, temp_session_id, other_participant_id);
+        return START_SENT;
     }
-    return false;
+    return START_NOT_NEEDED;
 }
+
+// static
+LLIMModel::start_p2p_voice_fn_t LLIMModel::sStartP2PVoice =
+    [](const std::string& url, const LLUUID& session_id, const LLUUID& other_participant_id)
+    {
+        LLCoros::instance().launch("startP2PVoiceCoro",
+                                   boost::bind(&startP2PVoiceCoro, url, session_id, gAgent.getID(), other_participant_id));
+    };
 
 
 // the other_participant_id is either an agent_id, a group_id, or an inventory

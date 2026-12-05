@@ -2582,7 +2582,9 @@ LLVoiceWebRTCConnection::LLVoiceWebRTCConnection(const LLUUID &regionID, const s
     mChannelID(channelID),
     mRegionID(regionID),
     mPrimary(true),
-    mRetryWaitPeriod(0)
+    mRetryWaitPeriod(0),
+    mProvisioningAttempt(0),
+    mQuietProvisioningFailures(0)
 {
 
     // retries wait a short period...randomize it so
@@ -3060,6 +3062,7 @@ void LLVoiceWebRTCSpatialConnection::requestVoiceConnection()
     LLCore::HttpOptions::ptr_t httpOpts = std::make_shared<LLCore::HttpOptions>();
 
     httpOpts->setWantHeaders(true);
+    const U32 attempt = mProvisioningAttempt;
     LLSD result = httpAdapter->postAndSuspend(httpRequest, url, body, httpOpts);
 
     LLSD httpResults = result[LLCoreHttpUtil::HttpCoroutineAdapter::HTTP_RESULTS];
@@ -3068,33 +3071,65 @@ void LLVoiceWebRTCSpatialConnection::requestVoiceConnection()
     LL_INFOS("Voice") << "Voice connection request: " << (status ? "Success" : status.toString()) << LL_ENDL;
     if (status)
     {
-        OnVoiceConnectionRequestSuccess(result);
+        OnVoiceConnectionRequestSuccess(result, attempt);
     }
     else
     {
-        switch (status.getType())
-        {
-            case HTTP_CONFLICT:
-                mCurrentStatus = LLVoiceClientStatusObserver::ERROR_CHANNEL_FULL;
-                break;
-            case HTTP_UNAUTHORIZED:
-                mCurrentStatus = LLVoiceClientStatusObserver::ERROR_CHANNEL_LOCKED;
-                break;
-            default:
-                // Most likely transient (a 5xx): retry, but report no error,
-                // which would hang up a P2P, ad-hoc or group call.
-                mCurrentStatus = LLVoiceClientStatusObserver::STATUS_VOICE_ENABLED;
-                break;
-        }
-        // Retry rather than exit: SESSION_RETRY reports the failure to the
-        // status observers and backs off before trying again, where
-        // SESSION_EXIT would silently restart the connection at once.
-        retryUnlessStopping();
+        OnVoiceConnectionRequestFailure(status, attempt);
     }
     mOutstandingRequests--;
 }
 
-void LLVoiceWebRTCConnection::OnVoiceConnectionRequestSuccess(const LLSD &result)
+bool LLVoiceWebRTCConnection::isStaleProvisioning(U32 attempt) const
+{
+    return mShutDown || (mVoiceConnectionState & VOICE_STATE_SESSION_STOPPING) || attempt != mProvisioningAttempt;
+}
+
+void LLVoiceWebRTCConnection::retryAfterProvisioningFailure(LLVoiceClientStatusObserver::EStatusType status, bool transient)
+{
+    // Enough to ride out a brief outage: retries back off from 0.5-1.5s,
+    // growing by as much each time.
+    constexpr S32 MAX_QUIET_PROVISIONING_FAILURES = 5;
+
+    if (transient && ++mQuietProvisioningFailures <= MAX_QUIET_PROVISIONING_FAILURES)
+    {
+        // Not an error status, so observers don't hang up the call.
+        mCurrentStatus = LLVoiceClientStatusObserver::STATUS_VOICE_ENABLED;
+    }
+    else
+    {
+        mCurrentStatus = status;
+    }
+    // Retry rather than exit: SESSION_RETRY reports the failure to the
+    // status observers and backs off before trying again, where
+    // SESSION_EXIT would silently restart the connection at once.
+    setVoiceConnectionState(VOICE_STATE_SESSION_RETRY);
+}
+
+void LLVoiceWebRTCConnection::OnVoiceConnectionRequestFailure(const LLCore::HttpStatus &status, U32 attempt)
+{
+    if (isStaleProvisioning(attempt))
+    {
+        // The connection has moved on; this failure is no longer its own.
+        return;
+    }
+    switch (status.getType())
+    {
+        case HTTP_CONFLICT:
+            retryAfterProvisioningFailure(LLVoiceClientStatusObserver::ERROR_CHANNEL_FULL, false);
+            break;
+        case HTTP_UNAUTHORIZED:
+            retryAfterProvisioningFailure(LLVoiceClientStatusObserver::ERROR_CHANNEL_LOCKED, false);
+            break;
+        default:
+            // A 5xx, a timeout or a dropped connection may clear up; a
+            // 400, 403 or 404 won't.
+            retryAfterProvisioningFailure(LLVoiceClientStatusObserver::ERROR_UNKNOWN, status.isRetryable());
+            break;
+    }
+}
+
+void LLVoiceWebRTCConnection::OnVoiceConnectionRequestSuccess(const LLSD &result, U32 attempt)
 {
     LL_PROFILE_ZONE_SCOPED_CATEGORY_VOICE;
 
@@ -3109,19 +3144,22 @@ void LLVoiceWebRTCConnection::OnVoiceConnectionRequestSuccess(const LLSD &result
           result["jsep"].has("sdp")))
     {
         LL_WARNS("Voice") << "Invalid voice provision request result:" << result << LL_ENDL;
-        // Retried like a 5xx: report no error, which would hang up the call.
-        mCurrentStatus = LLVoiceClientStatusObserver::STATUS_VOICE_ENABLED;
-        retryUnlessStopping();
+        if (!isStaleProvisioning(attempt))
+        {
+            // Retried like a 5xx.
+            retryAfterProvisioningFailure(LLVoiceClientStatusObserver::ERROR_UNKNOWN, true);
+        }
         return;
     }
     LLVoiceWebRTCStats::getInstance()->provisionAttemptEnd(true);
 
-    if (mShutDown || (mVoiceConnectionState & VOICE_STATE_SESSION_STOPPING))
+    if (isStaleProvisioning(attempt))
     {
         // The connection started closing or restarting while this request was
-        // in flight.  It may already be past DISCONNECT, which logs out the
-        // connection's session, so don't hand the session to it: log it out
-        // here, or nothing might.
+        // in flight, or has already restarted and asked again.  Either way
+        // this session isn't the connection's: it may be past DISCONNECT,
+        // which logs out the connection's session, or have a newer one.  Log
+        // this one out here, or nothing might.
         mOutstandingRequests++;
         LLCoros::instance().launch("LLVoiceWebRTCConnection::logoutStaleSessionCoro",
                                    boost::bind(&LLVoiceWebRTCConnection::logoutStaleSessionCoro, shared_from_this(),
@@ -3184,6 +3222,7 @@ bool LLVoiceWebRTCConnection::connectionStateMachine()
             // until that arrives there is nothing to log out of.
             mViewerSession.setNull();
             mIceCompleted = false;
+            ++mProvisioningAttempt;
             // A failure from an earlier attempt has already been reported;
             // don't report it again for a different failure of this one.
             mCurrentStatus = LLVoiceClientStatusObserver::STATUS_VOICE_ENABLED;
@@ -3281,6 +3320,7 @@ bool LLVoiceWebRTCConnection::connectionStateMachine()
         {
             mRetryWaitPeriod = 0;
             mRetryWaitSecs = (F32)((F32)rand() / F32(RAND_MAX)) + 0.5f;
+            mQuietProvisioningFailures = 0;
 
             // we'll stay here as long as the session remains up.
             if (mShutDown)
@@ -3913,6 +3953,7 @@ void LLVoiceWebRTCAdHocConnection::requestVoiceConnection()
 
     httpOpts->setWantHeaders(true);
 
+    const U32 attempt = mProvisioningAttempt;
     LLSD result = httpAdapter->postAndSuspend(httpRequest, url, body, httpOpts);
 
     LLSD               httpResults = result[LLCoreHttpUtil::HttpCoroutineAdapter::HTTP_RESULTS];
@@ -3920,28 +3961,11 @@ void LLVoiceWebRTCAdHocConnection::requestVoiceConnection()
 
     if (!status)
     {
-        switch (status.getType())
-        {
-            case HTTP_CONFLICT:
-                mCurrentStatus = LLVoiceClientStatusObserver::ERROR_CHANNEL_FULL;
-                break;
-            case HTTP_UNAUTHORIZED:
-                mCurrentStatus = LLVoiceClientStatusObserver::ERROR_CHANNEL_LOCKED;
-                break;
-            default:
-                // Most likely transient (a 5xx): retry, but report no error,
-                // which would hang up a P2P, ad-hoc or group call.
-                mCurrentStatus = LLVoiceClientStatusObserver::STATUS_VOICE_ENABLED;
-                break;
-        }
-        // Retry rather than exit: SESSION_RETRY reports the failure to the
-        // status observers and backs off before trying again, where
-        // SESSION_EXIT would silently restart the connection at once.
-        retryUnlessStopping();
+        OnVoiceConnectionRequestFailure(status, attempt);
     }
     else
     {
-        OnVoiceConnectionRequestSuccess(result);
+        OnVoiceConnectionRequestSuccess(result, attempt);
     }
     mOutstandingRequests--;
 }

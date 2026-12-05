@@ -900,6 +900,89 @@ TEST_F(LLVoiceWebRTCTest, TransientProvisioningFailureIsRetriedWithoutAnError)
     EXPECT_TRUE(tickUntil([&] { return connection->mInitializeCalls == 2; })) << "the connection is retried";
 }
 
+// A failure that won't clear up by retrying is reported, so the call is hung
+// up rather than looking like it's forever connecting.
+TEST_F(LLVoiceWebRTCTest, PermanentProvisioningFailureIsReported)
+{
+    world().mHttpHandler = [](const std::string&, const LLSD&) -> std::optional<LLSD> { return httpFailure(HTTP_NOT_FOUND); };
+    FakePeerConnection* connection = startAdHoc();
+    ASSERT_NE(connection, nullptr);
+    connection->offer();
+    ASSERT_TRUE(tickUntil([&] { return connection->mShutdownCalls > 0; }));
+    EXPECT_TRUE(mStatus.saw(LLVoiceClientStatusObserver::ERROR_UNKNOWN));
+}
+
+// Transient failures are only retried quietly for a while.
+TEST_F(LLVoiceWebRTCTest, TransientProvisioningFailureIsReportedIfItPersists)
+{
+    world().mHttpHandler = [](const std::string&, const LLSD&) -> std::optional<LLSD> { return httpFailure(HTTP_SERVICE_UNAVAILABLE); };
+    FakePeerConnection* connection = startAdHoc();
+    ASSERT_NE(connection, nullptr);
+
+    // Play webrtc: every (re)initialization produces a fresh offer.
+    int offers = 0;
+    for (int i = 0; i < 1000 && !mStatus.saw(LLVoiceClientStatusObserver::ERROR_UNKNOWN); ++i)
+    {
+        if (connection->mInitializeCalls > offers)
+        {
+            connection->offer();
+            ++offers;
+        }
+        tick();
+    }
+    EXPECT_TRUE(mStatus.saw(LLVoiceClientStatusObserver::ERROR_UNKNOWN));
+    EXPECT_GT(offers, 5) << "reported before retrying quietly a few times";
+}
+
+// A provisioning answer can arrive after its connection has restarted and
+// asked again.  It's for the earlier attempt, so it isn't applied: its session
+// is logged out, and the new attempt's answer is the one used.
+TEST_F(LLVoiceWebRTCTest, ProvisioningAnswerFromAnEarlierAttemptIsLoggedOut)
+{
+    const LLUUID EARLIER_SESSION("5e551000-0000-4000-8000-000000000002");
+    world().mHttpHandler = nullptr; // hold the provisioning requests
+    FakePeerConnection* connection = startAdHoc();
+    ASSERT_NE(connection, nullptr);
+    connection->offer();
+    ASSERT_TRUE(tickUntil([] { return world().pendingPosts().size() == 1; }));
+    HttpPostPtr earlier = world().pendingPosts()[0];
+
+    connection->renegotiationNeeded();
+    ASSERT_TRUE(tickUntil([&] { return connection->mInitializeCalls == 2; }));
+    connection->offer();
+    ASSERT_TRUE(tickUntil([] { return world().pendingPosts().size() == 2; }));
+    HttpPostPtr later = world().pendingPosts()[1];
+
+    world().mHttpHandler = [](const std::string&, const LLSD&) -> std::optional<LLSD> { return httpSuccess(); };
+    TestWorld::completePost(earlier, provisionAnswer(EARLIER_SESSION, "v=0 earlier answer"));
+    ASSERT_TRUE(tickUntil([] { return logouts().size() == 1; }));
+    EXPECT_EQ(logouts()[0]->mBody["viewer_session"].asUUID(), EARLIER_SESSION);
+    EXPECT_TRUE(connection->mAnswers.empty());
+
+    TestWorld::completePost(later, provisionAnswer(VIEWER_SESSION, "v=0 later answer"));
+    ASSERT_TRUE(tickUntil([&] { return !connection->mAnswers.empty(); }));
+    EXPECT_THAT(connection->mAnswers, ElementsAre("v=0 later answer"));
+}
+
+// A provisioning failure that lands while the connection is already retrying
+// for another reason doesn't change what's reported.
+TEST_F(LLVoiceWebRTCTest, LateProvisioningFailureDoesntChangeTheReportedError)
+{
+    world().mHttpHandler = nullptr; // hold the provisioning request
+    FakePeerConnection* connection = startAdHoc();
+    ASSERT_NE(connection, nullptr);
+    connection->offer();
+    ASSERT_TRUE(tickUntil([] { return world().pendingPosts().size() == 1; }));
+
+    connection->renegotiationNeeded();
+    tick();
+    TestWorld::completePost(world().pendingPosts()[0], httpFailure(HTTP_CONFLICT));
+
+    ASSERT_TRUE(tickUntil([&] { return connection->mShutdownCalls > 0; }));
+    EXPECT_TRUE(mStatus.saw(LLVoiceClientStatusObserver::ERROR_UNKNOWN));
+    EXPECT_FALSE(mStatus.saw(LLVoiceClientStatusObserver::ERROR_CHANNEL_FULL));
+}
+
 TEST_F(LLVoiceWebRTCTest, EarlierFailureIsNotReportedForALaterOne)
 {
     int provisioning_requests = 0;

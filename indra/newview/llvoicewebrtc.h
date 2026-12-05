@@ -41,6 +41,7 @@ class LLWebRTCProtocolParser;
 #include "llparcel.h"
 #include "llmutelist.h"
 #include "workqueue.h"
+#include "httpcommon.h"
 #include <queue>
 #include "boost/json.hpp"
 
@@ -649,7 +650,18 @@ class LLVoiceWebRTCConnection :
     // waits on.
     bool isClosed() const { return mVoiceConnectionState == VOICE_STATE_CLOSED; }
 
-    void OnVoiceConnectionRequestSuccess(const LLSD &body);
+    // A provisioning request made during 'attempt' succeeded, or failed.
+    void OnVoiceConnectionRequestSuccess(const LLSD &body, U32 attempt);
+    void OnVoiceConnectionRequestFailure(const LLCore::HttpStatus &status, U32 attempt);
+
+    // Whether a provisioning result from 'attempt' is too late to use: the
+    // connection is closing or restarting, or has already restarted.
+    bool isStaleProvisioning(U32 attempt) const;
+
+    // Retries after a failed provisioning attempt.  A transient failure is
+    // retried without reporting an error, which would hang up the call,
+    // unless there have already been several in a row.
+    void retryAfterProvisioningFailure(LLVoiceClientStatusObserver::EStatusType status, bool transient);
 
     void resetConnectionStats();
 
@@ -737,6 +749,11 @@ class LLVoiceWebRTCConnection :
                            // waited since our last attempt to connect.
     F32  mRetryWaitSecs;   // number of seconds to wait before next retry
 
+    // Counts connection attempts (START_SESSION), so a provisioning result
+    // from an earlier attempt can be told from one for this attempt.
+    U32  mProvisioningAttempt;
+    // Transient provisioning failures in a row that weren't reported.
+    S32  mQuietProvisioningFailures;
 
 
     std::vector<llwebrtc::LLWebRTCIceCandidate> mIceCandidates;
