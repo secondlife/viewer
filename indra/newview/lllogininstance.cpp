@@ -535,18 +535,25 @@ bool LLLoginInstance::handleTOSResponse(bool accepted, const std::string& key)
 
 void LLLoginInstance::showMFAChallange(const std::string& message)
 {
-    LLSD args(llsd::map("MESSAGE", message));
-    LLSD payload;
-    if (gSavedSettings.getBOOL("RememberUser"))
+    // Don't create MFA from loginCoro, post to main loop.
+    // MFA notification inits a text field that trips on
+    // coroutine-unsafe mImeCacheMutex
+    LL::WorkQueue::postToMainLoop(
+        [this, message]()
     {
-        LLNotificationsUtil::add("PromptMFATokenWithSave", args, payload,
-                                 boost::bind(&LLLoginInstance::handleMFAChallenge, this, _1, _2));
-    }
-    else
-    {
-        LLNotificationsUtil::add("PromptMFAToken", args, payload,
-                                 boost::bind(&LLLoginInstance::handleMFAChallenge, this, _1, _2));
-    }
+        LLSD args(llsd::map("MESSAGE", message));
+        LLSD payload;
+        if (gSavedSettings.getBOOL("RememberUser"))
+        {
+            LLNotificationsUtil::add("PromptMFATokenWithSave", args, payload,
+                boost::bind(&LLLoginInstance::handleMFAChallenge, this, _1, _2));
+        }
+        else
+        {
+            LLNotificationsUtil::add("PromptMFAToken", args, payload,
+                boost::bind(&LLLoginInstance::handleMFAChallenge, this, _1, _2));
+        }
+    });
 }
 
 bool LLLoginInstance::handleMFAChallenge(LLSD const & notif, LLSD const & response)

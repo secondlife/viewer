@@ -37,6 +37,7 @@
 #include "llviewerregion.h"
 #include "llvoicechannel.h"
 #include "llcorehttputil.h"
+#include "workqueue.h"
 
 LLVoiceChannel::voice_channel_map_t LLVoiceChannel::sVoiceChannelMap;
 LLVoiceChannel* LLVoiceChannel::sCurrentVoiceChannel = NULL;
@@ -83,7 +84,12 @@ LLVoiceChannel::~LLVoiceChannel()
     }
     LLVoiceClient::removeObserver(this);
 
-    sVoiceChannelMap.erase(mSessionID);
+    // a duplicate channel was never registered, so must not unregister the original
+    voice_channel_map_t::iterator found_it = sVoiceChannelMap.find(mSessionID);
+    if (found_it != sVoiceChannelMap.end() && found_it->second == this)
+    {
+        sVoiceChannelMap.erase(found_it);
+    }
 }
 
 void LLVoiceChannel::setChannelInfo(const LLSD &channelInfo)
@@ -303,7 +309,11 @@ LLVoiceChannel* LLVoiceChannel::getCurrentVoiceChannel()
 
 void LLVoiceChannel::updateSessionID(const LLUUID& new_session_id)
 {
-    sVoiceChannelMap.erase(sVoiceChannelMap.find(mSessionID));
+    voice_channel_map_t::iterator found_it = sVoiceChannelMap.find(mSessionID);
+    if (found_it != sVoiceChannelMap.end() && found_it->second == this)
+    {
+        sVoiceChannelMap.erase(found_it);
+    }
     mSessionID = new_session_id;
     sVoiceChannelMap.insert(std::make_pair(mSessionID, this));
 }
@@ -364,7 +374,9 @@ void LLVoiceChannel::suspend()
         sSuspendedVoiceChannel = sCurrentVoiceChannel;
         sSuspended = true;
 
-        sCurrentVoiceChannelChangedSignal(sSuspendedVoiceChannel->mSessionID);
+        // there may be no current channel, e.g. if it was destroyed;
+        // resume() then falls back to the proximal channel
+        sCurrentVoiceChannelChangedSignal(sSuspendedVoiceChannel ? sSuspendedVoiceChannel->mSessionID : LLUUID::null);
     }
 }
 
@@ -446,9 +458,7 @@ void LLVoiceChannelGroup::activate()
     if (callStarted())
     {
         // we have the channel info, just need to use it now
-        LLVoiceClient::getInstance()->setNonSpatialChannel(mChannelInfo,
-                                                           mIsP2P && (mCallDirection == OUTGOING_CALL),
-                                                           mIsP2P);
+        joinNonSpatialChannel(mChannelInfo);
 
         if (mIsP2P)
         {
@@ -489,7 +499,7 @@ void LLVoiceChannelGroup::requestChannelInfo()
         std::string url = region->getCapability("ChatSessionRequest");
 
         LLCoros::instance().launch("LLVoiceChannelGroup::voiceCallCapCoro",
-            boost::bind(&LLVoiceChannelGroup::voiceCallCapCoro, this, url));
+            boost::bind(&LLVoiceChannelGroup::voiceCallCapCoro, url, mSessionID, getHandle()));
     }
 }
 
@@ -522,10 +532,16 @@ void LLVoiceChannelGroup::setChannelInfo(const LLSD& channelInfo)
     else if ( mIsRetrying )
     {
         // we have the channel info, just need to use it now
-        LLVoiceClient::getInstance()->setNonSpatialChannel(channelInfo,
-                                                           mCallDirection == OUTGOING_CALL,
-                                                           mIsP2P);
+        joinNonSpatialChannel(channelInfo);
     }
+}
+
+void LLVoiceChannelGroup::joinNonSpatialChannel(const LLSD& channel_info)
+{
+    // Outgoing P2P-over-ad-hoc calls wait for the other party to join before
+    // reporting STATUS_JOINED, and hang up when they leave; group calls do neither.
+    bool outgoing_p2p = mIsP2P && (mCallDirection == OUTGOING_CALL);
+    LLVoiceClient::getInstance()->setNonSpatialChannel(channel_info, outgoing_p2p, mIsP2P);
 }
 
 void LLVoiceChannelGroup::handleStatusChange(EStatusType type)
@@ -612,7 +628,8 @@ void LLVoiceChannelGroup::setState(EState state)
     }
 }
 
-void LLVoiceChannelGroup::voiceCallCapCoro(std::string url)
+//static
+void LLVoiceChannelGroup::voiceCallCapCoro(std::string url, LLUUID session_id, LLHandle<LLVoiceChannel> channel_handle)
 {
     LLCore::HttpRequest::policy_t httpPolicy(LLCore::HttpRequest::DEFAULT_POLICY_ID);
     LLCoreHttpUtil::HttpCoroutineAdapter::ptr_t
@@ -621,7 +638,7 @@ void LLVoiceChannelGroup::voiceCallCapCoro(std::string url)
 
     LLSD postData;
     postData["method"] = "call";
-    postData["session-id"] = mSessionID;
+    postData["session-id"] = session_id;
     LLSD altParams;
     std::string  preferred_voice_server_type = gSavedSettings.getString("VoiceServerType");
     if (preferred_voice_server_type.empty())
@@ -637,13 +654,30 @@ void LLVoiceChannelGroup::voiceCallCapCoro(std::string url)
 
     LLSD result = httpAdapter->postAndSuspend(httpRequest, url, postData);
 
+    // Act on the reply on the main coroutine: the channel drives the voice
+    // module, notifications and UI, which use LLMutex, and LLMutex mustn't be
+    // locked from a coroutine.
+    LL::WorkQueue::ptr_t main_queue = LL::WorkQueue::getInstance("mainloop");
+    if (!main_queue)
+    {
+        LL_WARNS("Voice") << "No main loop work queue (quitting?); dropping ChatSessionRequest reply for session " << session_id << LL_ENDL;
+        return;
+    }
+    main_queue->post([session_id, channel_handle, result]()
+                     { handleVoiceCallCapResult(session_id, channel_handle, result); });
+}
+
+//static
+void LLVoiceChannelGroup::handleVoiceCallCapResult(const LLUUID& session_id, LLHandle<LLVoiceChannel> channel_handle, LLSD result)
+{
     LLSD httpResults = result[LLCoreHttpUtil::HttpCoroutineAdapter::HTTP_RESULTS];
     LLCore::HttpStatus status = LLCoreHttpUtil::HttpCoroutineAdapter::getStatusFromLLSD(httpResults);
 
-    LLVoiceChannel* channelp = LLVoiceChannel::getChannelByID(mSessionID);
+    // the channel may have been destroyed while the request was outstanding
+    LLVoiceChannel* channelp = channel_handle.get();
     if (!channelp)
     {
-        LL_WARNS("Voice") << "Unable to retrieve channel with Id = " << mSessionID << LL_ENDL;
+        LL_WARNS("Voice") << "Voice channel for session " << session_id << " is gone; dropping its ChatSessionRequest reply" << LL_ENDL;
         return;
     }
 
@@ -671,10 +705,10 @@ void LLVoiceChannelGroup::voiceCallCapCoro(std::string url)
     LLSD::map_const_iterator iter;
     for (iter = result.beginMap(); iter != result.endMap(); ++iter)
     {
-        LL_DEBUGS("Voice") << "LLVoiceChannelGroup::voiceCallCapCoro got "
+        LL_DEBUGS("Voice") << "LLVoiceChannelGroup::handleVoiceCallCapResult got "
             << iter->first << LL_ENDL;
     }
-    LL_INFOS("Voice") << "LLVoiceChannelGroup::voiceCallCapCoro got " << result << LL_ENDL;
+    LL_INFOS("Voice") << "LLVoiceChannelGroup::handleVoiceCallCapResult got " << result << LL_ENDL;
 
     channelp->setChannelInfo(result["voice_credentials"]);
 }
@@ -697,12 +731,8 @@ void LLVoiceChannelProximal::activate()
 {
     if (callStarted()) return;
 
-    if((LLVoiceChannel::sCurrentVoiceChannel != this) && (LLVoiceChannel::getState() == STATE_CONNECTED))
-    {
-        // we're connected to a non-spatial channel, so disconnect.
-        LLVoiceClient::getInstance()->leaveNonSpatialChannel();
-    }
-
+    // LLVoiceChannel::activate() deactivates the previous channel, which leaves
+    // any non-spatial channel it was in.
     LLVoiceClient::getInstance()->activateSpatialChannel(true);
     LLVoiceChannel::activate();
 }

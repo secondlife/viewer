@@ -195,7 +195,7 @@ void notify_of_message(const LLSD& msg, bool is_dnd_msg)
     enum {CLOSED, NOT_ON_TOP, ON_TOP, ON_TOP_AND_ITEM_IS_SELECTED} conversations_floater_status;
 
 
-    LLFloaterIMContainer* im_box = LLFloaterReg::getTypedInstance<LLFloaterIMContainer>("im_container");
+    LLFloaterIMContainer* im_box = LLFloaterIMContainer::getInstance();
     LLFloaterIMSessionTab* session_floater = LLFloaterIMSessionTab::getConversation(session_id);
     bool store_dnd_message = false; // flag storage of a dnd message
     bool is_session_focused = session_floater->isTornOff() && session_floater->hasFocus();
@@ -691,7 +691,7 @@ void chatterBoxHistoryCoro(std::string url, LLUUID sessionId, std::string from, 
                 session->addMessagesFromServerHistory(history, from, message, timestamp);
 
                 // Display the newly added messages
-                LLFloaterIMSession* floater = LLFloaterReg::findTypedInstance<LLFloaterIMSession>("impanel", sessionId);
+                LLFloaterIMSession* floater = LLFloaterIMSession::findInstance(sessionId);
                 if (floater && floater->isInVisibleChain())
                 {
                     floater->updateMessages();
@@ -810,6 +810,14 @@ void LLIMModel::LLIMSession::initVoiceChannel(const LLSD& voiceChannelInfo)
         if (!voiceChannelInfo.isMap())
         {
             LL_WARNS() << "initVoiceChannel called without voiceChannelInfo" << LL_ENDL;
+            if (mVoiceChannel->callStarted())
+            {
+                // No info isn't different info: keep the call in progress.
+                // (Auto-accepting an invite for a call already started gets
+                // here; rebuilding the channel would start a new call, whose
+                // request re-invites the other party, who then does the same.)
+                return;
+            }
         }
         if (mVoiceChannel->isThisVoiceChannel(voiceChannelInfo))
         {
@@ -3420,7 +3428,7 @@ void LLIMMgr::addMessage(
     if (is_offline_msg && !skip_message)
     {
         LLFloaterReg::showInstance("im_container");
-        LLFloaterReg::getTypedInstance<LLFloaterIMContainer>("im_container")->
+        LLFloaterIMContainer::getInstance()->
                 flashConversationItemWidget(new_session_id, true, LLUrlRegistry::getInstance()->containsAgentMention(msg));
     }
 }
@@ -3438,7 +3446,7 @@ void LLIMMgr::addSystemMessage(const LLUUID& session_id, const std::string& mess
         LLChat chat(message);
         chat.mSourceType = CHAT_SOURCE_SYSTEM;
 
-        LLFloaterIMNearbyChat* nearby_chat = LLFloaterReg::findTypedInstance<LLFloaterIMNearbyChat>("nearby_chat");
+        LLFloaterIMNearbyChat* nearby_chat = LLFloaterIMNearbyChat::findInstance();
         if (nearby_chat)
         {
             nearby_chat->addMessage(chat);

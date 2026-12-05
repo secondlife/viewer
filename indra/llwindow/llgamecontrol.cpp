@@ -1037,6 +1037,20 @@ S16 LLGameControl::Options::AxisOptions::computeModifiedValue(S16 raw_value) con
     {
         new_value = 0;
     }
+    else if (mCurve != DEFAULT_AXIS_CURVE)
+    {
+        // Apply the response curve to the travel beyond the dead zone. Output
+        // starts at the dead-zone value (as in the linear case) and still
+        // ends where the linear case does: at the farthest value this side of
+        // the axis can reach once offset and invert are applied.
+        S32 raw_end = (new_value < 0) == (mMultiplier > 0) ? -32768 : 32767;
+        S32 reach = abs(std::clamp((raw_end + S32(mOffset)) * mMultiplier, -32768, 32767));
+        F32 range = std::max((F32)(reach - mDeadZone), 1.f);
+        F32 t = std::min(((F32)abs(new_value) - (F32)mDeadZone) / range, 1.f);
+        F32 curved = (F32)mDeadZone + std::pow(t, mCurve) * range;
+        S32 magnitude = (S32)std::lround(curved);
+        new_value = (S16)std::clamp(new_value < 0 ? -magnitude : magnitude, -32768, 32767);
+    }
     return new_value;
 }
 
@@ -1045,6 +1059,7 @@ void LLGameControl::Options::AxisOptions::resetToDefaults()
     mMultiplier = 1;
     mDeadZone = DEFAULT_AXIS_DEAD_ZONE;
     mOffset = 0;
+    mCurve = DEFAULT_AXIS_CURVE;
 }
 
 LLGameControl::Options::Options()
@@ -1152,6 +1167,10 @@ std::string LLGameControl::Options::AxisOptions::saveToString() const
     if (mOffset)
     {
         options.push_back(llformat("offset:%d", mOffset));
+    }
+    if (mCurve != DEFAULT_AXIS_CURVE)
+    {
+        options.push_back(llformat("curve:%.1f", mCurve));
     }
 
     std::string result = LLStringUtil::join(options);
@@ -1285,6 +1304,21 @@ void LLGameControl::Options::AxisOptions::loadFromString(std::string options)
         else
         {
             mOffset = (S16)number;
+        }
+    }
+
+    std::string curve = pairs["curve"];
+    if (!curve.empty())
+    {
+        F32 number;
+        if (LLStringUtil::convertToF32(curve, number) && number >= MIN_AXIS_CURVE && number <= MAX_AXIS_CURVE
+            && llformat("%.1f", number) == curve)
+        {
+            mCurve = number;
+        }
+        else
+        {
+            LL_WARNS("SDL3") << "Invalid curve value: '" << curve << "'" << LL_ENDL;
         }
     }
 }

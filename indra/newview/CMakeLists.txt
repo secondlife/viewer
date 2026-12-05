@@ -2572,6 +2572,140 @@ if (LL_TESTS)
   )
   LL_ADD_INTEGRATION_TEST(lltextureinfo "${lltextureinfo_test_sources}" "${test_libs}")
   #LL_ADD_INTEGRATION_TEST(lltextureinfodetails "" "${test_libs}") test cases currently empty
+
+  # GoogleTest suites for llvoicewebrtc.cpp.  The file is compiled as is,
+  # against stubs for the rest of the viewer (gtests/llvoicewebrtc_stubs.cpp)
+  # driven by a scriptable test world (gtests/llvoicewebrtc_test_world.h).
+  include(LLAddGTest)
+  set(llvoicewebrtc_gtest_COMMON_SOURCES
+    llvoicewebrtc.cpp
+    gtests/llvoicewebrtc_stubs.cpp
+    gtests/llvoicewebrtc_test_world.h
+    gtests/llvoicewebrtc_test_world_internal.h
+    gtests/llvoicewebrtc_test_support.h
+    gtests/llvoicewebrtc_test_world.cpp
+    )
+  # llmessage is deliberately not linked: the stubs stand in for the HTTP
+  # coroutine adapter and the avatar name cache, so the tests script the
+  # simulator's responses.
+  set(llvoicewebrtc_gtest_LIBRARIES
+    llinventory
+    llcorehttp
+    llxml
+    llmath
+    llcommon
+    )
+  set(llvoicewebrtc_gtest_INCLUDE_DIRS
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${CMAKE_CURRENT_SOURCE_DIR}/gtests
+    $<TARGET_PROPERTY:llwebrtc,INTERFACE_INCLUDE_DIRECTORIES>
+    )
+  # Headers the viewer pulls in through llvoicewebrtc.h and its includes.
+  foreach (lib llmessage llaudio llcharacter llimage llplugin llprimitive llrender llui
+               llfilesystem llwindow lllogin llappearance)
+    list(APPEND llvoicewebrtc_gtest_INCLUDE_DIRS $<TARGET_PROPERTY:${lib},INTERFACE_INCLUDE_DIRECTORIES>)
+  endforeach ()
+
+  # llwebrtc replaced by a scriptable fake: covers the connection state
+  # machine, provisioning, data channel handling, sessions and shutdown.
+  ll_add_gtest(llvoicewebrtc
+    SOURCES
+      ${llvoicewebrtc_gtest_COMMON_SOURCES}
+      gtests/llvoicewebrtc_fake_llwebrtc.h
+      gtests/llvoicewebrtc_fake_llwebrtc.cpp
+      gtests/llvoicewebrtc_test.cpp
+    LIBRARIES ${llvoicewebrtc_gtest_LIBRARIES}
+    INCLUDE_DIRS ${llvoicewebrtc_gtest_INCLUDE_DIRS}
+    )
+  target_precompile_headers(UNIT_TEST_llvoicewebrtc PRIVATE llviewerprecompiledheaders.h)
+
+  # The real llwebrtc, connecting to the voice server stand-in from
+  # llwebrtc's own tests.  Like those, these use fixed ports (hence the
+  # lock), and each test gets its own process since each inits and
+  # terminates llwebrtc.
+  set(llvoicewebrtc_e2e_gtest_LIBRARIES ${llvoicewebrtc_gtest_LIBRARIES} llwebrtc llwebrtc_testpeer)
+  if (WINDOWS)
+    list(APPEND llvoicewebrtc_e2e_gtest_LIBRARIES ws2_32)
+  endif ()
+  set(llwebrtc_gtests_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../llwebrtc/gtests)
+  ll_add_gtest(llvoicewebrtc_e2e
+    PER_TEST_PROCESS
+    RESOURCE_LOCK llwebrtc
+    SOURCES
+      ${llvoicewebrtc_gtest_COMMON_SOURCES}
+      ${llwebrtc_gtests_DIR}/llwebrtc_test_support.h
+      ${llwebrtc_gtests_DIR}/llwebrtc_test_support.cpp
+      gtests/llvoicewebrtc_e2e_test.cpp
+    LIBRARIES ${llvoicewebrtc_e2e_gtest_LIBRARIES}
+    INCLUDE_DIRS ${llvoicewebrtc_gtest_INCLUDE_DIRS} ${llwebrtc_gtests_DIR}
+    )
+  target_precompile_headers(UNIT_TEST_llvoicewebrtc_e2e PRIVATE llviewerprecompiledheaders.h)
+  set_source_files_properties(${llwebrtc_gtests_DIR}/llwebrtc_test_support.cpp
+    TARGET_DIRECTORY UNIT_TEST_llvoicewebrtc_e2e
+    PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
+
+  # GoogleTest suite for llvoicechannel.cpp.  The file is compiled as is,
+  # against stubs for the rest of the viewer (gtests/llvoicechannel_stubs.cpp)
+  # that forward to GoogleMock mocks (gtests/llvoicechannel_mocks.h).
+  # llmessage is deliberately not linked: the stubs stand in for the HTTP
+  # coroutine adapter, so the tests script the ChatSessionRequest replies.
+  set(llvoicechannel_gtest_INCLUDE_DIRS
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${CMAKE_CURRENT_SOURCE_DIR}/gtests
+    )
+  # Headers the viewer pulls in through llvoicechannel.cpp's includes.
+  foreach (lib llmessage llaudio llcharacter llimage llinventory llplugin llprimitive llrender llui
+               llfilesystem llwindow lllogin llappearance)
+    list(APPEND llvoicechannel_gtest_INCLUDE_DIRS $<TARGET_PROPERTY:${lib},INTERFACE_INCLUDE_DIRECTORIES>)
+  endforeach ()
+  ll_add_gtest(llvoicechannel
+    SOURCES
+      llvoicechannel.cpp
+      gtests/llvoicechannel_mocks.h
+      gtests/llvoicechannel_stubs.cpp
+      gtests/llvoicechannel_test.cpp
+    LIBRARIES
+      llcorehttp
+      llxml
+      llmath
+      llcommon
+    INCLUDE_DIRS ${llvoicechannel_gtest_INCLUDE_DIRS}
+    )
+  target_precompile_headers(UNIT_TEST_llvoicechannel PRIVATE llviewerprecompiledheaders.h)
+
+  # GoogleTest suite for llimview.cpp.  The file is compiled as is, against
+  # the real llui and llmessage (LLCallDialog and friends are LLFloaters,
+  # whose base classes are far too big to stub) and stubs for the rest of
+  # the viewer (gtests/llimview_stubs.cpp) that record what it does through
+  # a test world (gtests/llimview_test_world.h).
+  set(llimview_gtest_INCLUDE_DIRS
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${CMAKE_CURRENT_SOURCE_DIR}/gtests
+    )
+  foreach (lib llmessage llaudio llcharacter llimage llinventory llplugin llprimitive llrender llui
+               llfilesystem llwindow lllogin llappearance)
+    list(APPEND llimview_gtest_INCLUDE_DIRS $<TARGET_PROPERTY:${lib},INTERFACE_INCLUDE_DIRECTORIES>)
+  endforeach ()
+  ll_add_gtest(llimview
+    SOURCES
+      llimview.cpp
+      llchatservicehistorycore.cpp
+      gtests/llimview_test_world.h
+      gtests/llimview_stubs.cpp
+      gtests/llimview_test.cpp
+    LIBRARIES
+      llui
+      llmessage
+      llinventory
+      llcorehttp
+      llxml
+      llmath
+      llcommon
+    INCLUDE_DIRS ${llimview_gtest_INCLUDE_DIRS}
+    # The tests run a real LLMessageSystem, built from the message template.
+    DEFINITIONS "LLIMVIEW_TEST_MESSAGE_TEMPLATE=\"${CMAKE_SOURCE_DIR}/../scripts/messages/message_template.msg\""
+    )
+  target_precompile_headers(UNIT_TEST_llimview PRIVATE llviewerprecompiledheaders.h)
 endif (LL_TESTS)
 
 check_message_template(${VIEWER_BINARY_NAME})
