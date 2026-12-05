@@ -62,9 +62,11 @@
 #include "llviewercontrol.h"
 #include "llviewermessage.h"
 #include "llviewerparcelmgr.h"
+#include "llviewerregion.h"
 #include "llvoicechannel.h"
 #include "llvoiceclient.h"
 #include "message.h"
+#include "llhost.h"
 
 #include <algorithm>
 
@@ -165,6 +167,12 @@ std::vector<LLSD> TestWorld::floatersShown(const std::string& name) const
         }
     }
     return result;
+}
+
+LLViewerRegion* TestWorld::fakeRegion()
+{
+    static LLViewerRegion* sRegion = new LLViewerRegion(0, LLHost(), 0, 0, 256.f);
+    return sRegion;
 }
 
 //============================================================================
@@ -325,11 +333,37 @@ bool LLAgent::getGroupData(const LLUUID& group_id, LLGroupData& data) const
 bool LLAgent::isDoNotDisturb() const { return world().mDoNotDisturb; }
 bool LLAgent::isGodlike() const { return world().mGodlike; }
 
-// The agent is never in a region.  Everything llimview.cpp asks a region for
-// leads to an HTTP request through the real llmessage, which can't be
-// answered here, so the tests take the region-less paths.
-LLViewerRegion* LLAgent::getRegion() const { return nullptr; }
+// The agent is in TestWorld::mAgentRegion, if any, whose capabilities are
+// TestWorld::mCapabilities.  Declines posted to them are recorded by the
+// fixture (see LLIncomingCallDialog::sPostDecline).
+LLViewerRegion* LLAgent::getRegion() const { return world().mAgentRegion; }
 std::string     LLAgent::getRegionCapability(const std::string&) { return std::string(); }
+
+LLViewerRegion::LLViewerRegion(const U64&, const LLHost&, const U32, const U32, const F32) :
+    mImpl(nullptr),
+    mRegionFlags(0)
+{
+}
+
+LLViewerRegion::~LLViewerRegion() {}
+
+std::string LLViewerRegion::getCapability(std::string_view name) const
+{
+    auto found = world().mCapabilities.find(std::string(name));
+    return found == world().mCapabilities.end() ? std::string() : found->second;
+}
+
+const LLHost& LLViewerRegion::getHost() const
+{
+    static const LLHost host;
+    return host;
+}
+
+std::string LLViewerRegion::getDescription() const { return std::string(); }
+
+// The fake region's wind (llwind.cpp isn't built into the test).
+LLWind::LLWind() {}
+LLWind::~LLWind() {}
 
 const LLVector3& LLAgent::getPositionAgent()
 {
@@ -604,16 +638,6 @@ bool LLViewerParcelMgr::allowAgentVoice() const { return true; }
 // The voice client
 //============================================================================
 
-namespace
-{
-    class FakeIncomingCall : public LLVoiceP2PIncomingCallInterface
-    {
-    public:
-        bool answerInvite() override { return true; }
-        void declineInvite() override { ++world().mDeclinedIncomingCalls; }
-    };
-}
-
 LLVoiceClient::LLVoiceClient(LLPumpIO*) :
     mSpatialVoiceModule(nullptr),
     mNonSpatialVoiceModule(nullptr),
@@ -642,21 +666,8 @@ bool LLVoiceClient::compareChannels(const LLSD& info1, const LLSD& info2)
 }
 
 bool LLVoiceClient::isParticipantAvatar(const LLUUID&) { return true; }
-bool LLVoiceClient::isSessionCallBackPossible(const LLUUID&) { return world().mSessionCallBackPossible; }
-bool LLVoiceClient::isSessionTextIMPossible(const LLUUID&) { return world().mSessionTextIMPossible; }
 bool LLVoiceClient::isVoiceWorking() const { return world().mVoiceWorking; }
 bool LLVoiceClient::voiceEnabled() { return world().mVoiceEnabled; }
-
-LLVoiceP2POutgoingCallInterface* LLVoiceClient::getOutgoingCallInterface(const LLSD&) { return world().mOutgoingCallInterface; }
-
-LLVoiceP2PIncomingCallInterfacePtr LLVoiceClient::getIncomingCallInterface(const LLSD&)
-{
-    if (!world().mHasIncomingCallInterface)
-    {
-        return nullptr;
-    }
-    return std::make_shared<FakeIncomingCall>();
-}
 
 const LLVoiceVersionInfo LLVoiceClient::getVersion() { return LLVoiceVersionInfo(); }
 
@@ -792,28 +803,6 @@ void LLVoiceChannelGroup::deactivate() { LLVoiceChannel::deactivate(); }
 void LLVoiceChannelGroup::setChannelInfo(const LLSD& channel_info) { LLVoiceChannel::setChannelInfo(channel_info); }
 void LLVoiceChannelGroup::requestChannelInfo() {}
 void LLVoiceChannelGroup::setState(EState state) { LLVoiceChannel::setState(state); }
-
-LLVoiceChannelP2P::LLVoiceChannelP2P(const LLUUID& session_id, const std::string& session_name, const LLUUID& other_user_id,
-                                     LLVoiceP2POutgoingCallInterface* outgoing_call_interface) :
-    LLVoiceChannelGroup(session_id, session_name, true),
-    mOtherUserID(other_user_id),
-    mReceivedCall(false),
-    mOutgoingCallInterface(outgoing_call_interface)
-{
-    auto record                    = world().recordFor(this);
-    record->mIsP2PChannel          = true;
-    record->mOtherUserID           = other_user_id;
-    record->mOutgoingCallInterface = outgoing_call_interface;
-}
-
-void LLVoiceChannelP2P::handleStatusChange(EStatusType status) { LLVoiceChannel::handleStatusChange(status); }
-void LLVoiceChannelP2P::handleError(EStatusType status) { LLVoiceChannel::handleError(status); }
-void LLVoiceChannelP2P::activate() { LLVoiceChannel::activate(); }
-void LLVoiceChannelP2P::requestChannelInfo() {}
-void LLVoiceChannelP2P::deactivate() { LLVoiceChannel::deactivate(); }
-void LLVoiceChannelP2P::setChannelInfo(const LLSD& channel_info) { LLVoiceChannel::setChannelInfo(channel_info); }
-void LLVoiceChannelP2P::resetChannelInfo() { LLVoiceChannel::resetChannelInfo(); }
-void LLVoiceChannelP2P::setState(EState state) { LLVoiceChannel::setState(state); }
 
 //============================================================================
 // Speakers

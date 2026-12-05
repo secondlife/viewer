@@ -337,13 +337,6 @@ void LLFloaterIMSession::initIMFloater()
     // Show control panel in torn off floaters only.
     mParticipantListPanel->setVisible(!getHost() && gSavedSettings.getBOOL("IMShowControlPanel"));
 
-    // Disable input editor if session cannot accept text
-    if ( mSession && !mSession->mTextIMPossible )
-    {
-        mInputEditor->setEnabled(false);
-        mInputEditor->setLabel(LLTrans::getString("IM_unavailable_text_label"));
-    }
-
     if (!mIsP2PChat)
     {
         std::string session_name(LLIMModel::instance().getName(mSessionID));
@@ -932,10 +925,10 @@ void LLFloaterIMSession::onInputEditorFocusReceived( LLFocusableElement* caller,
 {
     LLFloaterIMSession* self= (LLFloaterIMSession*) userdata;
 
-    // Allow enabling the LLFloaterIMSession input editor only if session can accept text
+    // Allow enabling the LLFloaterIMSession input editor only if the session exists
     LLIMModel::LLIMSession* im_session =
         LLIMModel::instance().findIMSession(self->mSessionID);
-    if( im_session && im_session->mTextIMPossible && !self->mInputEditor->getReadOnly())
+    if( im_session && !self->mInputEditor->getReadOnly())
     {
         //in disconnected state IM input editor should be disabled
         self->mInputEditor->setEnabled(!gDisconnected);

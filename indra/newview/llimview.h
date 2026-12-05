@@ -58,6 +58,22 @@ private:
     LLUUID mSessionId;
 };
 
+/**
+ * Sends the start request for a session that couldn't be started when it was
+ * created (no region yet, or the region had no capabilities yet), once it can.
+ */
+class LLSessionStartRetryTimer : public LLEventTimer
+{
+public:
+    static constexpr F32 RETRY_PERIOD = 1.f;
+
+    LLSessionStartRetryTimer(const LLUUID& session_id) : LLEventTimer(RETRY_PERIOD), mSessionId(session_id) {}
+    /* virtual */ bool tick();
+
+private:
+    LLUUID mSessionId;
+};
+
 
 /**
  * Model (MVC) for IM Sessions
@@ -85,6 +101,10 @@ public:
         virtual ~LLIMSession();
 
         void initVoiceChannel(const LLSD &voiceChannelInfo = LLSD());
+
+        // Tells the server about the session, if it needs to be told.
+        // Returns false if that has to wait (see LLSessionStartRetryTimer).
+        bool startSession();
 
         void sessionInitReplyReceived(const LLUUID& new_session_id);
         void addMessagesFromHistoryCache(const std::list<LLSD>& history);        // From local file
@@ -156,15 +176,9 @@ public:
 
         LLVoiceChannel* mVoiceChannel;
         LLIMSpeakerMgr* mSpeakers;
-        bool            mP2PAsAdhocCall;
 
         bool mSessionInitialized;
 
-        //true if calling back the session URI after the session has closed is possible.
-        //Currently this will be false only for PSTN P2P calls.
-        bool mCallBackEnabled;
-
-        bool mTextIMPossible;
         bool mStartCallOnInitialize;
 
         //if IM session is created for a voice call
@@ -318,8 +332,21 @@ public:
     const std::string& getHistoryFileName(const LLUUID& session_id) const;
 
     static void sendLeaveSession(const LLUUID& session_id, const LLUUID& other_participant_id);
-    static bool sendStartSession(const LLUUID& temp_session_id, const LLUUID& other_participant_id,
-                          const uuid_vec_t& ids, EInstantMessage dialog, bool p2p_as_adhoc_call);
+    enum EStartSession
+    {
+        START_NOT_NEEDED, // the server needs nothing: the session is ready
+        START_SENT,       // the session waits for the server's reply
+        START_DEFERRED    // can't be sent yet (no region or capability)
+    };
+    static EStartSession sendStartSession(const LLUUID& temp_session_id, const LLUUID& other_participant_id,
+                                          const uuid_vec_t& ids, EInstantMessage dialog);
+
+    // How "start p2p voice" is sent to the region's ChatSessionRequest
+    // capability: a coroutine posting it, unless a test replaces it to see
+    // what is sent.
+    typedef void (*start_p2p_voice_fn_t)(const std::string& url, const LLUUID& session_id,
+                                         const LLUUID& other_participant_id);
+    static start_p2p_voice_fn_t sStartP2PVoice;
     static void sendTypingState(LLUUID session_id, LLUUID other_participant_id, bool typing);
     static void sendMessage(const std::string& utf8_text, const LLUUID& im_session_id,
                                 const LLUUID& other_participant_id, EInstantMessage dialog);
@@ -634,6 +661,16 @@ public:
     static void onStartIM(void* user_data);
 
     static void processCallResponse(S32 response, const LLSD& payload);
+
+    // Declines an invitation that went unanswered for the dialog's lifetime.
+    static void declineUnanswered(const LLSD& payload);
+
+    // How a decline is posted to the region's ChatSessionRequest capability:
+    // LLCoreHttpUtil::HttpCoroutineAdapter::messageHttpPost(), unless a test
+    // replaces it to see what is posted.
+    typedef void (*post_decline_fn_t)(const std::string& url, const LLSD& body,
+                                      const std::string& success, const std::string& failure);
+    static post_decline_fn_t sPostDecline;
 private:
     void setCallerName(const std::string& ui_title,
         const std::string& ui_label,

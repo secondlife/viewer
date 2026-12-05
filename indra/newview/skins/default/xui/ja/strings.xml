@@ -6077,9 +6077,6 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 	<string name="IM_moderated_chat_label">
 		（モデレート：デフォルトでボイスはオフ）
 	</string>
-	<string name="IM_unavailable_text_label">
-		このコールでは文字チャットが利用できません。
-	</string>
 	<string name="IM_muted_text_label">
 		グループのモデレータが、あなたの文字チャットを使用禁止にしました。
 	</string>

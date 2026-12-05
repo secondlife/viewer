@@ -3679,9 +3679,6 @@ Hvis du bliver ved med at modtage denne besked, kontakt venligst [SUPPORT_SITE].
 	<string name="IM_moderated_chat_label">
 		(Modereret: Stemmer deaktiveret)
 	</string>
-	<string name="IM_unavailable_text_label">
-		Tekst chat er ikke tilgængelig i denne samtale.
-	</string>
 	<string name="IM_muted_text_label">
 		Din tekst chat er blevet deaktiveret af en gruppe moderator.
 	</string>

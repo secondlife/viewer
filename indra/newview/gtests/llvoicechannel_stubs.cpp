@@ -125,11 +125,6 @@ void LLVoiceClient::setUserPTTState(bool ptt)
 bool LLVoiceClient::getUserPTTState() { return gVoiceClient->getUserPTTState(); }
 bool LLVoiceClient::getPTTIsToggle() { return gVoiceClient->getPTTIsToggle(); }
 void LLVoiceClient::inputUserControlState(bool down) { gVoiceClient->inputUserControlState(down); }
-LLSD LLVoiceClient::getP2PChannelInfoTemplate(const LLUUID& id) const { return gVoiceClient->getP2PChannelInfoTemplate(id); }
-LLVoiceP2PIncomingCallInterfacePtr LLVoiceClient::getIncomingCallInterface(const LLSD& info)
-{
-    return gVoiceClient->getIncomingCallInterface(info);
-}
 const LLVoiceVersionInfo LLVoiceClient::getVersion() { return gVoiceClient->getVersion(); }
 
 void LLVoiceClient::addObserver(LLVoiceClientStatusObserver* observer) { gStatusObservers.insert(observer); }
@@ -207,10 +202,7 @@ LLIMModel::LLIMSession::LLIMSession(const LLUUID& session_id, const std::string&
     mNumUnread(0),
     mVoiceChannel(nullptr),
     mSpeakers(nullptr),
-    mP2PAsAdhocCall(false),
     mSessionInitialized(false),
-    mCallBackEnabled(true),
-    mTextIMPossible(true),
     mStartCallOnInitialize(false),
     mStartedAsIMCall(false),
     mHasOfflineMessage(has_offline_msg),

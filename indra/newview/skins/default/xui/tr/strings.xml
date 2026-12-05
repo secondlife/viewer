@@ -4503,9 +4503,6 @@ Bu iletiyi almaya devam ederseniz, lütfen [SUPPORT_SITE] bölümüne başvurun.
 	<string name="IM_moderated_chat_label">
 		(Yönetilen: Varsayılan durumda sesler kapalı)
 	</string>
-	<string name="IM_unavailable_text_label">
-		Bu aramada metin sohbeti kullanılamaz.
-	</string>
 	<string name="IM_muted_text_label">
 		Bir Grup Moderatörü tarafından metin sohbetiniz devre dışı bırakıldı.
 	</string>
