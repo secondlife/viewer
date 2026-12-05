@@ -33,6 +33,10 @@
 
 #include "llwin32headers.h"
 #include <ole2.h>
+#include <memory>
+
+class LLWindowWin32;
+struct LLDragDropWin32State;
 
 class LLDragDropWin32
 {
@@ -40,12 +44,17 @@ class LLDragDropWin32
         LLDragDropWin32();
         ~LLDragDropWin32();
 
+        // window thread
         bool init( HWND hWnd );
         void reset();
+
+        // main thread, once per frame
+        void processRequests( LLWindowWin32* window );
 
     private:
         IDropTarget* mDropTarget;
         HWND mDropWindowHandle;
+        std::shared_ptr<LLDragDropWin32State> mState;
 };
 #endif // LL_LLDRAGDROP32_H
 
@@ -57,6 +66,8 @@ class LLDragDropWin32
 #include "llwin32headers.h"
 #include <ole2.h>
 
+class LLWindowWin32;
+
 // impostor class that does nothing
 class LLDragDropWin32
 {
@@ -66,6 +77,7 @@ class LLDragDropWin32
 
         bool init( HWND hWnd ) { return false; };
         void reset() { };
+        void processRequests( LLWindowWin32* window ) { };
 };
 #endif // LL_LLDRAGDROP32_H
 
