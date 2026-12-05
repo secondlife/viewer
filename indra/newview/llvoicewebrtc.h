@@ -703,6 +703,19 @@ class LLVoiceWebRTCConnection :
 
     static void breakVoiceConnectionCoro(connectionPtr_t connection);
 
+    // Logs a viewer session out that the connection no longer wants: one the
+    // provisioning answer gave after the connection started closing.
+    static void logoutStaleSessionCoro(connectionPtr_t connection, LLUUID viewer_session);
+
+    // Asks the region to end a viewer session on the server.  Returns once
+    // the request completes, or at once if the region can't be asked.
+    static void postLogout(connectionPtr_t connection, const LLUUID& viewer_session);
+
+    // For requests and callbacks that complete asynchronously: restarts the
+    // connection, unless it is already closing or restarting.  Going back to
+    // SESSION_RETRY from there would run the teardown again.
+    void retryUnlessStopping();
+
     LLVoiceClientStatusObserver::EStatusType mCurrentStatus;
 
     LLUUID mRegionID;

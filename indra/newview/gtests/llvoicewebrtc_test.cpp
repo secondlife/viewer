@@ -543,6 +543,7 @@ TEST_F(LLVoiceWebRTCTest, UnusableProvisioningAnswerDropsTheConnection)
     EXPECT_TRUE(tickUntil([&] { return connection->mShutdownCalls > 0; }));
     EXPECT_TRUE(connection->mAnswers.empty());
     EXPECT_TRUE(logouts().empty()) << "no session was given, so there's none to log out of";
+    EXPECT_FALSE(mStatus.saw(LLVoiceClientStatusObserver::ERROR_UNKNOWN)) << "retried without hanging up the call";
 }
 
 TEST_F(LLVoiceWebRTCTest, EstablishedSessionReportsLoggedInAndJoined)
@@ -884,6 +885,114 @@ TEST_F(LLVoiceWebRTCTest, MissingProvisioningCapabilityIsAFailure)
     EXPECT_TRUE(tickUntil([&] { return mStatus.mStatuses.size() > 0; }));
     EXPECT_TRUE(world().mPosts.empty());
     EXPECT_TRUE(connection->mAnswers.empty());
+}
+
+// A failed provisioning request that isn't a definite "full" or "locked" is
+// retried without reporting an error, which would hang up the call.
+TEST_F(LLVoiceWebRTCTest, TransientProvisioningFailureIsRetriedWithoutAnError)
+{
+    world().mHttpHandler = [](const std::string&, const LLSD&) -> std::optional<LLSD> { return httpFailure(HTTP_SERVICE_UNAVAILABLE); };
+    FakePeerConnection* connection = startAdHoc();
+    ASSERT_NE(connection, nullptr);
+    connection->offer();
+    ASSERT_TRUE(tickUntil([&] { return connection->mShutdownCalls > 0; }));
+    EXPECT_FALSE(mStatus.saw(LLVoiceClientStatusObserver::ERROR_UNKNOWN));
+    EXPECT_TRUE(tickUntil([&] { return connection->mInitializeCalls == 2; })) << "the connection is retried";
+}
+
+TEST_F(LLVoiceWebRTCTest, EarlierFailureIsNotReportedForALaterOne)
+{
+    int provisioning_requests = 0;
+    world().mHttpHandler = [&](const std::string& url, const LLSD& body) -> std::optional<LLSD>
+    {
+        if (body.has("jsep"))
+        {
+            return ++provisioning_requests == 1 ? httpFailure(HTTP_CONFLICT) : provisionAnswer(VIEWER_SESSION);
+        }
+        return url == TestWorld::signalingUrl(REGION_ID) ? httpFailure(HTTP_INTERNAL_SERVER_ERROR) : httpSuccess();
+    };
+    FakePeerConnection* connection = startAdHoc();
+    ASSERT_NE(connection, nullptr);
+    connection->offer();
+    ASSERT_TRUE(tickUntil([&] { return connection->mInitializeCalls == 2; }));
+    ASSERT_EQ(mStatus.count(LLVoiceClientStatusObserver::ERROR_CHANNEL_FULL), 1u);
+    ASSERT_TRUE(bringUp(connection));
+
+    // The channel had room after all; now trickling ICE fails.
+    connection->iceCandidate("candidate:1 1 udp 2122260223 192.0.2.1 54321 typ host");
+    ASSERT_TRUE(tickUntil([&] { return connection->mShutdownCalls == 2; }));
+    EXPECT_EQ(mStatus.count(LLVoiceClientStatusObserver::ERROR_CHANNEL_FULL), 1u) << "not full this time";
+}
+
+// With no capability to log out with, a closing connection still closes,
+// rather than retrying the logout forever.
+TEST_F(LLVoiceWebRTCTest, ClosingConnectionThatCantLogOutIsStillFreed)
+{
+    FakePeerConnection* connection = connectAdHoc();
+    world().findRegion(REGION_ID)->mCapabilities.erase("ProvisionVoiceAccountRequest");
+    mClient->leaveChannel(false);
+
+    EXPECT_TRUE(tickUntil([&] { return connection->mFreed; }));
+    EXPECT_EQ(connection->mShutdownCalls, 1);
+    EXPECT_TRUE(logouts().empty());
+}
+
+TEST_F(LLVoiceWebRTCTest, RestartingConnectionThatCantLogOutStillRestarts)
+{
+    FakePeerConnection* connection = connectAdHoc();
+    world().findRegion(REGION_ID)->mCapabilities.erase("ProvisionVoiceAccountRequest");
+    connection->renegotiationNeeded();
+
+    EXPECT_TRUE(tickUntil([&] { return connection->mInitializeCalls == 2; }));
+    EXPECT_EQ(connection->mShutdownCalls, 1);
+    EXPECT_TRUE(logouts().empty());
+}
+
+// A provisioning request that fails after its connection started closing
+// mustn't send the connection back through its teardown.
+TEST_F(LLVoiceWebRTCTest, LateProvisioningFailureDoesntRestartAClosingConnection)
+{
+    world().mHttpHandler = nullptr; // hold the provisioning request
+    FakePeerConnection* connection = startAdHoc();
+    ASSERT_NE(connection, nullptr);
+    connection->mCloseOnShutdown = false;
+    connection->offer();
+    ASSERT_TRUE(tickUntil([] { return world().pendingPosts().size() == 1; }));
+
+    mClient->leaveChannel(false);
+    ASSERT_TRUE(tickUntil([&] { return connection->mShutdownCalls == 1; }));
+
+    TestWorld::completePost(world().pendingPosts()[0], httpFailure(HTTP_SERVICE_UNAVAILABLE));
+    tick(30);
+    EXPECT_EQ(connection->mShutdownCalls, 1) << "the peer connection was shut down again";
+
+    connection->closed();
+    EXPECT_TRUE(tickUntil([&] { return connection->mFreed; }));
+}
+
+// The provisioning answer can arrive after its connection started closing.
+// The session it gives is logged out, not left open on the server.
+TEST_F(LLVoiceWebRTCTest, LateProvisioningAnswerForAClosingConnectionIsLoggedOut)
+{
+    world().mHttpHandler = nullptr; // hold the provisioning request
+    FakePeerConnection* connection = startAdHoc();
+    ASSERT_NE(connection, nullptr);
+    connection->offer();
+    ASSERT_TRUE(tickUntil([] { return world().pendingPosts().size() == 1; }));
+    HttpPostPtr provisioning = world().pendingPosts()[0];
+
+    mClient->leaveChannel(false);
+    ASSERT_TRUE(tickUntil([&] { return connection->mShutdownCalls == 1; }));
+    EXPECT_TRUE(logouts().empty());
+
+    world().mHttpHandler = [](const std::string&, const LLSD&) -> std::optional<LLSD> { return httpSuccess(); };
+    TestWorld::completePost(provisioning, provisionAnswer(VIEWER_SESSION));
+
+    ASSERT_TRUE(tickUntil([] { return logouts().size() == 1; }));
+    EXPECT_EQ(logouts()[0]->mBody["viewer_session"].asUUID(), VIEWER_SESSION);
+    EXPECT_TRUE(connection->mAnswers.empty()) << "the answer isn't applied to a closing connection";
+    EXPECT_TRUE(tickUntil([&] { return connection->mFreed; }));
+    EXPECT_EQ(connection->mShutdownCalls, 1);
 }
 
 //============================================================================
