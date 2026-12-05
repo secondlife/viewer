@@ -34,8 +34,48 @@
 #include "llkeyboardwin32.h"
 #include "llwindowcallbacks.h"
 #include "lldragdropwin32.h"
+#include "llmutex.h"
 
 #include <atomic>
+#include <cstdint>
+#include <cstring>
+#include <deque>
+#include <memory>
+
+// State shared by the window thread, which receives the OS drag callbacks,
+// and the main thread, which passes them on to the viewer. The window thread
+// never waits for the main thread: it only appends to mRequests.
+struct LLDragDropWin32State
+{
+    struct Request
+    {
+        LLWindowCallbacks::DragNDropAction mAction;
+        POINT mPoint; // client coordinates
+        std::string mUrl;
+        unsigned mSession;
+    };
+
+    LLMutex mMutex; // held briefly, never while the viewer runs
+    std::deque<Request> mRequests;
+    // drag number in the high half, last effect answered by the viewer in the low half
+    std::atomic<uint64_t> mAnswer{ 0 };
+
+    unsigned session() const { return unsigned( mAnswer >> 32 ); }
+    DWORD effect() const { return DWORD( mAnswer & 0xFFFFFFFF ); }
+
+    // window thread: start the next drag with no effect yet
+    void newSession() { mAnswer = uint64_t( session() + 1 ) << 32; }
+
+    // main thread: ignored if another drag has started meanwhile
+    void answer( unsigned drag, DWORD value )
+    {
+        uint64_t current = mAnswer;
+        while ( unsigned( current >> 32 ) == drag
+            && !mAnswer.compare_exchange_weak( current, ( uint64_t( drag ) << 32 ) | value ) )
+        {
+        }
+    }
+};
 
 class LLDragDropWin32Target:
     public IDropTarget
@@ -43,12 +83,11 @@ class LLDragDropWin32Target:
     public:
         ////////////////////////////////////////////////////////////////////////////////
         //
-        LLDragDropWin32Target( HWND  hWnd ) :
+        LLDragDropWin32Target( HWND  hWnd, const std::shared_ptr<LLDragDropWin32State>& state ) :
             mRefCount( 1 ),
             mAppWindowHandle( hWnd ),
             mAllowDrop(false),
-            mEffect(DROPEFFECT_NONE),
-            mPending(false)
+            mState( state )
         {
         };
 
@@ -103,10 +142,10 @@ class LLDragDropWin32Target:
         {
             FORMATETC fmtetc = { CF_TEXT, 0, DVASPECT_CONTENT, -1, TYMED_HGLOBAL };
 
+            // answers of an earlier drag no longer count
+            mState->newSession();
             mAllowDrop = false;
             mDropUrl = std::string();
-            mEffect = DROPEFFECT_NONE;
-            mPending = false;
             *pdwEffect = DROPEFFECT_NONE;
 
             // support CF_TEXT using a HGLOBAL?
@@ -115,17 +154,28 @@ class LLDragDropWin32Target:
                 STGMEDIUM stgmed;
                 if( S_OK == pDataObject->GetData( &fmtetc, &stgmed ) )
                 {
-                    const char* data = static_cast<const char*>( GlobalLock( stgmed.hGlobal ) );
-                    if ( data )
+                    if ( stgmed.tymed == TYMED_HGLOBAL && stgmed.hGlobal )
                     {
-                        mDropUrl = data;
-                        mAllowDrop = true;
-                        postRequest( pt, LLWindowCallbacks::DNDA_START_TRACKING );
+                        // don't trust the source's NUL terminator
+                        const SIZE_T size = GlobalSize( stgmed.hGlobal );
+                        const char* data = static_cast<const char*>( GlobalLock( stgmed.hGlobal ) );
+                        if ( data && size > 0 )
+                        {
+                            mDropUrl.assign( data, strnlen( data, size ) );
+                            mAllowDrop = true;
+                            postRequest( pt, LLWindowCallbacks::DNDA_START_TRACKING );
+                        }
+
+                        if ( data )
+                        {
+                            GlobalUnlock( stgmed.hGlobal );
+                        }
                     }
 
-                    GlobalUnlock( stgmed.hGlobal );
                     ReleaseStgMedium( &stgmed );
                 };
+
+                SetFocus( mAppWindowHandle );
             }
             else
             {
@@ -142,12 +192,8 @@ class LLDragDropWin32Target:
         {
             if ( mAllowDrop )
             {
-                // keep at most one tracking request queued
-                if ( !mPending.exchange( true ) )
-                {
-                    postRequest( pt, LLWindowCallbacks::DNDA_TRACK );
-                }
-                *pdwEffect = mEffect;
+                postRequest( pt, LLWindowCallbacks::DNDA_TRACK );
+                *pdwEffect = mState->effect() & *pdwEffect;
             }
             else
             {
@@ -172,9 +218,13 @@ class LLDragDropWin32Target:
         {
             if ( mAllowDrop )
             {
-                // answer with the effect last shown to the user
-                *pdwEffect = mEffect;
-                postRequest( pt, LLWindowCallbacks::DNDA_DROPPED );
+                // accept only what the viewer agreed to while tracking
+                DWORD effect = mState->effect() & *pdwEffect;
+                if ( effect != DROPEFFECT_NONE )
+                {
+                    postRequest( pt, LLWindowCallbacks::DNDA_DROPPED );
+                }
+                *pdwEffect = effect;
             }
             else
             {
@@ -187,70 +237,34 @@ class LLDragDropWin32Target:
     ////////////////////////////////////////////////////////////////////////////////
     //
     private:
-        // Called on the window thread. The drag source waits for our answer,
-        // so the viewer work is queued for the main thread instead of awaited.
+        // Called on the window thread. Nothing is ever dropped or waited for:
+        // the main thread picks the requests up on its next frame.
         void postRequest( POINTL pt, LLWindowCallbacks::DragNDropAction action )
         {
-            LLWindowWin32 *window_imp = (LLWindowWin32 *)GetWindowLongPtr( mAppWindowHandle, GWLP_USERDATA );
-            if ( NULL == window_imp )
+            POINT pt_client = { pt.x, pt.y };
+            ScreenToClient( mAppWindowHandle, &pt_client );
+
+            const unsigned session = mState->session();
+            LLMutexLock lock( &mState->mMutex );
+            std::deque<LLDragDropWin32State::Request>& requests = mState->mRequests;
+
+            // only the latest position matters while tracking
+            if ( action == LLWindowCallbacks::DNDA_TRACK && !requests.empty()
+                && requests.back().mAction == LLWindowCallbacks::DNDA_TRACK
+                && requests.back().mSession == session )
             {
-                mPending = false;
+                requests.back().mPoint = pt_client;
                 return;
             }
 
-            POINT pt_client = { pt.x, pt.y };
-            ScreenToClient( mAppWindowHandle, &pt_client );
-            std::string url = mDropUrl;
-
-            AddRef(); // stay alive until the queued function has run
-            std::function<void()> func = [this, window_imp, pt_client, action, url]()
-            {
-                LLCoordGL gl_coord( 0, 0 );
-                if ( action != LLWindowCallbacks::DNDA_STOP_TRACKING )
-                {
-                    gl_coord = LLCoordWindow( pt_client.x, pt_client.y ).convert();
-                }
-
-                MASK mask = gKeyboard->currentMask( true );
-                switch ( window_imp->completeDragNDropRequest( gl_coord, mask, action, url ) )
-                {
-                case LLWindowCallbacks::DND_COPY:
-                    mEffect = DROPEFFECT_COPY;
-                    break;
-                case LLWindowCallbacks::DND_LINK:
-                    mEffect = DROPEFFECT_LINK;
-                    break;
-                case LLWindowCallbacks::DND_MOVE:
-                    mEffect = DROPEFFECT_MOVE;
-                    break;
-                case LLWindowCallbacks::DND_NONE:
-                default:
-                    mEffect = DROPEFFECT_NONE;
-                    break;
-                }
-
-                if ( action == LLWindowCallbacks::DNDA_TRACK )
-                {
-                    mPending = false;
-                }
-                Release();
-            };
-
-            // bounded wait: a plain try-push also fails while the main thread
-            // briefly holds the queue lock, which would lose drops
-            if ( !window_imp->mFunctionQueue.tryPushFrontFor( std::chrono::milliseconds( 20 ), func ) )
-            {
-                mPending = false;
-                Release();
-            }
+            requests.push_back( { action, pt_client, mDropUrl, session } );
         }
 
         LONG mRefCount;
         HWND mAppWindowHandle;
         bool mAllowDrop;
         std::string mDropUrl;
-        std::atomic<DWORD> mEffect; // written by main thread, read by window thread
-        std::atomic<bool> mPending;
+        std::shared_ptr<LLDragDropWin32State> mState;
         friend class LLWindowWin32;
 };
 
@@ -258,7 +272,8 @@ class LLDragDropWin32Target:
 //
 LLDragDropWin32::LLDragDropWin32() :
     mDropTarget( NULL ),
-    mDropWindowHandle( NULL )
+    mDropWindowHandle( NULL ),
+    mState( std::make_shared<LLDragDropWin32State>() )
 
 {
 }
@@ -273,19 +288,35 @@ LLDragDropWin32::~LLDragDropWin32()
 //
 bool LLDragDropWin32::init( HWND hWnd )
 {
-    if ( NOERROR != OleInitialize( NULL ) )
-        return false;
-
-    mDropTarget = new LLDragDropWin32Target( hWnd );
     if ( mDropTarget )
     {
-        HRESULT result = CoLockObjectExternal( mDropTarget, TRUE, FALSE );
+        reset();
+    }
+
+    {
+        LLMutexLock lock( &mState->mMutex );
+        mState->mRequests.clear();
+    }
+    mState->newSession();
+
+    // S_FALSE only means OLE was already initialized on this thread
+    HRESULT result = OleInitialize( NULL );
+    if ( FAILED( result ) )
+    {
+        LL_WARNS("Window") << "OleInitialize failed: " << std::hex << result << LL_ENDL;
+        return false;
+    }
+
+    mDropTarget = new LLDragDropWin32Target( hWnd, mState );
+    if ( mDropTarget )
+    {
+        result = CoLockObjectExternal( mDropTarget, TRUE, FALSE );
         if ( S_OK == result )
         {
             result = RegisterDragDrop( hWnd, mDropTarget );
             if ( S_OK != result )
             {
-                // RegisterDragDrop failed
+                LL_WARNS("Window") << "RegisterDragDrop failed: " << std::hex << result << LL_ENDL;
                 CoLockObjectExternal( mDropTarget, FALSE, TRUE );
                 mDropTarget->Release();
                 mDropTarget = NULL;
@@ -298,7 +329,10 @@ bool LLDragDropWin32::init( HWND hWnd )
         }
         else
         {
-            // Unable to lock OLE object
+            LL_WARNS("Window") << "CoLockObjectExternal failed: " << std::hex << result << LL_ENDL;
+            mDropTarget->Release();
+            mDropTarget = NULL;
+            OleUninitialize();
             return false;
         };
     };
@@ -320,6 +354,49 @@ void LLDragDropWin32::reset()
         mDropWindowHandle = NULL;
         OleUninitialize();
     };
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// Main thread: hand the requests queued by the window thread to the viewer.
+void LLDragDropWin32::processRequests( LLWindowWin32* window )
+{
+    std::deque<LLDragDropWin32State::Request> requests;
+    {
+        LLMutexLock lock( &mState->mMutex );
+        requests.swap( mState->mRequests );
+    }
+
+    for ( const LLDragDropWin32State::Request& request : requests )
+    {
+        LLCoordGL gl_coord( 0, 0 );
+        if ( request.mAction != LLWindowCallbacks::DNDA_STOP_TRACKING )
+        {
+            gl_coord = LLCoordWindow( request.mPoint.x, request.mPoint.y ).convert();
+        }
+
+        MASK mask = gKeyboard->currentMask( true );
+        LLWindowCallbacks::DragNDropResult result =
+            window->completeDragNDropRequest( gl_coord, mask, request.mAction, request.mUrl );
+
+        DWORD effect = DROPEFFECT_NONE;
+        switch ( result )
+        {
+        case LLWindowCallbacks::DND_COPY:
+            effect = DROPEFFECT_COPY;
+            break;
+        case LLWindowCallbacks::DND_LINK:
+            effect = DROPEFFECT_LINK;
+            break;
+        case LLWindowCallbacks::DND_MOVE:
+            effect = DROPEFFECT_MOVE;
+            break;
+        case LLWindowCallbacks::DND_NONE:
+        default:
+            break;
+        }
+
+        mState->answer( request.mSession, effect );
+    }
 }
 
 #endif // LL_OS_DRAGDROP_ENABLED
