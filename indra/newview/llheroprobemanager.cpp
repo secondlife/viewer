@@ -140,6 +140,12 @@ void LLHeroProbeManager::update()
         {
             if (vo && !vo->isDead() && vo->mDrawable.notNull() && vo->isReflectionProbe() && vo->getReflectionProbeIsBox())
             {
+                // A mirror worn on the HUD can't show anything in world, do not count it as nearest.
+                if (vo->isHUDAttachment())
+                {
+                    continue;
+                }
+
                 float distance = (LLViewerCamera::instance().getOrigin() - vo->getPositionAgent()).magVec();
                 float center_distance = cameraDirection * (vo->getPositionAgent() - camera_pos);
 
