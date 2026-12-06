@@ -66,6 +66,7 @@ SLURL: &lt;nolink&gt;[SLURL]&lt;/nolink&gt;
 Коэффициент детализации: [LOD_FACTOR]
 Качество визуализации: [RENDER_QUALITY]
 Память текстур: [TEXTURE_MEMORY] МБ
+Дисковый кэш: [DISK_CACHE_INFO]
 	</string>
 	<string name="AboutOSXHiDPI">
 		Режим отображения HiDPI: [HIDPI]

@@ -67,6 +67,7 @@ UIスケーリング：[UI_SCALE]
 LOD係数：[LOD_FACTOR]
 描画の質：[RENDER_QUALITY]
 テクスチャメモリ：[TEXTURE_MEMORY]㎆
+ディスクキャッシュ：[DISK_CACHE_INFO]
 	</string>
 	<string name="AboutOSXHiDPI">
 		高DPI表示モード：[HIDPI]
