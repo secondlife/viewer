@@ -57,6 +57,7 @@ Ancho de banda: [NET_BANDWITH]kbit/s
 Factor LOD: [LOD_FACTOR]
 Calidad de renderización: [RENDER_QUALITY]
 Memoria de textura: [TEXTURE_MEMORY]MB
+Caché de disco: [DISK_CACHE_INFO]
 	</string>
 	<string name="AboutOSXHiDPI">
 		Modo de visualización HiDPi: [HIDPI]
