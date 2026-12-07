@@ -267,6 +267,9 @@ Asturkon Jua
 Asuka Neely
 	VWR-3434
 	VWR-8179
+Attention Cat
+        secondlife/viewer-p#793
+        secondlife/viewer-p#798
 Aura Dirval
 Avallyn Oakleaf
 Avatar Quinzet

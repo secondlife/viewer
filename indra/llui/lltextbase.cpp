@@ -2285,7 +2285,6 @@ void LLTextBase::createUrlContextMenu(S32 x, S32 y, const std::string &in_url)
     registrar.add("Url.Open", boost::bind(&LLUrlAction::openURL, url));
     registrar.add("Url.OpenInternal", boost::bind(&LLUrlAction::openURLInternal, url));
     registrar.add("Url.OpenExternal", boost::bind(&LLUrlAction::openURLExternal, url));
-    registrar.add("Url.Execute", boost::bind(&LLUrlAction::executeSLURL, url, true));
     registrar.add("Url.Block", boost::bind(&LLUrlAction::blockObject, url));
     registrar.add("Url.Unblock", boost::bind(&LLUrlAction::unblockObject, url));
     registrar.add("Url.Teleport", boost::bind(&LLUrlAction::teleportToLocation, url));
@@ -2300,6 +2299,10 @@ void LLTextBase::createUrlContextMenu(S32 x, S32 y, const std::string &in_url)
     registrar.add("Url.ShowParcelOnMap", boost::bind(&LLUrlAction::showParcelOnMap, url));
     registrar.add("Url.CopyLabel", boost::bind(&LLUrlAction::copyLabelToClipboard, url));
     registrar.add("Url.CopyUrl", boost::bind(&LLUrlAction::copyURLToClipboard, url));
+
+    // Note that this is intentipnally marked as secure. User clicks an url, gets an 'untrusted'
+    // warning, and then goes to right click->execute, so user acknowledged the risk.
+    registrar.add("Url.Execute", boost::bind(&LLUrlAction::executeSLURL, url, true/*secure*/));
 
     // create and return the context menu from the XUI file
 

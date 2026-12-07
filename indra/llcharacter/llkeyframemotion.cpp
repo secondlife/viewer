@@ -1837,7 +1837,8 @@ bool LLKeyframeMotion::deserialize(LLDataPacker& dp, const LLUUID& asset_id, boo
             }
             constraintp->mChainLength = (S32) byte;
 
-            if((U32)constraintp->mChainLength > joint_motion_list->getNumJointMotions())
+            if(constraintp->mChainLength >= MAX_CHAIN_LENGTH
+               || (U32)constraintp->mChainLength > joint_motion_list->getNumJointMotions())
             {
                 LL_WARNS() << "invalid constraint chain length"
                            << " for animation " << asset() << LL_ENDL;
