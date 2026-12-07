@@ -2978,7 +2978,13 @@ void LLScrollListCtrl::addColumn(const LLScrollListColumn::Params& column_params
         // Add button
         if (new_column->getWidth() > 0 || new_column->mRelWidth > 0 || new_column->mDynamicWidth)
         {
-            if (getNumColumns() > 0)
+            // Padding goes between shown columns, so only count it once a shown column
+            // (one with a header) comes before this one. Counting a hidden first column
+            // left the shown ones a padding short of the list's width, and the last header
+            // then widened its column by that much on every relayout, shrinking any
+            // dynamic-width column a padding at a time.
+            if (std::any_of(mColumns.begin(), mColumns.end(),
+                    [new_column](const column_map_t::value_type& col) { return col.second != new_column && col.second->mHeader; }))
             {
                 mTotalColumnPadding += mColumnPadding;
             }
