@@ -2412,11 +2412,11 @@ bool LLPanelLandAccess::postBuild()
     mGroupAccessCheck = getChild<LLUICtrl>("GroupCheck");
     mGroupAccessCheck->setCommitCallback(onCommitGroupCheck, this);
     mTemporaryPassCombo = getChild<LLComboBox>("pass_combo");
-    mGroupAccessCheck->setCommitCallback(onCommitAny, this);
+    mTemporaryPassCombo->setCommitCallback(onCommitAny, this);
     mTemporaryPassPriceSpin = getChild<LLUICtrl>("PriceSpin");
-    mGroupAccessCheck->setCommitCallback(onCommitAny, this);
+    mTemporaryPassPriceSpin->setCommitCallback(onCommitAny, this);
     mTemporaryPassHourSpin = getChild<LLUICtrl>("HoursSpin");
-    mGroupAccessCheck->setCommitCallback(onCommitAny, this);
+    mTemporaryPassHourSpin->setCommitCallback(onCommitAny, this);
 
     mAllowText = getChild<LLUICtrl>("AllowedText");
     mBanText = getChild<LLUICtrl>("BanCheck");
