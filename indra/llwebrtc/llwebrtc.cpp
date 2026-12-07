@@ -706,12 +706,31 @@ void LLWebRTCImpl::workerStartRecording()
         mDeviceModule->ForceStopRecording();
     }
 
+    workerSelectRecordingDevice();
+    // With "stop capture while muted", capture as media; otherwise as communications.
+    int32_t result = mDeviceModule->ForceInitRecording(captureCategory());
+    if (result != 0)
+    {
+        RTC_LOG(LS_WARNING) << "workerStartRecording: InitRecording(" << audioCategoryName(captureCategory())
+                            << ") failed " << result;
+    }
+    result = mDeviceModule->ForceStartRecording();
+    if (result != 0)
+    {
+        RTC_LOG(LS_WARNING) << "workerStartRecording: StartRecording failed " << result;
+    }
+}
+
+// must be run in the worker thread.
+void LLWebRTCImpl::workerSelectRecordingDevice()
+{
+    const std::string device_id = recordingDeviceId();
     int16_t recordingDevice = RECORD_DEVICE_DEFAULT;
-    if (mRecordingDevice != "Default")
+    if (device_id != "Default")
     {
         for (int16_t i = 0; i < mRecordingDeviceList.size(); i++)
         {
-            if (mRecordingDeviceList[i].mID == mRecordingDevice)
+            if (mRecordingDeviceList[i].mID == device_id)
             {
                 recordingDevice = i;
 #if !WEBRTC_WIN
@@ -740,13 +759,13 @@ void LLWebRTCImpl::workerStartRecording()
 #endif
     if (result != 0)
     {
-        RTC_LOG(LS_WARNING) << "workerStartRecording: SetRecordingDevice(" << recordingDevice << ") failed " << result;
+        RTC_LOG(LS_WARNING) << "workerSelectRecordingDevice: SetRecordingDevice(" << recordingDevice << ") failed " << result;
     }
 
     result = mDeviceModule->InitMicrophone();
     if (result != 0)
     {
-        RTC_LOG(LS_WARNING) << "workerStartRecording: InitMicrophone failed " << result;
+        RTC_LOG(LS_WARNING) << "workerSelectRecordingDevice: InitMicrophone failed " << result;
     }
 
     mDeviceModule->SetStereoRecording(false);
@@ -754,18 +773,12 @@ void LLWebRTCImpl::workerStartRecording()
     // disable before InitRecording so the recording stream is configured to
     // use only WebRTC's software APM.
     workerDisableBuiltInAudioProcessing();
-    // With "stop capture while muted", capture as media; otherwise as communications.
-    result = mDeviceModule->ForceInitRecording(captureCategory());
-    if (result != 0)
-    {
-        RTC_LOG(LS_WARNING) << "workerStartRecording: InitRecording(" << audioCategoryName(captureCategory())
-                            << ") failed " << result;
-    }
-    result = mDeviceModule->ForceStartRecording();
-    if (result != 0)
-    {
-        RTC_LOG(LS_WARNING) << "workerStartRecording: StartRecording failed " << result;
-    }
+}
+
+bool LLWebRTCImpl::workerCaptureWanted() const
+{
+    return mVoiceEnabled &&
+           (!mStopCaptureOnMute.load() || mTuningMode || (!mMute && mAudioEstablished));
 }
 
 const char* LLWebRTCImpl::audioCategoryName(webrtc::AudioDeviceModule::AudioCategory category)
@@ -807,12 +820,13 @@ void LLWebRTCImpl::workerStartPlayout()
         return;
     }
 
+    const std::string device_id = playoutDeviceId();
     int16_t playoutDevice = PLAYOUT_DEVICE_DEFAULT;
-    if (mPlayoutDevice != "Default")
+    if (device_id != "Default")
     {
         for (int16_t i = 0; i < mPlayoutDeviceList.size(); i++)
         {
-            if (mPlayoutDeviceList[i].mID == mPlayoutDevice)
+            if (mPlayoutDeviceList[i].mID == device_id)
             {
                 playoutDevice = i;
 #if !WEBRTC_WIN
@@ -921,21 +935,28 @@ void LLWebRTCImpl::workerDeployDevices(bool reset_module)
 
 void LLWebRTCImpl::setCaptureDevice(const std::string &id)
 {
-
-    if (mRecordingDevice != id)
     {
+        std::lock_guard<std::mutex> lock(mDeviceIdMutex);
+        if (mRecordingDevice == id)
+        {
+            return;
+        }
         mRecordingDevice = id;
-        deployDevices(false);
     }
+    deployDevices(false);
 }
 
 void LLWebRTCImpl::setRenderDevice(const std::string &id)
 {
-    if (mPlayoutDevice != id)
     {
+        std::lock_guard<std::mutex> lock(mDeviceIdMutex);
+        if (mPlayoutDevice == id)
+        {
+            return;
+        }
         mPlayoutDevice = id;
-        deployDevices(false);
     }
+    deployDevices(false);
 }
 
 void LLWebRTCImpl::setVoiceEnabled(bool enable)
@@ -1040,8 +1061,10 @@ void LLWebRTCImpl::updateDevices()
         }
     };
 
-    bool hadPlayoutDevice = deviceStillPresent(mPlayoutDeviceList, mPlayoutDevice);
-    bool hadRecordingDevice = deviceStillPresent(mRecordingDeviceList, mRecordingDevice);
+    const std::string playout_id   = playoutDeviceId();
+    const std::string recording_id = recordingDeviceId();
+    bool hadPlayoutDevice = deviceStillPresent(mPlayoutDeviceList, playout_id);
+    bool hadRecordingDevice = deviceStillPresent(mRecordingDeviceList, recording_id);
 
     int16_t renderDeviceCount  = mDeviceModule->PlayoutDevices();
 
@@ -1116,16 +1139,16 @@ void LLWebRTCImpl::updateDevices()
     }
 
     // Force a reinit if a device in use disappeared from the list.
-    bool lostPlayoutDevice = hadPlayoutDevice && !deviceStillPresent(mPlayoutDeviceList, mPlayoutDevice);
-    bool lostRecordingDevice = hadRecordingDevice && !deviceStillPresent(mRecordingDeviceList, mRecordingDevice);
+    bool lostPlayoutDevice = hadPlayoutDevice && !deviceStillPresent(mPlayoutDeviceList, playout_id);
+    bool lostRecordingDevice = hadRecordingDevice && !deviceStillPresent(mRecordingDeviceList, recording_id);
 
     // Force a reinit if the OS-resolved default device changed
     // On windows this is going to be unused.
-    bool defaultPlayoutChanged = mPlayoutDevice == "Default"
+    bool defaultPlayoutChanged = playout_id == "Default"
         && mHaveDefaultPlayoutDeviceGuid
         && !newDefaultPlayoutDeviceGuid.empty()
         && mDefaultPlayoutDeviceGuid != newDefaultPlayoutDeviceGuid;
-    bool defaultRecordingChanged = mRecordingDevice == "Default"
+    bool defaultRecordingChanged = recording_id == "Default"
         && mHaveDefaultRecordingDeviceGuid
         && !newDefaultRecordingDeviceGuid.empty()
         && mDefaultRecordingDeviceGuid != newDefaultRecordingDeviceGuid;
@@ -1180,6 +1203,33 @@ void LLWebRTCImpl::setTuningMode(bool enable)
             {
                 return;
             }
+            if (mTuningMode)
+            {
+                if (!mDeviceModule->Initialized())
+                {
+                    // Voice is disabled, which terminates the device module;
+                    // tuning needs it to measure the mic.
+                    if (mDeviceModule->Init() == 0)
+                    {
+                        mTuningInitializedDevice = true;
+                    }
+                    else
+                    {
+                        RTC_LOG(LS_WARNING) << "setTuningMode: device module Init failed";
+                    }
+                }
+                if (!mDeviceModule->Recording())
+                {
+                    // Tuning will start capture itself, so measure the mic the
+                    // user selected, set up as it would be for a call.  (The
+                    // selection can't be applied to an initialized stream.)
+                    if (mDeviceModule->RecordingIsInitialized())
+                    {
+                        mDeviceModule->ForceStopRecording();
+                    }
+                    workerSelectRecordingDevice();
+                }
+            }
             // With voice disabled there's no call, so if tuning has to start
             // capture, use kMedia: kCommunications can make Windows duck other
             // apps' audio and switch Bluetooth headsets to their hands-free
@@ -1197,6 +1247,11 @@ void LLWebRTCImpl::setTuningMode(bool enable)
                     // Tuning starts capture even with voice disabled, and
                     // setCaptureRunning does nothing then, so release the mic here.
                     mDeviceModule->ForceStopRecording();
+                    if (mTuningInitializedDevice)
+                    {
+                        // Back to how voice-disabled left it.
+                        mDeviceModule->ForceTerminate();
+                    }
                 }
                 else if (mStopCaptureOnMute.load() && (mMute || !mAudioEstablished))
                 {
@@ -1209,6 +1264,8 @@ void LLWebRTCImpl::setTuningMode(bool enable)
                     // defers to us then), so make sure its category matches.
                     setCaptureRunning(true, 0);
                 }
+
+                mTuningInitializedDevice = false;
 
                 // Restore playout after tuning, gated on there being a
                 // connection to render (so the output device isn't left
@@ -1331,7 +1388,13 @@ void LLWebRTCImpl::setCaptureRunning(bool run, int delay_ms)
             return;
         }
 
-        if (start)
+        // Requests can come from either thread, from state read when they were
+        // queued, and each one cancels any still pending.  So act on what's
+        // wanted now, not on what was asked: an out-of-date request mustn't
+        // stop capture someone has since unmuted, or leave it running when
+        // they've since muted.
+        bool wanted = workerCaptureWanted();
+        if (wanted)
         {
             // Unmuting with capture already running (always-record mode, or a
             // rapid mute/unmute that cancelled the delayed stop): it's left alone
@@ -1345,9 +1408,17 @@ void LLWebRTCImpl::setCaptureRunning(bool run, int delay_ms)
             // category check.
             workerStartRecording();
         }
-        else if (mStopCaptureOnMute.load())
+        else if (start)
         {
-            // (A delayed stop queued before switching to always-record is dropped.)
+            // Asked to start, but capture should be off by now: stop it after
+            // the usual delay, as the request this one cancelled would have.
+            setCaptureRunning(false, MIC_CAPTURE_STOP_DELAY_MS);
+        }
+        else
+        {
+            // (Only reached with "stop capture while muted": otherwise capture
+            // is always wanted while voice is enabled, and the early return
+            // covers voice disabled.)
             mDeviceModule->ForceStopRecording();
         }
     };

@@ -39,6 +39,7 @@
 #endif
 
 #include "llwebrtc.h"
+#include <mutex>
 #include <optional>
 // WebRTC Includes
 #ifdef WEBRTC_WIN
@@ -622,6 +623,12 @@ class LLWebRTCImpl : public LLWebRTCDeviceInterface, public webrtc::AudioDeviceO
     // We always rely on WebRTC's internal (software APM) audio processing, so
     // any platform/hardware AEC/AGC/NS must be kept disabled.
     void workerDisableBuiltInAudioProcessing();
+    // Selects the configured capture device and prepares it for recording,
+    // with built-in processing off.  Capture must not be initialized.
+    void workerSelectRecordingDevice();
+    // Worker thread.  Whether capture should be running now: voice is on, and
+    // with "stop capture while muted", tuning, or unmuted in a call.
+    bool workerCaptureWanted() const;
 
 
     LLWebRTCLogSink*                                           mLogSink;
@@ -652,11 +659,29 @@ class LLWebRTCImpl : public LLWebRTCDeviceInterface, public webrtc::AudioDeviceO
     // accessors in native webrtc for devices aren't apparently implemented yet.
     // Written on the main thread, read on the worker thread.
     std::atomic<bool>                                          mTuningMode;
+    // The selected device ids are set on the main thread and used on the
+    // worker thread, so they're guarded by mDeviceIdMutex.  Use the accessors.
+    mutable std::mutex                                         mDeviceIdMutex;
     std::string                                                mRecordingDevice;
     LLWebRTCVoiceDeviceList                                    mRecordingDeviceList;
 
     std::string                                                mPlayoutDevice;
     LLWebRTCVoiceDeviceList                                    mPlayoutDeviceList;
+
+    std::string recordingDeviceId() const
+    {
+        std::lock_guard<std::mutex> lock(mDeviceIdMutex);
+        return mRecordingDevice;
+    }
+    std::string playoutDeviceId() const
+    {
+        std::lock_guard<std::mutex> lock(mDeviceIdMutex);
+        return mPlayoutDevice;
+    }
+
+    // Worker thread.  Set when tuning had to initialize the device module
+    // (voice disabled terminates it), so tuning's end terminates it again.
+    bool                                                       mTuningInitializedDevice{ false };
 
     // Special "Default" entry guid last seen at index 0 so
     // updateDevices() can detect that case and force a clean re-select.
