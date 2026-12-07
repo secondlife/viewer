@@ -9008,18 +9008,6 @@ You have been disconnected from [VOICE_CHANNEL_NAME].  You will now be reconnect
 
   <notification
    icon="notifytip.tga"
-   name="P2PCallNoAnswer"
-   type="notifytip">
-[VOICE_CHANNEL_NAME] is not available to take your call.  You will now be reconnected to Nearby Voice Chat.
-    <tag>fail</tag>
-    <tag>voice</tag>
-    <unique>
-      <context>VOICE_CHANNEL_NAME</context>
-    </unique>
-  </notification>
-
-  <notification
-   icon="notifytip.tga"
    name="VoiceChannelJoinFailed"
    type="notifytip">
 Failed to connect to [VOICE_CHANNEL_NAME], please try again later.  You will now be reconnected to Nearby Voice Chat.

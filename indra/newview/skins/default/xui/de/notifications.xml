@@ -2455,7 +2455,6 @@ Klicken Sie auf  'Akzeptieren ', um dem Chat beizutreten, oder auf  'Ablehnen ',
 	<notification name="VoiceChannelDisconnected">Die Verbindung zu [VOICE_CHANNEL_NAME] wurde abgebrochen.  Sie werden nun wieder mit dem Chat in Ihrer Nähe verbunden.</notification>
 	<notification name="VoiceChannelDisconnectedP2P">[VOICE_CHANNEL_NAME] hat den Anruf beendet.  Sie werden nun wieder mit dem Chat in Ihrer Nähe verbunden.</notification>
 	<notification name="P2PCallDeclined">[VOICE_CHANNEL_NAME] hat ihren Anruf abgelehnt.  Sie werden nun wieder mit dem Chat in Ihrer Nähe verbunden.</notification>
-	<notification name="P2PCallNoAnswer">[VOICE_CHANNEL_NAME] kann Ihren Anruf nicht entgegennehmen.  Sie werden nun wieder mit dem Chat in Ihrer Nähe verbunden.</notification>
 	<notification name="VoiceChannelJoinFailed">Verbindung zu [VOICE_CHANNEL_NAME] nicht möglich. Bitte versuchen Sie es später.  Sie werden nun wieder mit dem Chat in Ihrer Nähe verbunden.</notification>
 	<notification name="VoiceEffectsExpired">Ein oder mehrere Ihrer Voice-Morph-Abos sind abgelaufen. 
 [[URL] Klicken Sie hier], um Ihr Abo zu erneuern. 

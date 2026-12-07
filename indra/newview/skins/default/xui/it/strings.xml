@@ -4427,9 +4427,6 @@ Se il messaggio persiste, contatta [SUPPORT_SITE].
 	<string name="IM_moderated_chat_label">
 		(Moderato: Voci disattivate di default)
 	</string>
-	<string name="IM_unavailable_text_label">
-		La chat di testo non è disponibile per questa chiamata.
-	</string>
 	<string name="IM_muted_text_label">
 		La chat di testo è stata disabilitata da un moderatore di gruppo.
 	</string>

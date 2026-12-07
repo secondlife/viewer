@@ -448,8 +448,7 @@ void LLFloaterIMSessionTab::enableDisableCallBtn()
 
     if (mSessionID.notNull()
         && mSession
-        && mSession->mSessionInitialized
-        && mSession->mCallBackEnabled)
+        && mSession->mSessionInitialized)
     {
         if (mVoiceButtonHangUpMode)
         {

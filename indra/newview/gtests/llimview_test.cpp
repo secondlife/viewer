@@ -104,14 +104,6 @@ public:
     }
 };
 
-// A voice module that relays P2P calls itself (as Vivox does).
-class FakeOutgoingCall : public LLVoiceP2POutgoingCallInterface
-{
-public:
-    void callUser(const LLUUID&) override {}
-    void hangup() override {}
-};
-
 // Records what LLIMMgr tells its session observers.
 struct ObserverEvent
 {
@@ -232,6 +224,14 @@ protected:
         world().reset();
         VoiceChannelStatics::reset();
 
+        // Declines are recorded instead of posted.
+        mRealPostDecline                   = LLIncomingCallDialog::sPostDecline;
+        mRealStartP2PVoice                 = LLIMModel::sStartP2PVoice;
+        LLIMModel::sStartP2PVoice = [](const std::string& url, const LLUUID& session_id, const LLUUID&)
+        { world().mP2PVoiceStarts.emplace_back(url, session_id); };
+        LLIncomingCallDialog::sPostDecline = [](const std::string& url, const LLSD& body, const std::string&, const std::string&)
+        { world().mHttpPosts.push_back({ url, body }); };
+
         gAgentID        = AGENT_ID;
         gAgentSessionID = LLUUID("5e550000-0000-0000-0000-00000000005e");
 
@@ -274,7 +274,7 @@ protected:
         std::vector<LLEventTimer*> timers;
         for (auto& timer : LLEventTimer::instance_snapshot())
         {
-            if (dynamic_cast<LLSessionTimeoutTimer*>(&timer))
+            if (dynamic_cast<LLSessionTimeoutTimer*>(&timer) || dynamic_cast<LLSessionStartRetryTimer*>(&timer))
             {
                 timers.push_back(&timer);
             }
@@ -297,6 +297,8 @@ protected:
             LLAvatarNameCache::getInstance()->erase(id);
         }
         gDisconnected = false;
+        LLIncomingCallDialog::sPostDecline = mRealPostDecline;
+        LLIMModel::sStartP2PVoice          = mRealStartP2PVoice;
     }
 
     //------------------------------------------------------------------------
@@ -381,6 +383,19 @@ protected:
         return result;
     }
 
+    static std::vector<LLSessionStartRetryTimer*> startRetryTimers()
+    {
+        std::vector<LLSessionStartRetryTimer*> result;
+        for (auto& timer : LLEventTimer::instance_snapshot())
+        {
+            if (auto* retry_timer = dynamic_cast<LLSessionStartRetryTimer*>(&timer))
+            {
+                result.push_back(retry_timer);
+            }
+        }
+        return result;
+    }
+
     static std::vector<SentIM> sentIMs(EInstantMessage dialog)
     {
         std::vector<SentIM> result;
@@ -409,6 +424,8 @@ protected:
     std::vector<LLSD>   mNewMessages;
     std::vector<LLSD>   mNoUnreadMessages;
     std::vector<LLUUID> mNames;
+    LLIncomingCallDialog::post_decline_fn_t mRealPostDecline{ nullptr };
+    LLIMModel::start_p2p_voice_fn_t         mRealStartP2PVoice{ nullptr };
 };
 
 //============================================================================
@@ -449,7 +466,7 @@ TEST_F(IMViewTest, EachConferenceGetsANewSessionID)
 // Creating sessions
 //============================================================================
 
-TEST_F(IMViewTest, P2PSessionWithoutAP2PVoiceModuleUsesAnAdHocChannel)
+TEST_F(IMViewTest, P2PSessionUsesAnAdHocChannel)
 {
     LLUUID session_id = startP2P(ALICE_ID);
 
@@ -458,18 +475,11 @@ TEST_F(IMViewTest, P2PSessionWithoutAP2PVoiceModuleUsesAnAdHocChannel)
     EXPECT_EQ(session_id, ALICE_ID ^ AGENT_ID);
     EXPECT_EQ(s->mSessionType, Session::P2P_SESSION);
     EXPECT_TRUE(s->isP2P());
-    EXPECT_TRUE(s->mP2PAsAdhocCall);
 
     VoiceChannelRecordPtr record = channelRecord(session_id);
     ASSERT_NE(record, nullptr);
-    EXPECT_FALSE(record->mIsP2PChannel);
     EXPECT_TRUE(record->mGroupIsP2P);
     EXPECT_EQ(record->mName, "Alice Tester");
-
-    // An ad-hoc P2P channel is set up by the server ("start p2p voice"), so
-    // the session waits for it -- or for the timeout.
-    EXPECT_FALSE(s->mSessionInitialized);
-    EXPECT_EQ(sessionTimers().size(), 1u);
 
     // The speakers follow the session's voice channel.
     SpeakerMgrRecordPtr speakers = speakerRecord(session_id);
@@ -477,37 +487,62 @@ TEST_F(IMViewTest, P2PSessionWithoutAP2PVoiceModuleUsesAnAdHocChannel)
     EXPECT_EQ(speakers->mVoiceChannel, channel(session_id));
 }
 
-TEST_F(IMViewTest, P2PSessionWithAP2PVoiceModuleUsesAP2PChannel)
+TEST_F(IMViewTest, P2PSessionTellsTheServerAndWaitsForIt)
 {
-    FakeOutgoingCall outgoing;
-    world().mOutgoingCallInterface = &outgoing;
+    world().mAgentRegion = TestWorld::fakeRegion();
+    world().mCapabilities["ChatSessionRequest"] = "https://sim.test/ChatSessionRequest";
+    LLUUID session_id = startP2P(ALICE_ID);
 
-    LLUUID   session_id = startP2P(ALICE_ID);
-    Session* s          = session(session_id);
-    ASSERT_NE(s, nullptr);
-    EXPECT_FALSE(s->mP2PAsAdhocCall);
-
-    VoiceChannelRecordPtr record = channelRecord(session_id);
-    ASSERT_NE(record, nullptr);
-    EXPECT_TRUE(record->mIsP2PChannel);
-    EXPECT_EQ(record->mOtherUserID, ALICE_ID);
-    EXPECT_EQ(record->mOutgoingCallInterface, &outgoing);
-
-    // Nothing to ask the server for.
-    EXPECT_TRUE(s->mSessionInitialized);
-    EXPECT_TRUE(sessionTimers().empty());
-    EXPECT_EQ(world().mReliableMessagesSent, 0);
+    // An ad-hoc P2P channel is set up by the server ("start p2p voice"), so
+    // the session waits for it -- or for the timeout.
+    ASSERT_EQ(world().mP2PVoiceStarts.size(), 1u);
+    EXPECT_EQ(world().mP2PVoiceStarts[0].first, "https://sim.test/ChatSessionRequest");
+    EXPECT_EQ(world().mP2PVoiceStarts[0].second, session_id);
+    EXPECT_FALSE(session(session_id)->mSessionInitialized);
+    EXPECT_EQ(sessionTimers().size(), 1u);
+    EXPECT_TRUE(startRetryTimers().empty());
 }
 
-TEST_F(IMViewTest, P2PSessionAsksWhetherCallBackAndTextArePossible)
+// Without a region, or before the region has its capabilities (just after
+// login, or a teleport), the server can't be told about a P2P session yet.
+// It's told once it can be, and only then is there a reply to wait for.
+TEST_F(IMViewTest, P2PSessionWithoutARegionTellsTheServerOnceItCan)
 {
-    world().mSessionCallBackPossible = false;
-    world().mSessionTextIMPossible   = false;
+    LLUUID session_id = startP2P(ALICE_ID);
+    EXPECT_TRUE(world().mP2PVoiceStarts.empty());
+    EXPECT_FALSE(session(session_id)->mSessionInitialized) << "no calls until the server knows the session";
+    EXPECT_TRUE(sessionTimers().empty()) << "nothing was asked, so nothing can time out";
+    auto retries = startRetryTimers();
+    ASSERT_EQ(retries.size(), 1u);
 
-    Session* s = session(startP2P(ALICE_ID));
-    ASSERT_NE(s, nullptr);
-    EXPECT_FALSE(s->mCallBackEnabled);
-    EXPECT_FALSE(s->mTextIMPossible);
+    EXPECT_FALSE(retries[0]->tick()) << "still no region";
+
+    world().mAgentRegion = TestWorld::fakeRegion();
+    EXPECT_FALSE(retries[0]->tick()) << "the region has no ChatSessionRequest capability yet";
+    EXPECT_TRUE(world().mP2PVoiceStarts.empty());
+
+    world().mCapabilities["ChatSessionRequest"] = "https://sim.test/ChatSessionRequest";
+    EXPECT_TRUE(retries[0]->tick());
+    ASSERT_EQ(world().mP2PVoiceStarts.size(), 1u);
+    EXPECT_EQ(world().mP2PVoiceStarts[0].second, session_id);
+    EXPECT_EQ(sessionTimers().size(), 1u);
+    EXPECT_FALSE(session(session_id)->mSessionInitialized);
+
+    model().processSessionInitializedReply(session_id, session_id);
+    EXPECT_TRUE(session(session_id)->mSessionInitialized);
+}
+
+TEST_F(IMViewTest, P2PSessionStartRetryStopsWithTheSession)
+{
+    LLUUID session_id = startP2P(ALICE_ID);
+    auto   retries    = startRetryTimers();
+    ASSERT_EQ(retries.size(), 1u);
+
+    model().clearSession(session_id);
+    world().mAgentRegion = TestWorld::fakeRegion();
+    world().mCapabilities["ChatSessionRequest"] = "https://sim.test/ChatSessionRequest";
+    EXPECT_TRUE(retries[0]->tick());
+    EXPECT_TRUE(world().mP2PVoiceStarts.empty());
 }
 
 TEST_F(IMViewTest, GroupSessionSendsAStartMessageAndWaitsForTheServer)
@@ -524,7 +559,6 @@ TEST_F(IMViewTest, GroupSessionSendsAStartMessageAndWaitsForTheServer)
 
     VoiceChannelRecordPtr record = channelRecord(session_id);
     ASSERT_NE(record, nullptr);
-    EXPECT_FALSE(record->mIsP2PChannel);
     EXPECT_FALSE(record->mGroupIsP2P);
 
     EXPECT_EQ(world().mReliableMessagesSent, 1); // ImprovedInstantMessage, IM_SESSION_GROUP_START
@@ -1497,9 +1531,10 @@ TEST_F(IMViewTest, CallAutoStartedOnStartupWaitsForInitialization)
 
 TEST_F(IMViewTest, CallAutoStartedOnStartupOfAnInitializedSessionStartsNow)
 {
-    FakeOutgoingCall outgoing;
-    world().mOutgoingCallInterface = &outgoing;
-    LLUUID session_id = startP2P(ALICE_ID);
+    // Joining a group chat by invitation needs nothing from the server.
+    world().mGroups[GROUP_ID] = "Builders";
+    LLUUID session_id         = GROUP_ID;
+    ASSERT_TRUE(model().newSession(session_id, "Builders", IM_SESSION_INVITE, BOB_ID));
     ASSERT_TRUE(session(session_id)->mSessionInitialized);
 
     gIMMgr->autoStartCallOnStartup(session_id);
@@ -1928,14 +1963,12 @@ TEST_F(IMViewTest, InvitationWithoutACallerNameLooksItUp)
 
 TEST_F(IMViewTest, VoiceInvitationFromAVoiceMutedResidentIsDeclined)
 {
-    world().mHasIncomingCallInterface = true;
-    world().mMuted[ALICE_ID]          = LLMute::flagTextChat; // only text gets through
+    world().mMuted[ALICE_ID] = LLMute::flagTextChat; // only text gets through
 
     gIMMgr->inviteToSession(ALICE_ID ^ AGENT_ID, "Alice", ALICE_ID, "Alice Tester", IM_SESSION_P2P_INVITE,
                             LLIMMgr::INVITATION_TYPE_VOICE, channelInfo("sip:alice"));
 
     EXPECT_TRUE(world().mFloatersShown.empty());
-    EXPECT_EQ(world().mDeclinedIncomingCalls, 1);
     EXPECT_FALSE(gIMMgr->hasSession(ALICE_ID ^ AGENT_ID));
 }
 
@@ -1972,20 +2005,17 @@ TEST_F(IMViewTest, GroupCallIsDeclinedWhenGroupCallsAreRejected)
 TEST_F(IMViewTest, CallFromANonFriendIsDeclinedWhenOnlyFriendsMayCall)
 {
     gSavedPerAccountSettings.setBOOL("VoiceCallsFriendsOnly", true);
-    world().mHasIncomingCallInterface = true;
 
     gIMMgr->inviteToSession(BOB_ID ^ AGENT_ID, "Bob", BOB_ID, "Bob Builder", IM_SESSION_P2P_INVITE,
                             LLIMMgr::INVITATION_TYPE_VOICE, channelInfo("sip:bob"));
 
     EXPECT_TRUE(world().mFloatersShown.empty());
-    EXPECT_EQ(world().mDeclinedIncomingCalls, 1);
     EXPECT_TRUE(world().mDoNotDisturbReplies.empty());
 }
 
 TEST_F(IMViewTest, CallWhileDoNotDisturbIsDeclinedWithAReply)
 {
-    world().mDoNotDisturb             = true;
-    world().mHasIncomingCallInterface = true;
+    world().mDoNotDisturb = true;
     addName(BOB_ID, "Bob", "Builder", "Bobby");
     LLUUID session_id = BOB_ID ^ AGENT_ID;
 
@@ -1993,7 +2023,6 @@ TEST_F(IMViewTest, CallWhileDoNotDisturbIsDeclinedWithAReply)
                             channelInfo("sip:bob"));
 
     EXPECT_TRUE(world().mFloatersShown.empty());
-    EXPECT_EQ(world().mDeclinedIncomingCalls, 1);
     ASSERT_EQ(world().mDoNotDisturbReplies.size(), 1u);
     EXPECT_EQ(world().mDoNotDisturbReplies[0], std::make_pair(BOB_ID, session_id));
 
@@ -2065,7 +2094,6 @@ namespace
 
 TEST_F(IMViewTest, AcceptingAP2PCallStartsAnIncomingCall)
 {
-    world().mHasIncomingCallInterface = true;
     LLUUID session_id = ALICE_ID ^ AGENT_ID;
     gIMMgr->addPendingAgentListUpdates(session_id, LLSD().with("updates", LLSD().with(BOB_ID.asString(), "ENTER")));
 
@@ -2083,7 +2111,6 @@ TEST_F(IMViewTest, AcceptingAP2PCallStartsAnIncomingCall)
     EXPECT_EQ(record->mActivations, 1);
     EXPECT_EQ(channel(session_id)->getCallDirection(), LLVoiceChannel::INCOMING_CALL);
 
-    EXPECT_EQ(world().mDeclinedIncomingCalls, 0);
     EXPECT_TRUE(gIMMgr->getPendingAgentListUpdates(session_id).isUndefined());
 }
 
@@ -2097,7 +2124,6 @@ TEST_F(IMViewTest, AcceptingAP2PCallWithoutASessionNameUsesTheCallers)
 
 TEST_F(IMViewTest, AnsweringAP2PCallWithTextOpensAnIMAndDeclinesTheCall)
 {
-    world().mHasIncomingCallInterface = true;
     LLUUID session_id = ALICE_ID ^ AGENT_ID;
 
     LLIncomingCallDialog::processCallResponse(
@@ -2106,19 +2132,114 @@ TEST_F(IMViewTest, AnsweringAP2PCallWithTextOpensAnIMAndDeclinesTheCall)
     ASSERT_TRUE(gIMMgr->hasSession(session_id));
     EXPECT_EQ(channelRecord(session_id)->mActivations, 0);
     EXPECT_EQ(world().mIMsStarted, std::vector<LLUUID>{ ALICE_ID });
-    EXPECT_EQ(world().mDeclinedIncomingCalls, 1);
 }
 
-TEST_F(IMViewTest, DecliningAP2PCallDeclinesThroughTheVoiceModule)
+TEST_F(IMViewTest, DecliningAP2PCallStartsNoSession)
 {
-    world().mHasIncomingCallInterface = true;
     LLUUID session_id = ALICE_ID ^ AGENT_ID;
 
     LLIncomingCallDialog::processCallResponse(
         1, invitePayload(session_id, ALICE_ID, "Alice", IM_SESSION_P2P_INVITE, "VoiceInviteP2P", channelInfo("sip:alice")));
 
     EXPECT_FALSE(gIMMgr->hasSession(session_id));
-    EXPECT_EQ(world().mDeclinedIncomingCalls, 1);
+}
+
+// LLIncomingCallDialog::onLifetimeExpired() stops the dialog's timer, calls
+// declineUnanswered() and closes the floater.  The dialog itself can't be
+// built here (an LLFloater needs fonts and UI images), so the tests below
+// call declineUnanswered() directly.
+TEST_F(IMViewTest, P2PInvitationExpiryClearsPendingStateAndDeclinesOnce)
+{
+    LLUUID session_id = ALICE_ID ^ AGENT_ID;
+    gIMMgr->inviteToSession(session_id, "Alice", ALICE_ID, "Alice Tester", IM_SESSION_P2P_INVITE,
+                            LLIMMgr::INVITATION_TYPE_VOICE, channelInfo("sip:alice"));
+    auto shown = world().floatersShown("incoming_call");
+    ASSERT_EQ(shown.size(), 1u);
+    LLSD payload = shown.front();
+    gIMMgr->addPendingAgentListUpdates(session_id, LLSD().with("updates", LLSD().with(BOB_ID.asString(), "ENTER")));
+
+    world().mAgentRegion = TestWorld::fakeRegion();
+    world().mCapabilities["ChatSessionRequest"] = "https://sim.test/ChatSessionRequest";
+
+    LLIncomingCallDialog::declineUnanswered(payload);
+
+    EXPECT_TRUE(gIMMgr->getPendingAgentListUpdates(session_id).isUndefined());
+    EXPECT_FALSE(gIMMgr->hasSession(session_id));
+    ASSERT_EQ(world().mHttpPosts.size(), 1u);
+    EXPECT_EQ(world().mHttpPosts[0].mUrl, "https://sim.test/ChatSessionRequest");
+    EXPECT_EQ(world().mHttpPosts[0].mBody["method"].asString(), "decline p2p voice");
+    EXPECT_EQ(world().mHttpPosts[0].mBody["session-id"].asUUID(), session_id);
+
+    gIMMgr->inviteToSession(session_id, "Alice", ALICE_ID, "Alice Tester", IM_SESSION_P2P_INVITE,
+                            LLIMMgr::INVITATION_TYPE_VOICE, channelInfo("sip:alice"));
+    EXPECT_EQ(world().floatersShown("incoming_call").size(), 2u);
+    EXPECT_EQ(world().mHttpPosts.size(), 1u);
+}
+
+namespace
+{
+    // Asks the resident about a voice call, and returns the payload the
+    // incoming call dialog was shown with.
+    LLSD inviteToCall(const LLUUID& session_id, const LLUUID& caller_id, const std::string& caller_name,
+                      EInstantMessage type, const LLSD& voice_channel_info)
+    {
+        gIMMgr->inviteToSession(session_id, caller_name, caller_id, caller_name, type, LLIMMgr::INVITATION_TYPE_VOICE,
+                                voice_channel_info);
+        auto shown = world().floatersShown("incoming_call");
+        return shown.empty() ? LLSD() : shown.back();
+    }
+}
+
+// (A group call's dialog doesn't expire: LLIncomingCallDialog::postBuild()
+// only runs the lifetime timer for P2P invitations.)
+TEST_F(IMViewTest, DecliningAGroupCallDeclinesTheInvitation)
+{
+    world().mGroups[GROUP_ID] = "Builders";
+    LLSD payload = inviteToCall(GROUP_ID, BOB_ID, "Bob Builder", IM_SESSION_INVITE, channelInfo("sip:group"));
+    ASSERT_TRUE(payload.isMap());
+    world().mAgentRegion = TestWorld::fakeRegion();
+    world().mCapabilities["ChatSessionRequest"] = "https://sim.test/ChatSessionRequest";
+
+    LLIncomingCallDialog::processCallResponse(1, payload);
+
+    EXPECT_FALSE(gIMMgr->hasSession(GROUP_ID));
+    ASSERT_EQ(world().mHttpPosts.size(), 1u);
+    EXPECT_EQ(world().mHttpPosts[0].mBody["method"].asString(), "decline invitation");
+    EXPECT_EQ(world().mHttpPosts[0].mBody["session-id"].asUUID(), GROUP_ID);
+
+    inviteToCall(GROUP_ID, BOB_ID, "Bob Builder", IM_SESSION_INVITE, channelInfo("sip:group"));
+    EXPECT_EQ(world().floatersShown("incoming_call").size(), 2u);
+}
+
+TEST_F(IMViewTest, DecliningWithoutAChatSessionRequestCapabilityPostsNothing)
+{
+    LLUUID session_id = ALICE_ID ^ AGENT_ID;
+    LLSD   payload    = inviteToCall(session_id, ALICE_ID, "Alice Tester", IM_SESSION_P2P_INVITE, channelInfo("sip:alice"));
+    ASSERT_TRUE(payload.isMap());
+    world().mAgentRegion = TestWorld::fakeRegion(); // but no capabilities yet
+
+    LLIncomingCallDialog::processCallResponse(1, payload);
+
+    EXPECT_TRUE(world().mHttpPosts.empty());
+    EXPECT_FALSE(gIMMgr->hasSession(session_id));
+    inviteToCall(session_id, ALICE_ID, "Alice Tester", IM_SESSION_P2P_INVITE, channelInfo("sip:alice"));
+    EXPECT_EQ(world().floatersShown("incoming_call").size(), 2u);
+}
+
+TEST_F(IMViewTest, UnansweredCallIsForgottenEvenWhenDisconnected)
+{
+    LLUUID session_id = ALICE_ID ^ AGENT_ID;
+    LLSD   payload    = inviteToCall(session_id, ALICE_ID, "Alice Tester", IM_SESSION_P2P_INVITE, channelInfo("sip:alice"));
+    ASSERT_TRUE(payload.isMap());
+
+    gDisconnected = true;
+    LLIncomingCallDialog::declineUnanswered(payload);
+
+    // Nothing can be declined, but the invitation is forgotten.
+    EXPECT_FALSE(gIMMgr->hasSession(session_id));
+    gDisconnected = false;
+    inviteToCall(session_id, ALICE_ID, "Alice Tester", IM_SESSION_P2P_INVITE, channelInfo("sip:alice"));
+    EXPECT_EQ(world().floatersShown("incoming_call").size(), 2u);
 }
 
 TEST_F(IMViewTest, AcceptingAGroupCallJoinsTheGroupSession)
@@ -2155,12 +2276,10 @@ TEST_F(IMViewTest, AcceptingAnAdHocCallWithoutASessionNameNamesItForTheCaller)
 
 TEST_F(IMViewTest, AnswersAreIgnoredOnceDisconnected)
 {
-    gDisconnected                     = true;
-    world().mHasIncomingCallInterface = true;
+    gDisconnected = true;
     LLIncomingCallDialog::processCallResponse(
         0, invitePayload(ALICE_ID ^ AGENT_ID, ALICE_ID, "Alice", IM_SESSION_P2P_INVITE, "VoiceInviteP2P", channelInfo("sip:a")));
     EXPECT_TRUE(model().mId2SessionMap.empty());
-    EXPECT_EQ(world().mDeclinedIncomingCalls, 0);
 }
 
 //============================================================================

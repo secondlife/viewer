@@ -4496,9 +4496,6 @@ http://secondlife.com/support 求助解決問題。
 	<string name="IM_moderated_chat_label">
 		（有人主持：預設關閉語音）
 	</string>
-	<string name="IM_unavailable_text_label">
-		這次通話無法使用文字聊天。
-	</string>
 	<string name="IM_muted_text_label">
 		群組主持人已禁止你進行文字聊天。
 	</string>

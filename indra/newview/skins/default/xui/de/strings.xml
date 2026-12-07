@@ -4505,9 +4505,6 @@ Falls diese Meldung weiterhin angezeigt wird, wenden Sie sich bitte an [SUPPORT_
 	<string name="IM_moderated_chat_label">
 		(Moderiert: Stimmen in der Standardeinstellung stummgeschaltet)
 	</string>
-	<string name="IM_unavailable_text_label">
-		Für diese Verbindung ist kein Text-Chat verfügbar.
-	</string>
 	<string name="IM_muted_text_label">
 		Ihr Text-Chat wurde von einem Gruppenmoderator deaktiviert.
 	</string>
