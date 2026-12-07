@@ -328,7 +328,7 @@ public:
         fromLLSD(header);
     }
 
-    void fromLLSD(const LLSD& header)
+    bool fromLLSD(const LLSD& header)
     {
         const char* lod[] =
         {
@@ -338,26 +338,126 @@ public:
             "high_lod"
         };
 
+        if (!header.isMap())
+        {
+            return false;
+        }
+
         mVersion = header["version"].asInteger();
+        if (mVersion < 0)
+        {
+            // Invalid version, treat as 'version is unsupported'.
+            // But might be better to resturn false since it isn't supposed to be negative.
+            mVersion = S32_MAX;
+        }
 
         for (U32 i = 0; i < 4; ++i)
         {
             mLodOffset[i] = header[lod[i]]["offset"].asInteger();
             mLodSize[i] = header[lod[i]]["size"].asInteger();
+            // Sanity check
+            if (!isOffsetSizeValid(mLodOffset[i], mLodSize[i]))
+            {
+                mLodOffset[i] = -1;
+                mLodSize[i] = -1;
+            }
         }
 
         mSkinOffset = header["skin"]["offset"].asInteger();
         mSkinSize = header["skin"]["size"].asInteger();
+        if (!isOffsetSizeValid(mSkinOffset, mSkinSize))
+        {
+            mSkinOffset = -1;
+            mSkinSize = -1;
+        }
 
         mPhysicsConvexOffset = header["physics_convex"]["offset"].asInteger();
         mPhysicsConvexSize = header["physics_convex"]["size"].asInteger();
+        if (!isOffsetSizeValid(mPhysicsConvexOffset, mPhysicsConvexSize))
+        {
+            mPhysicsConvexOffset = -1;
+            mPhysicsConvexSize = -1;
+        }
 
         mPhysicsMeshOffset = header["physics_mesh"]["offset"].asInteger();
         mPhysicsMeshSize = header["physics_mesh"]["size"].asInteger();
+        if (!isOffsetSizeValid(mPhysicsMeshOffset, mPhysicsMeshSize))
+        {
+            mPhysicsMeshOffset = -1;
+            mPhysicsMeshSize = -1;
+        }
 
         m404 = header.has("404");
+
+        return !hasOverlap();
     }
 private:
+
+    static bool isOffsetSizeValid(S32 offset, S32 size)
+    {
+        if (offset < 0 || size < 0 || (size == 0 && offset != 0))
+        {
+            return false;
+        }
+
+        constexpr S64 SAFETY_MARGIN = 4096 + 3 * sizeof(U32); // room for header_size/CACHE_PREAMBLE_SIZE additions
+        S64 end = (S64)offset + (S64)size + SAFETY_MARGIN;
+        return end < S32_MAX;
+    }
+
+    bool hasOverlap() const
+    {
+        struct Range
+        {
+            S32 mOffset;
+            S32 mSize;
+        };
+
+        Range ranges[4 + 3] =
+        {
+            { mLodOffset[0], mLodSize[0] },
+            { mLodOffset[1], mLodSize[1] },
+            { mLodOffset[2], mLodSize[2] },
+            { mLodOffset[3], mLodSize[3] },
+            { mSkinOffset, mSkinSize },
+            { mPhysicsConvexOffset, mPhysicsConvexSize },
+            { mPhysicsMeshOffset, mPhysicsMeshSize },
+        };
+
+        std::vector<Range> present;
+        present.reserve(sizeof(ranges) / sizeof(ranges[0]));
+        for (const Range& r : ranges)
+        {
+            if (r.mOffset >= 0 && r.mSize > 0)
+            {
+                present.push_back(r);
+            }
+        }
+
+        if (present.size() < 2)
+        {
+            return false;
+        }
+
+        std::sort(present.begin(), present.end(),
+            [](const Range& a, const Range& b)
+        {
+            return a.mOffset < b.mOffset;
+        });
+
+        for (size_t i = 0; i + 1 < present.size(); ++i)
+        {
+            S64 cur_end = (S64)present[i].mOffset + (S64)present[i].mSize;
+            S64 next_offset = (S64)present[i + 1].mOffset;
+            if (cur_end > next_offset)
+            {
+                // Any overlap means whole header is malformed
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     enum EDiskCacheFlags {
         FLAG_SKIN = 1 << LLModel::NUM_LODS,
