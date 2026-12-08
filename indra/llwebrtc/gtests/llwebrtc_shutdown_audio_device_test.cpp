@@ -62,6 +62,52 @@ TEST_F(LLWebRTCShutdownTest, TerminateInTuningMode)
     terminateAndVerify();
 }
 
+// Turning voice off terminates the audio device module, so tuning has to
+// initialize it again to measure the mic, and terminate it when it's done.
+TEST_F(LLWebRTCShutdownTest, TuningAfterVoiceWasDisabled)
+{
+    mDevices->setVoiceEnabled(true);
+    std::this_thread::sleep_for(std::chrono::milliseconds(200));
+    mDevices->setVoiceEnabled(false);
+    for (int i = 0; i < 2; ++i)
+    {
+        mDevices->setTuningMode(true);
+        std::this_thread::sleep_for(std::chrono::milliseconds(300));
+        mDevices->setTuningMode(false);
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    }
+    mDevices->setTuningMode(true);
+    std::this_thread::sleep_for(std::chrono::milliseconds(300));
+
+    terminateAndVerify();
+}
+
+// Picking a capture device on the main thread while mute changes start and
+// stop capture on the worker thread, which reads the selected device.
+TEST_F(LLWebRTCShutdownTest, CaptureDeviceChangesDuringMuteChanges)
+{
+    GatedDevicesObserver* observer = newDevicesObserver();
+    mDevices->setDevicesObserver(observer);
+    mDevices->setVoiceEnabled(true);
+    mDevices->setStopCaptureOnMute(true);
+    mDevices->refreshDevices();
+    ASSERT_TRUE(observer->mCalls.waitFor(1));
+    ShutdownConnection connection = openLiveConnection();
+    ASSERT_TRUE(mConnected);
+
+    llwebrtc::LLWebRTCVoiceDeviceList capture = observer->captureDevices();
+    for (int i = 0; i < 20; ++i)
+    {
+        mDevices->setMute(i % 2 == 0);
+        mDevices->setCaptureDevice(capture.empty() || i % 3 == 0 ? "Default" : capture[i % capture.size()].mID);
+        mDevices->setStopCaptureOnMute(i % 4 != 0);
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+    std::this_thread::sleep_for(std::chrono::milliseconds(300));
+
+    terminateAndVerify();
+}
+
 TEST_F(LLWebRTCShutdownTest, TerminateWhileDevicesRedeploying)
 {
     // Device changes stop and restart the audio devices via the signaling
