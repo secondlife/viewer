@@ -61,17 +61,22 @@ private:
 /**
  * Sends the start request for a session that couldn't be started when it was
  * created (no region yet, or the region had no capabilities yet), once it can.
+ * Owned by the session (it goes when the session does), and gives up, showing
+ * the session start error, after about as long as a sent request waits for
+ * the server's reply.
  */
 class LLSessionStartRetryTimer : public LLEventTimer
 {
 public:
     static constexpr F32 RETRY_PERIOD = 1.f;
+    static constexpr S32 MAX_ATTEMPTS = 30;
 
     LLSessionStartRetryTimer(const LLUUID& session_id) : LLEventTimer(RETRY_PERIOD), mSessionId(session_id) {}
     /* virtual */ bool tick();
 
 private:
     LLUUID mSessionId;
+    S32    mAttempts{ 0 };
 };
 
 
@@ -178,6 +183,9 @@ public:
         LLIMSpeakerMgr* mSpeakers;
 
         bool mSessionInitialized;
+
+        // Retries the start request while it can't be sent (see startSession()).
+        LLSessionStartRetryTimer* mStartRetryTimer{ nullptr };
 
         bool mStartCallOnInitialize;
 

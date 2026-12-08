@@ -131,9 +131,26 @@ bool LLSessionTimeoutTimer::tick()
 
 bool LLSessionStartRetryTimer::tick()
 {
-    // Done once the session is gone, initialized, or the request is sent.
+    // The session deletes this timer when it goes, so it's normally there.
     LLIMModel::LLIMSession* session = LLIMModel::getInstance()->findIMSession(mSessionId);
-    return !session || session->mSessionInitialized || session->startSession();
+    if (!session)
+    {
+        return true;
+    }
+
+    // Done once the session is initialized or the request is sent.
+    bool done = session->mSessionInitialized || session->startSession();
+    if (!done && ++mAttempts >= MAX_ATTEMPTS)
+    {
+        LL_WARNS("IMVIEW") << "Gave up starting session " << mSessionId << ": no region or ChatSessionRequest capability" << LL_ENDL;
+        gIMMgr->showSessionStartError("session_initialization_timed_out_error", mSessionId);
+        done = true;
+    }
+    if (done && session->mStartRetryTimer == this)
+    {
+        session->mStartRetryTimer = nullptr;
+    }
+    return done;
 }
 
 
@@ -778,7 +795,7 @@ LLIMModel::LLIMSession::LLIMSession(const LLUUID& session_id,
     {
         // Until it can be started, the session isn't initialized: messages
         // typed into it are queued, and calls can't be made.
-        new LLSessionStartRetryTimer(mSessionID);
+        mStartRetryTimer = new LLSessionStartRetryTimer(mSessionID);
     }
 
     buildHistoryFileName();
@@ -993,6 +1010,11 @@ LLIMModel::LLIMSession::~LLIMSession()
 
     delete mSpeakers;
     mSpeakers = NULL;
+
+    // A session closed and reopened before it could be started mustn't be
+    // retried twice (sending the start request twice).
+    delete mStartRetryTimer;
+    mStartRetryTimer = nullptr;
 
     mVoiceChannelStateChangeConnection.disconnect();
     mChatServiceHistory.stop();
