@@ -85,6 +85,12 @@ std::string LLTrans::getString(std::string_view xml_desc, const LLStringUtil::fo
     return std::string("test_trans");
 }
 
+bool LLTrans::findString(std::string& result, std::string_view xml_desc, const LLSD& args)
+{
+    result = "test_trans";
+    return true;
+}
+
 class LLLogin::Impl
 {
 };
