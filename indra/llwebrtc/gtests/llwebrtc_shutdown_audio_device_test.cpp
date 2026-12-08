@@ -82,6 +82,63 @@ TEST_F(LLWebRTCShutdownTest, TuningAfterVoiceWasDisabled)
     terminateAndVerify();
 }
 
+// With voice disabled, tuning owns the capture device: picking another mic
+// redeploys the devices, and that has to restart tuning's capture (as media,
+// since there's no call) instead of leaving it stopped.
+TEST_F(LLWebRTCShutdownTest, TuningCaptureSurvivesDeviceChangesWithVoiceDisabled)
+{
+    GatedDevicesObserver* observer = newDevicesObserver();
+    mDevices->setDevicesObserver(observer);
+    mDevices->setVoiceEnabled(false);
+    mDevices->refreshDevices();
+    ASSERT_TRUE(observer->mCalls.waitFor(1));
+
+    mDevices->setTuningMode(true);
+    std::this_thread::sleep_for(std::chrono::milliseconds(200));
+
+    llwebrtc::LLWebRTCVoiceDeviceList capture = observer->captureDevices();
+    for (int i = 0; i < 4; ++i)
+    {
+        mDevices->setCaptureDevice(capture.empty() || i % 2 == 0 ? "Default" : capture[i % capture.size()].mID);
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    }
+    mDevices->refreshDevices();
+    ASSERT_TRUE(observer->mCalls.waitFor(2));
+    std::this_thread::sleep_for(std::chrono::milliseconds(200));
+
+    // Ending tuning releases the device module it initialized.
+    mDevices->setTuningMode(false);
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    mDevices->setTuningMode(true);
+    std::this_thread::sleep_for(std::chrono::milliseconds(200));
+
+    terminateAndVerify();
+}
+
+// Turning voice off while tuning keeps tuning's capture running, switched to
+// media capture, and tuning then releases the device module when it ends.
+TEST_F(LLWebRTCShutdownTest, VoiceDisabledWhileTuning)
+{
+    mDevices->setVoiceEnabled(true);
+    mDevices->setTuningMode(true);
+    std::this_thread::sleep_for(std::chrono::milliseconds(300));
+    mDevices->setVoiceEnabled(false);
+    std::this_thread::sleep_for(std::chrono::milliseconds(300));
+    mDevices->setTuningMode(false);
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+
+    // And back the other way: voice on during voice-off tuning takes the
+    // device module over, so ending tuning mustn't terminate it.
+    mDevices->setTuningMode(true);
+    std::this_thread::sleep_for(std::chrono::milliseconds(300));
+    mDevices->setVoiceEnabled(true);
+    std::this_thread::sleep_for(std::chrono::milliseconds(300));
+    mDevices->setTuningMode(false);
+    std::this_thread::sleep_for(std::chrono::milliseconds(300));
+
+    terminateAndVerify();
+}
+
 // Picking a capture device on the main thread while mute changes start and
 // stop capture on the worker thread, which reads the selected device.
 TEST_F(LLWebRTCShutdownTest, CaptureDeviceChangesDuringMuteChanges)

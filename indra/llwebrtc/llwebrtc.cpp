@@ -675,11 +675,12 @@ void LLWebRTCImpl::unsetDevicesObserver(LLWebRTCDevicesObserver *observer)
 // recording first to force a clean re-select; voice off goes through setVoiceEnabled(false).
 void LLWebRTCImpl::workerStartRecording()
 {
-    // Only run capture while voice is enabled, and never cold-start it when
-    // it's already running (that would cause the unmute hiss).  With "stop
-    // capture while muted", also hold it off while muted or with no connection's
-    // audio is established.
-    if (!mDeviceModule || !mVoiceEnabled ||
+    // Only run capture while voice is enabled or tuning (which measures the
+    // mic even with voice disabled), and never cold-start it when it's already
+    // running (that would cause the unmute hiss).  With "stop capture while
+    // muted", also hold it off while muted or with no connection's audio
+    // established, unless tuning.
+    if (!mDeviceModule || (!mVoiceEnabled && !mTuningMode) ||
         (mStopCaptureOnMute.load() && !mTuningMode &&
         (mMute || !mAudioEstablished)))
     {
@@ -796,8 +797,14 @@ const char* LLWebRTCImpl::audioCategoryName(webrtc::AudioDeviceModule::AudioCate
 
 webrtc::AudioDeviceModule::AudioCategory LLWebRTCImpl::captureCategory() const
 {
-    return mStopCaptureOnMute.load() ? webrtc::AudioDeviceModule::AudioCategory::kMedia
-                                     : webrtc::AudioDeviceModule::AudioCategory::kCommunications;
+    // With voice disabled, capture only runs for tuning, and there's no call:
+    // use kMedia, since kCommunications can make Windows duck other apps'
+    // audio and switch Bluetooth headsets to their hands-free profile.
+    if (!mVoiceEnabled || mStopCaptureOnMute.load())
+    {
+        return webrtc::AudioDeviceModule::AudioCategory::kMedia;
+    }
+    return webrtc::AudioDeviceModule::AudioCategory::kCommunications;
 }
 
 bool LLWebRTCImpl::workerCaptureMatchesPolicy() const
@@ -975,7 +982,20 @@ void LLWebRTCImpl::setVoiceEnabled(bool enable)
                 // it then stays running across calls and mute/unmute), and start playout if
                 // there's already a connection to render.
                 mDeviceModule->Init();
+                // Voice owns the device module now, so tuning mustn't
+                // terminate it when it ends.
+                mTuningInitializedDevice = false;
                 workerDeployDevices(false);
+            }
+            else if (mTuningMode)
+            {
+                // Voice off while tuning: there's no call to render, but
+                // tuning is still measuring the mic.  workerStartRecording
+                // restarts capture as kMedia (captureCategory() with voice
+                // off), and tuning releases the device module when it ends.
+                mDeviceModule->StopPlayout();
+                mTuningInitializedDevice = true;
+                workerStartRecording();
             }
             else
             {
@@ -1230,13 +1250,9 @@ void LLWebRTCImpl::setTuningMode(bool enable)
                     workerSelectRecordingDevice();
                 }
             }
-            // With voice disabled there's no call, so if tuning has to start
-            // capture, use kMedia: kCommunications can make Windows duck other
-            // apps' audio and switch Bluetooth headsets to their hands-free
-            // profile.  Capture is stopped again when tuning ends.
-            mDeviceModule->SetTuning(mTuningMode, mMute,
-                                     mVoiceEnabled ? captureCategory()
-                                                   : webrtc::AudioDeviceModule::AudioCategory::kMedia);
+            // (With voice disabled, captureCategory() is kMedia, and capture
+            // is stopped again when tuning ends.)
+            mDeviceModule->SetTuning(mTuningMode, mMute, captureCategory());
             if (!mTuningMode)
             {
                 // On the worker thread, so use setCaptureRunning rather than
@@ -1504,7 +1520,8 @@ void LLWebRTCImpl::freePeerConnection(LLWebRTCPeerConnectionInterface* peer_conn
                             {
                                 mDeviceModule->StopPlayout();
                             }
-                            if (!mVoiceEnabled)
+                            // (Unless tuning, which keeps measuring the mic.)
+                            if (!mVoiceEnabled && !mTuningMode)
                             {
                                 mDeviceModule->ForceStopRecording();
                             }
@@ -1523,8 +1540,8 @@ void LLWebRTCImpl::startPlayout()
     // Capture normally follows voice-enabled state (setVoiceEnabled), so it's
     // already running if voice is on. The exception is "stop capture while
     // muted", where it's held off until unmuted and audio is established.
-    // workerStartRecording() is gated on mVoiceEnabled, so this can't re-open
-    // the mic during voice-disable teardown.
+    // workerStartRecording() is gated on mVoiceEnabled (or tuning), so this
+    // can't re-open the mic during voice-disable teardown.
     if (mTerminating)
     {
         return;
