@@ -1138,6 +1138,12 @@ void MediaPluginCEF::keyEvent(dullahan::EKeyEvent key_event, LLSD native_key_dat
 
         // yes, we send native_virtual_key_win twice because native_virtual_key breaks it
         mCEFLib->nativeKeyboardEventSDL2(key_event, native_virtual_key, native_modifiers, keypad);
+
+        // Chromium uses the Enter character to submit focused form fields.
+        if (native_virtual_key == '\r' && key_event == dullahan::KE_KEY_DOWN)
+        {
+            mCEFLib->nativeKeyboardEventSDL2(dullahan::KE_KEY_CHAR, native_virtual_key, native_modifiers, keypad);
+        }
     }
 
 #endif // LL_LINUX
