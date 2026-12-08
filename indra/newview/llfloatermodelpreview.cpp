@@ -1037,10 +1037,28 @@ void LLFloaterModelPreview::onPhysicsStageExecute(LLUICtrl* ctrl, void* data)
             {
                 LLModel* mdl = sInstance->mModelPreview->mModel[LLModel::LOD_PHYSICS][i];
                 DecompRequest* request = new DecompRequest(stage, mdl);
+                if (!request->isValid())
+                {
+                    LL_WARNS() << "Skipping decomposition request for model with insufficient geometry." << LL_ENDL;
+                    delete request;
+                    continue;
+                }
                 sInstance->mCurRequest.insert(request);
                 gMeshRepo.mDecompThread->submitRequest(request);
             }
         }
+
+        if (sInstance->mCurRequest.empty())
+        {
+            // No valid requests were submitted
+            LL_WARNS() << "No valid decomposition requests for stage " << stage << "; nothing to do." << LL_ENDL;
+            if (sInstance->mModelPreview)
+            {
+                sInstance->mModelPreview->updateStatusMessages();
+            }
+            return;
+        }
+
         if (stage == "Analyze")
         {
             sInstance->setStatusMessage(sInstance->getString("decomposing"));
