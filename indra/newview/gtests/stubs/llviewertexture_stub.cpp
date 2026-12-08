@@ -1,10 +1,11 @@
 /**
  * @file llviewertexture_stub.cpp
- * @brief  stub class to allow unit testing
+ * @brief Unit-test stubs of the viewer's textures (llviewertexture.cpp, and
+ *        llrender's llgltexture.cpp), for the world map tests.
  *
  * $LicenseInfo:firstyear=2012&license=viewerlgpl$
  * Second Life Viewer Source Code
- * Copyright (C) 2011, Linden Research, Inc.
+ * Copyright (C) 2011-2026, Linden Research, Inc.
  *
  * This library is free software; you can redistribute it and/or
  * modify it under the terms of the GNU Lesser General Public
@@ -24,11 +25,42 @@
  * $/LicenseInfo$
  */
 
-#include "linden_common.h"
-#include "../llviewertexture.h"
-#include "../../llrender/llgltexture.h"
+// The world map and its mipmap only touch textures once they have one, and
+// the tests never give them one: making a texture needs the renderer.  So
+// every texture function they refer to fails the test if it's called.
 
-void LLViewerTexture::setBoostLevel(int level)
+#include "linden_common.h"
+
+#include "newview_stub.h"
+
+#include "llviewertexture.h"
+#include "llgltexture.h"
+
+void LLViewerTexture::setBoostLevel(S32)
 {
+    LL_UNIT_STUB("llviewertexture", "LLViewerTexture::setBoostLevel()");
 }
 
+void LLGLTexture::setBoostLevel(S32)
+{
+    LL_UNIT_STUB("llgltexture", "LLGLTexture::setBoostLevel()");
+}
+
+void LLGLTexture::setAddressMode(LLTexUnit::eTextureAddressMode)
+{
+    LL_UNIT_STUB("llgltexture", "LLGLTexture::setAddressMode()");
+}
+
+LLViewerFetchedTexture* LLViewerTextureManager::getFetchedTexture(const LLUUID&, FTType, bool, LLGLTexture::EBoostLevel, S8,
+                                                                  LLGLint, LLGLenum, LLHost)
+{
+    LL_UNIT_STUB("llviewertexture", "LLViewerTextureManager::getFetchedTexture()");
+    return nullptr;
+}
+
+LLViewerFetchedTexture* LLViewerTextureManager::getFetchedTextureFromUrl(const std::string&, FTType, bool, LLGLTexture::EBoostLevel,
+                                                                         S8, LLGLint, LLGLenum, const LLUUID&)
+{
+    LL_UNIT_STUB("llviewertexture", "LLViewerTextureManager::getFetchedTextureFromUrl()");
+    return nullptr;
+}
