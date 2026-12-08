@@ -314,8 +314,10 @@ LLScriptEditorWSServer::ptr_t LLScriptEditorWSServer::ensureServerRunning()
 
     if (server && !server->isRunning())
     {
-        // thread stopped/was joined
-        wsmgr.removeServer(DEFAULT_SERVER_NAME);
+        if (!wsmgr.removeServer(DEFAULT_SERVER_NAME))
+        {
+            return nullptr;
+        }
         server.reset();
     }
 
@@ -450,7 +452,7 @@ void LLScriptEditorWSServer::onStarted()
         });
 }
 
-void LLScriptEditorWSServer::onStopped()
+void LLScriptEditorWSServer::onStopped(bool was_accepting)
 {
     mLanguageChangeSignal.disconnect();
     mLastSyntaxId.setNull();
@@ -465,7 +467,7 @@ void LLScriptEditorWSServer::onStopped()
 
     LL_INFOS("ScriptEditorWS") << "Script editor WebSocket server stopped, all state cleaned up" << LL_ENDL;
 
-    if (!LLApp::isExiting())
+    if (was_accepting && !LLApp::isExiting())
     {
         LLNotificationsUtil::add("ExternalEditorServerStopped");
     }
