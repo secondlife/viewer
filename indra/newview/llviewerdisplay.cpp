@@ -51,6 +51,7 @@
 #include "llgltfmateriallist.h"
 #include "llhudmanager.h"
 #include "llimagepng.h"
+#include "lllocalcliprect.h"
 #include "llmachineid.h"
 #include "llmemory.h"
 #include "llparcel.h"
@@ -205,8 +206,13 @@ void display_startup()
 
     if (gViewerWindow)
     gViewerWindow->setup2DRender();
+
     if (gViewerWindow)
-    gViewerWindow->draw();
+    {
+        LLView::sDirtyRect = gViewerWindow->getWindowRectScaled();
+        gViewerWindow->draw();
+    }
+
     gGL.flush();
 
     LLVertexBuffer::unbind();
@@ -1804,11 +1810,39 @@ void render_ui_2d()
     }
 
 
-    if (LLPipeline::RenderUIBuffer && gPipeline.mUIScreen.isComplete())
+    bool use_ui_buffer = LLPipeline::RenderUIBuffer && !gSnapshot;
+
+    if (use_ui_buffer)
+    {
+        U32 window_width = gViewerWindow->getWindowWidthRaw();
+        U32 window_height = gViewerWindow->getWindowHeightRaw();
+        bool full_redraw = false;
+
+        if (!gPipeline.mUIScreen.isComplete())
+        {
+            gPipeline.mUIScreen.allocate(window_width, window_height, GL_RGBA);
+            full_redraw = true;
+        }
+        else if (gPipeline.mUIScreen.getWidth() != window_width || gPipeline.mUIScreen.getHeight() != window_height)
+        {
+            gPipeline.mUIScreen.resize(window_width, window_height);
+            full_redraw = true;
+        }
+
+        // Content changes never dirty a view, so the buffer is redrawn in full every frame.
+        full_redraw = true;
+
+        if (full_redraw)
+        {
+            LLView::sDirtyRect = gViewerWindow->getWindowRectScaled();
+            LLView::sIsRectDirty = true;
+        }
+    }
+
+    if (use_ui_buffer && gPipeline.mUIScreen.isComplete())
     {
         if (LLView::sIsRectDirty)
         {
-            LLView::sIsRectDirty = false;
             LLRect t_rect;
 
             gPipeline.mUIScreen.bindTarget();
@@ -1821,7 +1855,6 @@ void render_ui_2d()
                 LLView::sDirtyRect.mBottom -= pad;
                 LLView::sDirtyRect.mTop += pad;
 
-                LLGLEnable scissor(GL_SCISSOR_TEST);
                 static LLRect last_rect = LLView::sDirtyRect;
 
                 //union with last rect to avoid mouse poop
@@ -1831,14 +1864,10 @@ void render_ui_2d()
                 LLView::sDirtyRect = last_rect;
                 last_rect = t_rect;
 
-                last_rect.mLeft = LLRect::tCoordType(last_rect.mLeft / LLUI::getScaleFactor().mV[0]);
-                last_rect.mRight = LLRect::tCoordType(last_rect.mRight / LLUI::getScaleFactor().mV[0]);
-                last_rect.mTop = LLRect::tCoordType(last_rect.mTop / LLUI::getScaleFactor().mV[1]);
-                last_rect.mBottom = LLRect::tCoordType(last_rect.mBottom / LLUI::getScaleFactor().mV[1]);
+                LLScreenClipRect clip(LLView::sDirtyRect);
 
-                LLRect clip_rect(last_rect);
-
-                glClear(GL_COLOR_BUFFER_BIT);
+                glClearColor(0.f, 0.f, 0.f, 0.f);
+                gPipeline.mUIScreen.clear();
 
                 gViewerWindow->draw();
             }
@@ -1847,12 +1876,13 @@ void render_ui_2d()
             gGL.setColorMask(true, false);
 
             LLView::sDirtyRect = t_rect;
+            LLView::sIsRectDirty = false;
         }
 
         LLGLDisable cull(GL_CULL_FACE);
-        LLGLDisable blend(GL_BLEND);
-        S32 width = gViewerWindow->getWindowWidthScaled();
-        S32 height = gViewerWindow->getWindowHeightScaled();
+        LLGLBlendFunc blend_func(LLRender::BF_ONE, LLRender::BF_ONE_MINUS_SOURCE_ALPHA);
+        S32 width = gViewerWindow->getWindowWidthRaw();
+        S32 height = gViewerWindow->getWindowHeightRaw();
         gGL.getTexUnit(0)->bind(&gPipeline.mUIScreen);
         gUIProgram.bind();
         gGL.begin(LLRender::TRIANGLE_STRIP);
@@ -1866,6 +1896,7 @@ void render_ui_2d()
     }
     else
     {
+        LLView::sDirtyRect = gViewerWindow->getWindowRectScaled();
         gViewerWindow->draw();
     }
 

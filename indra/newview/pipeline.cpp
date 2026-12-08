@@ -907,14 +907,6 @@ bool LLPipeline::allocateScreenBufferInternal(U32 resX, U32 resY)
     {
         U32 post_color_fmt = gSavedSettings.getBOOL("RenderHighPrecisionPostProcess") ? GL_RGBA16F : GL_RGBA;
 
-        if (RenderUIBuffer)
-        {
-            if (!mUIScreen.allocate(resX, resY, GL_RGBA))
-            {
-                return false;
-            }
-        }
-
         if (RenderFSAAType > 0)
         {
             if (!mFXAAMap.allocate(resX, resY, post_color_fmt)) return false;
