@@ -750,6 +750,7 @@ bool LLInventoryFilter::isNonTextFilterActive() const
         || mFilterOps.mFilterTypes != mDefaultFilterOps.mFilterTypes
         || mFilterOps.mFilterLinks != mDefaultFilterOps.mFilterLinks
         || mFilterOps.mPermissions != mDefaultFilterOps.mPermissions
+        || mFilterOps.mFilterCreatorType != mDefaultFilterOps.mFilterCreatorType
         || mFilterOps.mMinDate != mDefaultFilterOps.mMinDate
         || mFilterOps.mMaxDate != mDefaultFilterOps.mMaxDate
         || mFilterOps.mHoursAgo != mDefaultFilterOps.mHoursAgo;
