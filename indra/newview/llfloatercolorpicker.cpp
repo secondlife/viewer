@@ -940,7 +940,7 @@ bool LLFloaterColorPicker::handleMouseDown ( S32 x, S32 y, MASK mask )
 
         U32 index = ( numPaletteRows - r - 1 ) * numPaletteColumns + c;
 
-        if ( index <= mPalette.size () )
+        if ( index < mPalette.size () )
         {
             LLColor4 selected = *mPalette [ index ];
 
