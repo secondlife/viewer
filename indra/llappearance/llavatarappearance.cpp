@@ -1280,7 +1280,7 @@ LLJoint *LLAvatarAppearance::getCharacterJoint( U32 num )
 //-----------------------------------------------------------------------------
 LLVector3 LLAvatarAppearance::getVolumePos(S32 joint_index, LLVector3& volume_offset)
 {
-    if (joint_index > mNumCollisionVolumes)
+    if (joint_index < 0 || joint_index >= mNumCollisionVolumes)
     {
         return LLVector3::zero;
     }
