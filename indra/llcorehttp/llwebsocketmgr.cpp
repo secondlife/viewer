@@ -38,6 +38,8 @@
 #include <websocketpp/client.hpp>
 #include <websocketpp/server.hpp>
 
+#include <boost/scope/scope_exit.hpp>
+
 #include <thread>
 #include <atomic>
 #include <chrono>
@@ -132,8 +134,11 @@ bool LLWebsocketMgr::removeServer(const std::string& name)
         LL_WARNS("WebSocket") << "No server found with name " << name << " to remove" << LL_ENDL;
         return false;
     }
-    if (it->second)
-        it->second->stop();
+    auto server = it->second;
+    if (server && !server->stop())
+    {
+        return false;
+    }
     mServers.erase(it);
     LL_INFOS("WebSocket") << "Removed WebSocket server: " << name << LL_ENDL;
     return true;
@@ -253,6 +258,7 @@ struct Server_impl
             LL_INFOS("WebSocket") << "Starting WebSocket server on port " << mPort
                                   << (mLocalOnly ? " (localhost only)" : " (all interfaces)") << LL_ENDL;
             mServer.start_accept();
+            mOwner->mWasAccepting = true;
 
             // Run controlled event loop with periodic stop flag checking
             while (!mOwner->mShouldStop && !mServer.stopped())
@@ -425,7 +431,7 @@ bool LLWebsocketMgr::WSServer::start()
 {
     LL_ERRS_IF(!mImpl, "WebSocket") << "WebSocket server " << mServerName << " implementation is null !" << LL_ENDL;
 
-    LLMutexLock lock(&mThreadMutex);
+    std::unique_lock lock(mThreadMutex);
 
     // Check if already running
     if (isRunning())
@@ -435,9 +441,12 @@ bool LLWebsocketMgr::WSServer::start()
     }
 
     // A failed worker is no longer running, but still needs to be joined.
-    stop();
+    if (!stop(lock))
+    {
+        return false;
+    }
 
-    // Reset the stop flag
+    mWasAccepting = false;
     mShouldStop = false;
     mRunning = true;
 
@@ -464,52 +473,55 @@ bool LLWebsocketMgr::WSServer::start()
     return true;
 }
 
-void LLWebsocketMgr::WSServer::stop()
+bool LLWebsocketMgr::WSServer::stop()
+{
+    std::unique_lock lock(mThreadMutex);
+    return stop(lock);
+}
+
+bool LLWebsocketMgr::WSServer::stop(std::unique_lock<LLMutex>& lock)
 {
     LL_ERRS_IF(!mImpl, "WebSocket") << "WebSocket server " << mServerName << " implementation is null !" << LL_ENDL;
 
+    if (mStopping)
     {
-        LLMutexLock lock(&mThreadMutex);
-
-        // Even a worker that exited on its own must be joined before reuse or destruction.
-        if (!mServerThread.joinable())
-        {
-            return;
-        }
-
-        LL_INFOS("WebSocket") << "Stopping WebSocket server: " << mServerName << LL_ENDL;
-
-        mShouldStop = true;
-
-        // Send close frames to all connected clients before stopping the ASIO loop
-        closeAllConnections(1001, "Server shutting down");
-
-        // Stop the websocket server (this will cause the controlled run loop to exit)
-        mImpl->stop();
-    } // Release the lock here
-
-    if (mServerThread.joinable())
-    {
-        // The I/O thread should exit promptly once mImpl->stop() returns. If
-        // it doesn't, something on that thread is blocked -- most likely a
-        // regression reintroducing a cross-thread wait. Warn instead of
-        // hanging silently; still join (detaching would use-after-free mImpl).
-        LLTimer wait_timer;
-        while (mRunning && wait_timer.getElapsedTimeF32() < SERVER_STOP_WARN_SECONDS)
-        {
-            ms_sleep(10);
-        }
-        if (mRunning)
-        {
-            LL_WARNS("WebSocket") << mServerName << ": I/O thread did not exit within "
-                << SERVER_STOP_WARN_SECONDS << "s; joining anyway. This indicates a "
-                << "thread-boundary regression." << LL_ENDL;
-        }
-
-        mServerThread.join();
-        LL_INFOS("WebSocket") << "WebSocket server thread joined for: " << mServerName << LL_ENDL;
+        return false;
     }
-    onStopped();
+    if (!mServerThread.joinable())
+    {
+        return true;
+    }
+
+    LL_INFOS("WebSocket") << "Stopping WebSocket server: " << mServerName << LL_ENDL;
+    mShouldStop = true;
+    closeAllConnections(1001, "Server shutting down");
+    mImpl->stop();
+
+    mStopping = true;
+    auto worker = std::move(mServerThread);
+    lock.unlock();
+    boost::scope::scope_exit finish([&] {
+        lock.lock();
+        mStopping = false;
+    });
+
+    // Warn about a blocked I/O thread, but still join because it uses mImpl.
+    LLTimer wait_timer;
+    while (mRunning && wait_timer.getElapsedTimeF32() < SERVER_STOP_WARN_SECONDS)
+    {
+        ms_sleep(10);
+    }
+    if (mRunning)
+    {
+        LL_WARNS("WebSocket") << mServerName << ": I/O thread did not exit within "
+            << SERVER_STOP_WARN_SECONDS << "s; joining anyway. This indicates a "
+            << "thread-boundary regression." << LL_ENDL;
+    }
+    worker.join();
+    LL_INFOS("WebSocket") << "WebSocket server thread joined for: " << mServerName << LL_ENDL;
+
+    onStopped(mWasAccepting);
+    return true;
 }
 
 bool LLWebsocketMgr::WSServer::isRunning() const

@@ -181,9 +181,12 @@ namespace
         std::atomic<int> mClosedCount{ 0 };
         int mStoppedCount{ 0 };
 
-        void onStopped() override
+        int mAcceptingStopCount{ 0 };
+
+        void onStopped(bool was_accepting) override
         {
             ++mStoppedCount;
+            mAcceptingStopCount += was_accepting;
         }
 
         // Empty where the base policy (reject any Origin) should apply;
@@ -468,6 +471,7 @@ namespace tut
         ensure("worker exited again", waitUntil([&]() { return !server->isRunning(); }));
         ensure("removed", manager.removeServer(mName));
         ensure_equals("removal cleaned up the failed worker", server->mStoppedCount, 3);
+        ensure_equals("no failed worker reached acceptance", server->mAcceptingStopCount, 0);
         server.reset();
     }
 }
