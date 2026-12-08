@@ -624,7 +624,7 @@ LLQuaternion lerp(F32 t, const LLQuaternion &q)
     r.mQ[VX] = t * q.mQ[VX];
     r.mQ[VY] = t * q.mQ[VY];
     r.mQ[VZ] = t * q.mQ[VZ];
-    r.mQ[VW] = t * (q.mQ[VZ] - 1.f) + 1.f;
+    r.mQ[VW] = t * (q.mQ[VW] - 1.f) + 1.f;
     r.normalize();
     return r;
 }
