@@ -3372,7 +3372,7 @@ bool LLPanelEstateAccess::postBuild()
     if (group_name_list)
     {
         group_name_list->setCommitOnSelectionChange(true);
-        group_name_list->setMaxItemCount(ESTATE_MAX_ACCESS_IDS);
+        group_name_list->setMaxItemCount(ESTATE_MAX_GROUP_IDS);
     }
 
     getChild<LLUICtrl>("allowed_group_search_input")->setCommitCallback(boost::bind(&LLPanelEstateAccess::onAllowedGroupsSearchEdit, this, _2));
@@ -3482,10 +3482,10 @@ void LLPanelEstateAccess::onClickAddAllowedGroup()
 {
     LLCtrlListInterface *list = childGetListInterface("allowed_group_name_list");
     if (!list) return;
-    if (list->getItemCount() >= ESTATE_MAX_ACCESS_IDS)
+    if (list->getItemCount() >= ESTATE_MAX_GROUP_IDS)
     {
         LLSD args;
-        args["MAX_GROUPS"] = llformat("%d", ESTATE_MAX_ACCESS_IDS);
+        args["MAX_GROUPS"] = llformat("%d", ESTATE_MAX_GROUP_IDS);
         LLNotificationsUtil::add("MaxAllowedGroupsOnRegion", args);
         return;
     }
