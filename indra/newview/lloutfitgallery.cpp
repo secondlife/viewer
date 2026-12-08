@@ -55,13 +55,10 @@
 
 static LLPanelInjector<LLOutfitGallery> t_outfit_gallery("outfit_gallery");
 
-// The maximum resolution at which to load the outfit photo. If the given
-// texture has a higher resolution, tell the texture streaming system to
-// only load the resolution needed. An in-world object may request to load
-// the texture at a higher resolution, but that won't affect textures
-// loaded with LLViewerTexture::FETCHED_TEXTURE. (see
-// LLOutfitGalleryItem::setImageAssetId and also
-// LLViewerTexture::LOD_TEXTURE)
+// The maximum resolution at which to load the outfit photo. BOOST_THUMBNAIL
+// isolates outfit thumbnails in TEX_LIST_SCALE from in-world TEX_LIST_STANDARD
+// textures, and setKnownDrawSize() caps the requested resolution to 256x256
+// instead of downloading full discard-0 textures.
 #define MAX_OUTFIT_PHOTO_LOAD_WIDTH 256
 #define MAX_OUTFIT_PHOTO_LOAD_HEIGHT 256
 
@@ -1211,9 +1208,11 @@ bool LLOutfitGalleryItem::openOutfitsContent()
 
 bool LLOutfitGalleryItem::setImageAssetId(LLUUID image_asset_id)
 {
-    LLPointer<LLViewerFetchedTexture> texture = LLViewerTextureManager::getFetchedTexture(image_asset_id, FTT_DEFAULT, MIPMAP_YES, LLGLTexture::BOOST_NONE, LLViewerTexture::FETCHED_TEXTURE);
+    LLPointer<LLViewerFetchedTexture> texture = LLViewerTextureManager::getFetchedTexture(
+        image_asset_id, FTT_DEFAULT, MIPMAP_YES, LLGLTexture::BOOST_THUMBNAIL, LLViewerTexture::FETCHED_TEXTURE);
     if (texture)
     {
+        texture->setKnownDrawSize(MAX_OUTFIT_PHOTO_LOAD_WIDTH, MAX_OUTFIT_PHOTO_LOAD_HEIGHT);
         mImageAssetId = image_asset_id;
         mTexturep = texture;
         // *TODO: There was previously logic which attempted to toggle
