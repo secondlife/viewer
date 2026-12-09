@@ -2504,17 +2504,17 @@ if (LL_TESTS)
   #set(TEST_DEBUG on)
   LL_ADD_INTEGRATION_TEST(cppfeatures
     ""
-    "${test_libs}"
+    "${viewer_unit_test_LIBRARIES}"
   )
 
   LL_ADD_INTEGRATION_TEST(llsechandler_basic
     llsechandler_basic.cpp
-    "${test_libs}"
+    "${viewer_unit_test_LIBRARIES}"
   )
 
   LL_ADD_INTEGRATION_TEST(llsecapi
     llsecapi.cpp
-    "${test_libs}"
+    "${viewer_unit_test_LIBRARIES}"
   )
 
   set(llslurl_test_sources
@@ -2524,7 +2524,7 @@ if (LL_TESTS)
 
   LL_ADD_INTEGRATION_TEST(llslurl
     "${llslurl_test_sources}"
-    "${test_libs}"
+    "${viewer_unit_test_LIBRARIES}"
   )
 
   set(llviewercontrollistener_test_sources
@@ -2537,20 +2537,20 @@ if (LL_TESTS)
 
   LL_ADD_INTEGRATION_TEST(llviewercontrollistener
     "${llviewercontrollistener_test_sources}"
-    "${test_libs}"
+    "${viewer_unit_test_LIBRARIES}"
   )
 
   LL_ADD_INTEGRATION_TEST(llviewernetwork
     llviewernetwork.cpp
-    "${test_libs}"
+    "${viewer_unit_test_LIBRARIES}"
   )
 
   LL_ADD_INTEGRATION_TEST(llviewerassetstats
     llviewerassetstats.cpp
-    "${test_libs}"
+    "${viewer_unit_test_LIBRARIES}"
   )
 
-  LL_ADD_INTEGRATION_TEST(llhttpretrypolicy "llhttpretrypolicy.cpp" "${test_libs}")
+  LL_ADD_INTEGRATION_TEST(llhttpretrypolicy "llhttpretrypolicy.cpp" "${viewer_unit_test_LIBRARIES}")
 
   set(lltextureinfo_test_sources
     lltextureinfo.cpp
@@ -2559,8 +2559,8 @@ if (LL_TESTS)
     ../llxml/llxmlparser.cpp
     ../llcommon/commoncontrol.cpp
   )
-  LL_ADD_INTEGRATION_TEST(lltextureinfo "${lltextureinfo_test_sources}" "${test_libs}")
-  #LL_ADD_INTEGRATION_TEST(lltextureinfodetails "" "${test_libs}") test cases currently empty
+  LL_ADD_INTEGRATION_TEST(lltextureinfo "${lltextureinfo_test_sources}" "${viewer_unit_test_LIBRARIES}")
+  #LL_ADD_INTEGRATION_TEST(lltextureinfodetails "" "${viewer_unit_test_LIBRARIES}") test cases currently empty
 
   # GoogleTest suites for llvoicewebrtc.cpp.  The file is compiled as is,
   # against stubs for the rest of the viewer (gtests/llvoicewebrtc_stubs.cpp)
