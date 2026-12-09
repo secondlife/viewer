@@ -3337,21 +3337,6 @@ void LLViewerMediaImpl::navigateInternal(bool should_log)
         setNavState(MEDIANAVSTATE_NONE);
     }
 
-    // If the caller has specified a non-empty MIME type, look that up in our MIME types list.
-    // If we have a plugin for that MIME type, use that instead of attempting auto-discovery.
-    // This helps in supporting legacy media content where the server the media resides on returns a bogus MIME type
-    // but the parcel owner has correctly set the MIME type in the parcel media settings.
-
-    if(!mMimeType.empty() && (mMimeType != LLMIMETypes::getDefaultMimeType()))
-    {
-        std::string plugin_basename = LLMIMETypes::implType(mMimeType);
-        if(!plugin_basename.empty())
-        {
-            // We have a plugin for this mime type
-            mNavigateRediscoverType = false;
-        }
-    }
-
     if(mNavigateRediscoverType)
     {
 
@@ -4420,10 +4405,6 @@ void LLViewerMediaImpl::updateEmbeddedBrowserEvents()
         mMediaSourceFailed = true;
         resetPreviousMediaState();
         {
-            // Not LLMIMETypes::implType(mCurrentMimeType) here -- that maps to
-            // "media_plugin_cef", which names the legacy plugin backend's DLL and
-            // is actively wrong for this backend: there's no such plugin process
-            // behind an embedded-browser failure, just a dead cefshm_producer.
             LLSD args;
             args["REASON"] = "Media Provider failed";
             LLNotificationsUtil::add("EmbeddedBrowserFailed", args);
