@@ -42,6 +42,11 @@
 #include "llevents.h"
 #include "llnotificationsutil.h"
 #include "lltrans.h"
+#include "workqueue.h"
+
+#include <functional>
+#include <map>
+#include <set>
 
 #if defined(LL_WINDOWS)
 #pragma warning(disable: 4355)      // using 'this' in base-class ctor initializer expr
@@ -73,6 +78,7 @@ std::string LLStartUp::getUserId() { return ""; };
 static std::string gLoginURI;
 static LLSD gLoginCreds;
 static bool gDisconnectCalled = false;
+static int gConnectCount = 0;
 
 #include "../llviewerwindow.h"
 void LLViewerWindow::setShowProgress(bool show) {}
@@ -85,9 +91,23 @@ std::string LLTrans::getString(std::string_view xml_desc, const LLStringUtil::fo
     return std::string("test_trans");
 }
 
+// Strings the stubbed LLTrans knows, by name. findString() fails for any other name, so
+// tests can exercise the fallback for a message_id this viewer doesn't have.
+static std::map<std::string, std::string, std::less<>> gKnownStrings;
+
 bool LLTrans::findString(std::string& result, std::string_view xml_desc, const LLSD& args)
 {
-    result = "test_trans";
+    auto found = gKnownStrings.find(xml_desc);
+    if (found == gKnownStrings.end())
+    {
+        return false;
+    }
+    result = found->second;
+    // substitute [KEY] from args, so tests can see message_args were passed through
+    for (LLSD::map_const_iterator it = args.beginMap(); it != args.endMap(); ++it)
+    {
+        LLStringUtil::replaceString(result, "[" + it->first + "]", it->second.asString());
+    }
     return true;
 }
 
@@ -101,6 +121,7 @@ void LLLogin::connect(const std::string& uri, const LLSD& credentials)
 {
     gLoginURI = uri;
     gLoginCreds = credentials;
+    ++gConnectCount;
 }
 
 void LLLogin::disconnect()
@@ -126,11 +147,21 @@ void LLCredential::authenticatorType(std::string &idType)
 {
 }
 
+// The last notification shown through LLNotificationsUtil, and how many have been shown.
+static std::string gNotifyName;
+static LLSD gNotifyArgs;
+static std::function<void (const LLSD&, const LLSD&)> gNotifyFunctor;
+static int gNotifyCount = 0;
+
 LLNotificationPtr LLNotificationsUtil::add(const std::string& name,
                                            const LLSD& substitutions,
                                            const LLSD& payload,
                                            std::function<void (const LLSD&, const LLSD&)> functor)
 {
+    gNotifyName = name;
+    gNotifyArgs = substitutions;
+    gNotifyFunctor = functor;
+    ++gNotifyCount;
     return LLNotificationPtr((LLNotification*)NULL);
 }
 
@@ -206,7 +237,9 @@ LLControlGroup::LLControlGroup(const std::string& name) :
     LLInstanceTracker<LLControlGroup, std::string>(name){}
 LLControlGroup::~LLControlGroup() {}
 void LLControlGroup::setBOOL(std::string_view name, bool val) {}
-bool LLControlGroup::getBOOL(std::string_view name) { return false; }
+// settings whose getBOOL() returns true; every other one is false
+static std::set<std::string, std::less<>> gTrueSettings;
+bool LLControlGroup::getBOOL(std::string_view name) { return gTrueSettings.find(name) != gTrueSettings.end(); }
 F32 LLControlGroup::getF32(std::string_view name) { return 0.0f; }
 U32 LLControlGroup::saveToFile(const std::string& filename, bool nondefault_only) { return 1; }
 void LLControlGroup::setString(std::string_view name, const std::string& val) {}
@@ -339,12 +372,23 @@ namespace tut
 {
     struct lllogininstance_data
     {
-        lllogininstance_data() : logininstance(LLLoginInstance::getInstance())
+        lllogininstance_data() :
+            logininstance(LLLoginInstance::getInstance()),
+            // LLLoginInstance posts the MFA prompt to the main loop; runMainLoop() runs it
+            mainloop("mainloop")
         {
             // Global initialization
             gLoginURI.clear();
             gLoginCreds.clear();
             gDisconnectCalled = false;
+            gConnectCount = 0;
+
+            gNotifyName.clear();
+            gNotifyArgs.clear();
+            gNotifyFunctor = nullptr;
+            gNotifyCount = 0;
+            gKnownStrings.clear();
+            gTrueSettings.clear();
 
             gTOSType = ""; // Set to invalid value.
             gTOSReplyPump = 0; // clear the callback.
@@ -383,6 +427,63 @@ namespace tut
         LLPointer<LLCredential> agentCredential;
         LLPointer<LLCredential> accountCredential;
         MockNotifications notifications;
+        LL::WorkQueue mainloop;
+
+        void runMainLoop()
+        {
+            mainloop.runPending();
+        }
+
+        // Post a login failure asking for an MFA code. An empty method leaves mfa_method out,
+        // as a login that predates email MFA does.
+        void postMFAChallenge(const std::string& method,
+                              const std::string& message_id,
+                              const std::string& message = std::string(),
+                              const LLSD& message_args = LLSD())
+        {
+            LLSD response;
+            response["state"] = "offline";
+            response["change"] = "fail.login";
+            response["progress"] = 0.0;
+            response["transfer_rate"] = 7;
+            response["data"]["reason"] = "mfa_challenge";
+            response["data"]["message_id"] = message_id;
+            if (!message.empty())
+            {
+                response["data"]["message"] = message;
+            }
+            if (message_args.isDefined())
+            {
+                response["data"]["message_args"] = message_args;
+            }
+            if (!method.empty())
+            {
+                response["data"]["mfa_method"] = method;
+            }
+            gTestPump.post(response);
+            runMainLoop();
+        }
+
+        // Post a login failure asking the resident to accept the terms of service.
+        void postTOSFailure()
+        {
+            LLSD response;
+            response["state"] = "offline";
+            response["change"] = "fail.login";
+            response["progress"] = 0.0;
+            response["transfer_rate"] = 7;
+            response["data"]["reason"] = "tos";
+            gTestPump.post(response);
+        }
+
+        // Answer the MFA prompt as if the resident clicked one of its buttons.
+        void answerMFAPrompt(const std::string& button, const std::string& token = std::string())
+        {
+            LLSD response;
+            response[button] = true;
+            response["token"] = token;
+            gNotifyFunctor(LLSD(), response);
+        }
     };
 
     typedef test_group<lllogininstance_data> lllogininstance_group;
@@ -490,5 +591,151 @@ namespace tut
         ensure("TOS auth failure", logininstance->authFailure());
         logininstance->connect(test_uri, agentCredential);
         ensure_equals("Default for agree to tos", gLoginCreds["params"]["read_critical"].asBoolean(), false);
+    }
+
+    template<> template<>
+    void lllogininstance_object::test<3>()
+    {
+        set_test_name("Login request advertises the MFA methods the viewer supports");
+
+        logininstance->connect(agentCredential);
+        ensure_equals("mfa_methods", gLoginCreds["params"]["mfa_methods"].asString(), "totp,email");
+        ensure_equals("no token on first attempt", gLoginCreds["params"]["token"].asString(), "");
+    }
+
+    template<> template<>
+    void lllogininstance_object::test<4>()
+    {
+        set_test_name("Email MFA challenge shows the emailed-code prompt with localized text");
+
+        gKnownStrings["MFAEmailCodeSent"] = "Code sent to [EMAIL]";
+
+        logininstance->connect(agentCredential);
+        postMFAChallenge("email", "MFAEmailCodeSent", "server text", llsd::map("EMAIL", "r***@example.com"));
+
+        ensure_equals("prompt shown", gNotifyCount, 1);
+        ensure_equals("email prompt", gNotifyName, "PromptMFATokenEmail");
+        ensure_equals("localized text with args", gNotifyArgs["MESSAGE"].asString(), "Code sent to r***@example.com");
+        ensure("attempt still in progress", !logininstance->authFailure() && !logininstance->authSuccess());
+
+        // with RememberUser, the prompt that offers to remember this computer
+        gTrueSettings.insert("RememberUser");
+        logininstance->connect(agentCredential);
+        postMFAChallenge("email", "MFAEmailCodeSent");
+        ensure_equals("email prompt with save", gNotifyName, "PromptMFATokenEmailWithSave");
+    }
+
+    template<> template<>
+    void lllogininstance_object::test<5>()
+    {
+        set_test_name("MFA challenge without mfa_method shows the authenticator-app prompt");
+
+        logininstance->connect(agentCredential);
+        postMFAChallenge("", "LoginFailedAuthenticationMFARequired");
+        ensure_equals("totp prompt", gNotifyName, "PromptMFAToken");
+
+        logininstance->connect(agentCredential);
+        postMFAChallenge("totp", "LoginFailedAuthenticationMFARequired");
+        ensure_equals("explicit totp prompt", gNotifyName, "PromptMFAToken");
+
+        gTrueSettings.insert("RememberUser");
+        logininstance->connect(agentCredential);
+        postMFAChallenge("", "LoginFailedAuthenticationMFARequired");
+        ensure_equals("totp prompt with save", gNotifyName, "PromptMFATokenWithSave");
+    }
+
+    template<> template<>
+    void lllogininstance_object::test<6>()
+    {
+        set_test_name("MFA prompt text falls back to login's message, then to the default");
+
+        // message_id this viewer doesn't know: use the text login sent
+        logininstance->connect(agentCredential);
+        postMFAChallenge("email", "SomeNewerMessageId", "Text from login");
+        ensure_equals("login's message", gNotifyArgs["MESSAGE"].asString(), "Text from login");
+
+        // no usable message_id and no message: the generic MFA string
+        logininstance->connect(agentCredential);
+        postMFAChallenge("email", "");
+        ensure_equals("default text", gNotifyArgs["MESSAGE"].asString(), "test_trans");
+    }
+
+    template<> template<>
+    void lllogininstance_object::test<7>()
+    {
+        set_test_name("Email MFA prompt buttons: resend, continue and cancel");
+
+        logininstance->connect(agentCredential);
+        postMFAChallenge("email", "MFAEmailCodeSent");
+        ensure_equals("one connect so far", gConnectCount, 1);
+
+        // Resend code: log in again with no token, so login emails a new code
+        answerMFAPrompt("resend", "123456");
+        ensure_equals("resend reconnects", gConnectCount, 2);
+        ensure_equals("resend sends no token", gLoginCreds["params"]["token"].asString(), "");
+        ensure("attempt still in progress after resend", !logininstance->authFailure() && !logininstance->authSuccess());
+
+        // login comes back with the prompt again; Continue submits the code, whitespace stripped
+        postMFAChallenge("email", "MFAEmailCodeSent");
+        answerMFAPrompt("continue", " 123 456\n");
+        ensure_equals("continue reconnects", gConnectCount, 3);
+        ensure_equals("token submitted", gLoginCreds["params"]["token"].asString(), "123456");
+
+        // a wrong code brings the prompt back; Cancel ends the attempt
+        postMFAChallenge("email", "MFAEmailCodeWrong");
+        ensure_equals("email prompt again", gNotifyName, "PromptMFATokenEmail");
+        answerMFAPrompt("cancel");
+        ensure_equals("cancel does not reconnect", gConnectCount, 3);
+        ensure("cancel fails the attempt", logininstance->authFailure());
+    }
+
+    template<> template<>
+    void lllogininstance_object::test<8>()
+    {
+        set_test_name("TOS during email MFA requests a fresh code instead of reprompting");
+
+        logininstance->connect(agentCredential);
+        postMFAChallenge("email", "MFAEmailCodeSent");
+        answerMFAPrompt("continue", "123456");
+        ensure_equals("token submitted", gLoginCreds["params"]["token"].asString(), "123456");
+
+        const int prompts = gNotifyCount;
+        const int connects = gConnectCount;
+
+        postTOSFailure();
+        ensure("TOS callback given", gTOSReplyPump != 0);
+        gTOSReplyPump->post(true);
+        runMainLoop();
+
+        ensure_equals("no prompt for the spent code", gNotifyCount, prompts);
+        ensure_equals("reconnected", gConnectCount, connects + 1);
+        ensure_equals("spent code not resent", gLoginCreds["params"]["token"].asString(), "");
+        ensure("agreed to TOS", gLoginCreds["params"]["agree_to_tos"].asBoolean());
+    }
+
+    template<> template<>
+    void lllogininstance_object::test<9>()
+    {
+        set_test_name("TOS during authenticator-app MFA prompts for a new code");
+
+        logininstance->connect(agentCredential);
+        postMFAChallenge("totp", "LoginFailedAuthenticationMFARequired");
+        answerMFAPrompt("continue", "654321");
+
+        const int prompts = gNotifyCount;
+        const int connects = gConnectCount;
+
+        postTOSFailure();
+        ensure("TOS callback given", gTOSReplyPump != 0);
+        gTOSReplyPump->post(true);
+        runMainLoop();
+
+        ensure_equals("prompted again", gNotifyCount, prompts + 1);
+        ensure_equals("authenticator prompt", gNotifyName, "PromptMFAToken");
+        ensure_equals("no reconnect until a code is entered", gConnectCount, connects);
+
+        answerMFAPrompt("continue", "111222");
+        ensure_equals("reconnected with the new code", gLoginCreds["params"]["token"].asString(), "111222");
+        ensure("agreed to TOS", gLoginCreds["params"]["agree_to_tos"].asBoolean());
     }
 }
