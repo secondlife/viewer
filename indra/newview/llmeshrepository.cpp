@@ -5611,6 +5611,11 @@ S32 LLPhysicsDecomp::llcdCallback(const char* status, S32 p1, S32 p2)
 
 void LLPhysicsDecomp::setMeshData(LLCDMeshData& mesh, bool vertex_based)
 {
+    if (mCurRequest->mPositions.empty() || (!vertex_based && mCurRequest->mIndices.empty()))
+    {
+        LL_WARNS(LOG_MESH) << "Aborted attempt to set mesh data with empty positions or indices." << LL_ENDL;
+        return;
+    }
     mesh.mVertexBase = mCurRequest->mPositions[0].mV;
     mesh.mVertexStrideBytes = 12;
     mesh.mNumVertices = static_cast<int>(mCurRequest->mPositions.size());
@@ -5644,9 +5649,27 @@ void LLPhysicsDecomp::doDecomposition()
     LLCDMeshData mesh;
     S32 stage = mStageID[mCurRequest->mStage];
 
-    if (LLConvexDecomposition::getInstance() == NULL)
+    LLConvexDecomposition* decomp = LLConvexDecomposition::getInstance();
+    if (decomp == nullptr)
     {
         // stub library. do nothing.
+        return;
+    }
+
+    if (LLApp::isExiting())
+    {
+        return;
+    }
+
+    if (!mCurRequest->isValid())
+    {
+        LL_WARNS(LOG_MESH) << "Decomposition request is not valid: " << stage << "." << LL_ENDL;
+        LLMutexLock lock(mMutex);
+        mCurRequest->mHull.clear();
+        mCurRequest->mHullMesh.clear();
+        mCurRequest->setStatusMessage("FAIL");
+        mCompletedQ.push(mCurRequest);
+        mCurRequest = NULL;
         return;
     }
 
@@ -5663,7 +5686,7 @@ void LLPhysicsDecomp::doDecomposition()
     static S32 param_count = 0;
     if (!params)
     {
-        param_count = LLConvexDecomposition::getInstance()->getParameters(&params);
+        param_count = decomp->getParameters(&params);
     }
 
     for (S32 i = 0; i < param_count; ++i)
@@ -5688,25 +5711,27 @@ void LLPhysicsDecomp::doDecomposition()
 
         if (param->mType == LLCDParam::LLCD_FLOAT)
         {
-            ret = LLConvexDecomposition::getInstance()->setParam(param->mName, (F32) value.asReal());
+            ret = decomp->setParam(param->mName, (F32) value.asReal());
         }
         else if (param->mType == LLCDParam::LLCD_INTEGER ||
             param->mType == LLCDParam::LLCD_ENUM)
         {
-            ret = LLConvexDecomposition::getInstance()->setParam(param->mName, value.asInteger());
+            ret = decomp->setParam(param->mName, value.asInteger());
         }
         else if (param->mType == LLCDParam::LLCD_BOOLEAN)
         {
-            ret = LLConvexDecomposition::getInstance()->setParam(param->mName, value.asBoolean());
+            ret = decomp->setParam(param->mName, value.asBoolean());
         }
+    }
+
+    if (LLApp::isExiting())
+    {
+        return;
     }
 
     mCurRequest->setStatusMessage("Executing.");
 
-    if (LLConvexDecomposition::getInstance() != NULL)
-    {
-        ret = LLConvexDecomposition::getInstance()->executeStage(stage);
-    }
+    ret = decomp->executeStage(stage);
 
     if (ret)
     {
@@ -5725,11 +5750,7 @@ void LLPhysicsDecomp::doDecomposition()
     {
         mCurRequest->setStatusMessage("Reading results");
 
-        S32 num_hulls =0;
-        if (LLConvexDecomposition::getInstance() != NULL)
-        {
-            num_hulls = LLConvexDecomposition::getInstance()->getNumHullsFromStage(stage);
-        }
+        S32 num_hulls = decomp->getNumHullsFromStage(stage);
 
         {
             LLMutexLock lock(mMutex);
@@ -5742,6 +5763,11 @@ void LLPhysicsDecomp::doDecomposition()
 
         for (S32 i = 0; i < num_hulls; ++i)
         {
+            if (LLApp::isExiting())
+            {
+                return;
+            }
+
             std::vector<LLVector3> p;
             LLCDHull hull;
             // if LLConvexDecomposition is a stub, num_hulls should have been set to 0 above, and we should not reach this code
