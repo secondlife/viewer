@@ -6633,8 +6633,8 @@ void LLAppViewer::handleLoginComplete()
         gDebugInfo["MainloopTimeoutState"] = LLAppViewer::instance()->mMainloopTimeout->getState();
     }
 
-    // Start only after login has established the per-account storage and region capability context.
-    LLChatServiceHistory::start();
+    // Wake history sync now that the region and mute list have been requested.
+    LLChatServiceHistory::regionChanged();
     mOnLoginCompleted();
 
     writeDebugInfo();

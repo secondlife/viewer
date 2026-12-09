@@ -34,6 +34,7 @@
 #include "llmutelist.h"
 #include "llnotificationsutil.h"
 #include "llsdserialize.h"
+#include "llstartup.h"
 #include "lltimer.h"
 #include "llviewercontrol.h"
 #include "llviewerregion.h"
@@ -583,6 +584,7 @@ bool readStateFile(const std::string& path, StateResult& state)
 
 StateResult loadState(const std::string& path)
 {
+    LLMutexLock lock(&sStorageMutex);
     // A valid canonical state is authoritative. Any ambiguous canonical/temporary
     // combination fails closed until deletion recovery publishes a new state.
     StateResult result;
@@ -1953,13 +1955,8 @@ void manager(U32 epoch)
         }
         if (sRuntime.state_safety == STATE_UNKNOWN)
         {
-            // Load privacy state before archives, views, or network work become eligible.
-            const std::string state_path = sRuntime.account_chat_dir + STATE_NAME;
-            const StateResult state = runStorage(epoch, [state_path]()
-            {
-                LLMutexLock lock(&sStorageMutex);
-                return loadState(state_path);
-            });
+            // Resolve local history before startup can accept live chat.
+            const StateResult state = loadState(sRuntime.account_chat_dir + STATE_NAME);
             sRuntime.state_safety = state.safety;
             sRuntime.deleted_before_ticks = state.boundary;
             sRuntime.cleanup_pending = state.cleanup_pending;
@@ -1971,6 +1968,11 @@ void manager(U32 epoch)
                     LLFloaterIMSessionTab::processChatHistoryStyleUpdate(true);
                 }
             });
+            // Login completion wakes the manager for deletion recovery and archive sync.
+            while (LLStartUp::getStartupState() < STATE_STARTED)
+            {
+                waitForWake(LIST_INTERVAL, epoch);
+            }
             if (state.safety == STATE_SAFE && state.cleanup_pending)
             {
                 sRuntime.delete_active = true;

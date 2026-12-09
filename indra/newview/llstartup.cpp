@@ -118,6 +118,7 @@
 #include "llexperiencecache.h"
 #include "lllandmark.h"
 #include "llcachename.h"
+#include "llchatservicehistory.h"
 #include "lldir.h"
 #include "lldonotdisturbnotificationstorage.h"
 #include "llerrorcontrol.h"
@@ -125,6 +126,7 @@
 #include "llfocusmgr.h"
 #include "llfloatergridstatus.h"
 #include "llfloaterimsession.h"
+#include "llfloaterimsessiontab.h"
 #include "lllocationhistory.h"
 #include "llgltfmateriallist.h"
 #include "llimageworker.h"
@@ -1685,6 +1687,8 @@ bool idle_startup()
         do_startup_frame();
 
         LLStartUp::initNameCache();
+        // Restore scrollback before the simulator can deliver this login's chat.
+        LLChatServiceHistory::start();
         do_startup_frame();
 
         // update the voice settings *after* gCacheName initialization
@@ -3354,6 +3358,7 @@ void LLStartUp::postStartupState()
 
 void reset_login()
 {
+    LLChatServiceHistory::stop();
     gAgentWearables.cleanup();
     gAgentCamera.cleanup();
     gAgent.cleanup();
@@ -3382,6 +3387,8 @@ void reset_login()
 
     if (LLStartUp::getStartupState() > STATE_WORLD_INIT && gViewerWindow)
     {
+        // A retry can reuse these chat windows for a different account.
+        LLFloaterIMSessionTab::processChatHistoryStyleUpdate(true);
         gViewerWindow->resetStatusBarContainer();
     }
     LLStartUp::setStartupState( STATE_BROWSER_INIT );
