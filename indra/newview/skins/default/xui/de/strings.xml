@@ -65,6 +65,7 @@ Bandbreite: [NET_BANDWITH] kbit/s
 LOD-Faktor: [LOD_FACTOR]
 Darstellungsqualität: [RENDER_QUALITY]
 Texturspeicher: [TEXTURE_MEMORY] MB
+Festplatten-Cache: [DISK_CACHE_INFO]
 	</string>
 	<string name="AboutOSXHiDPI">
 		HiDPI-Anzeigemodus: [HIDPI]
@@ -4504,9 +4505,6 @@ Falls diese Meldung weiterhin angezeigt wird, wenden Sie sich bitte an [SUPPORT_
 	</string>
 	<string name="IM_moderated_chat_label">
 		(Moderiert: Stimmen in der Standardeinstellung stummgeschaltet)
-	</string>
-	<string name="IM_unavailable_text_label">
-		Für diese Verbindung ist kein Text-Chat verfügbar.
 	</string>
 	<string name="IM_muted_text_label">
 		Ihr Text-Chat wurde von einem Gruppenmoderator deaktiviert.

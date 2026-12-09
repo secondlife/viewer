@@ -727,7 +727,7 @@ void LLViewerMedia::updateMedia(void *dummy_arg)
                 // Hard limit on the number of instances that will be loaded at one time
                 new_priority = LLPluginClassMedia::PRIORITY_UNLOADED;
             }
-            else if(!pimpl->getVisible())
+            else if(!pimpl->getVisible() && !pimpl->getBackgroundLoading())
             {
                 new_priority = LLPluginClassMedia::PRIORITY_HIDDEN;
             }

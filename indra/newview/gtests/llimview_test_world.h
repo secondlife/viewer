@@ -50,6 +50,7 @@
 #include <vector>
 
 class LLIMSpeakerMgr;
+class LLViewerRegion;
 
 namespace llimview_test
 {
@@ -74,16 +75,19 @@ struct Notification
     std::function<void(const LLSD&, const LLSD&)> mFunctor;
 };
 
+struct HttpPost
+{
+    std::string mUrl;
+    LLSD        mBody;
+};
+
 // An LLVoiceChannel created by llimview.cpp, and what was done to it.
 struct VoiceChannelRecord
 {
     LLVoiceChannel*                  mChannel{ nullptr }; // null once destroyed
-    bool                             mIsP2PChannel{ false }; // an LLVoiceChannelP2P
-    bool                             mGroupIsP2P{ false };   // LLVoiceChannelGroup's is_p2p
+    bool                             mGroupIsP2P{ false }; // LLVoiceChannelGroup's is_p2p
     LLUUID                           mSessionID;
     std::string                      mName;
-    LLUUID                           mOtherUserID;
-    LLVoiceP2POutgoingCallInterface* mOutgoingCallInterface{ nullptr };
     int                              mActivations{ 0 };
     int                              mDeactivations{ 0 };
     int                              mChannelInfoResets{ 0 };
@@ -120,6 +124,8 @@ public:
     std::map<LLUUID, std::string> mGroups;                    // group id -> name
     bool                       mDoNotDisturb{ false };
     bool                       mGodlike{ false };
+    LLViewerRegion*            mAgentRegion{ nullptr };
+    std::map<std::string, std::string> mCapabilities;
 
     //------------------------------------------------------------------
     // Friends (LLAvatarTracker), and the mute list.
@@ -135,15 +141,6 @@ public:
     // Voice: what LLVoiceClient answers, and the channels created.
     bool                             mVoiceEnabled{ true };
     bool                             mVoiceWorking{ true };
-    bool                             mSessionCallBackPossible{ true };
-    bool                             mSessionTextIMPossible{ true };
-    // Returned by getOutgoingCallInterface(): non-null means the voice
-    // module relays P2P calls itself (LLVoiceChannelP2P); null means P2P
-    // calls go over an ad-hoc channel.
-    LLVoiceP2POutgoingCallInterface* mOutgoingCallInterface{ nullptr };
-    // Returned by getIncomingCallInterface(); records declineInvite().
-    int                              mDeclinedIncomingCalls{ 0 };
-    bool                             mHasIncomingCallInterface{ false };
 
     std::vector<VoiceChannelRecordPtr> mVoiceChannels;
     VoiceChannelRecordPtr              recordFor(const LLVoiceChannel* channel) const;
@@ -169,6 +166,8 @@ public:
     std::vector<LLUUID>         mRecentPeople;
     std::vector<LLUUID>         mIMsStarted; // LLAvatarActions::startIM()
     std::vector<std::pair<LLUUID, LLUUID>> mDoNotDisturbReplies; // to, session
+    std::vector<HttpPost>       mHttpPosts;
+    std::vector<std::pair<std::string, LLUUID>> mP2PVoiceStarts; // "start p2p voice": url, session
     std::vector<std::pair<std::string, std::string>> mLoggedLines; // LLLogChat::saveHistory(): file, line
     std::vector<std::string>    mHistoryLoads; // LLLogChat::loadChatHistory() file names
     std::vector<LLUUID>         mPrioritizedResidents; // LLChatServiceHistory
@@ -180,6 +179,8 @@ public:
 
     std::vector<Notification> notificationsNamed(const std::string& name) const;
     std::vector<LLSD>         floatersShown(const std::string& name) const;
+
+    static LLViewerRegion* fakeRegion();
 
 private:
     TestWorld() = default;

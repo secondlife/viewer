@@ -357,6 +357,19 @@ if (LL_TESTS)
 ## throwing and catching exceptions.
 ##LL_ADD_INTEGRATION_TEST(llexception "" "${test_libs}")
 
+  # GOOGLETEST TESTS
+  # These link the whole of llcommon, so they are integration tests; unit
+  # tests would build each module alone, as llmath's do.
+  include(LLAddGTest)
+  ll_add_gtest(llcommon
+    TYPE INTEGRATION
+    SOURCES
+      gtests/llcrc_test.cpp
+      gtests/lluuid_test.cpp
+    LIBRARIES
+      llcommon
+    )
+
   # Skip precompiled header for tests that need special handling
   set_source_files_properties(
     tests/llsd_test.cpp

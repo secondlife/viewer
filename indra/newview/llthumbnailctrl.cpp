@@ -111,8 +111,10 @@ void LLThumbnailCtrl::draw()
 
         gl_draw_scaled_image( draw_rect.mLeft, draw_rect.mBottom, draw_rect.getWidth(), draw_rect.getHeight(), mTexturep, UI_VERTEX_COLOR % alpha);
 
-        // Thumbnails are usually 256x256 or smaller, either report that or
-        // some high value to get image with higher priority
+        // Thumbnails are scaled down to 256x256 or smaller,
+        // and are 'no discard', so they are always downloaded
+        // at full resolution.
+        // KnownDrawSize only governs priority, not size.
         mTexturep->setKnownDrawSize(MAX_IMAGE_SIZE, MAX_IMAGE_SIZE);
     }
     else if( mImagep.notNull() )
@@ -241,6 +243,11 @@ void LLThumbnailCtrl::initImage()
             // Should it support baked textures?
             mTexturep = LLViewerTextureManager::getFetchedTexture(mImageAssetID, FTT_DEFAULT, MIPMAP_YES, LLGLTexture::BOOST_THUMBNAIL);
             mTexturep->forceToSaveRawImage(0);
+
+            // Thumbnails are scaled down to 256x256 or smaller,
+            // and are 'no discard', so they are always downloaded
+            // at full resolution.
+            // KnownDrawSize only governs priority, not size.
             mTexturep->setKnownDrawSize(MAX_IMAGE_SIZE, MAX_IMAGE_SIZE);
         }
     }

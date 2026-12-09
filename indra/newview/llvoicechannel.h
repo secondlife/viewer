@@ -185,36 +185,4 @@ class LLVoiceChannelProximal : public LLVoiceChannel, public LLSingleton<LLVoice
     void deactivate() override;
 };
 
-class LLVoiceChannelP2P : public LLVoiceChannelGroup
-{
-  public:
-    LLVoiceChannelP2P(const LLUUID      &session_id,
-                      const std::string &session_name,
-                      const LLUUID      &other_user_id,
-                      LLVoiceP2POutgoingCallInterface * outgoing_call_interface);
-
-    void handleStatusChange(EStatusType status) override;
-    void handleError(EStatusType status) override;
-    void activate() override;
-    void requestChannelInfo() override;
-    void deactivate() override;
-    void setChannelInfo(const LLSD& channel_info) override;
-    void resetChannelInfo() override;
-
-  protected:
-    void setState(EState state) override;
-
-private:
-
-    /**
-    * Add the caller to the list of people with which we've recently interacted
-    *
-    **/
-    void addToTheRecentPeopleList();
-    LLUUID      mOtherUserID;
-    bool        mReceivedCall;
-    LLVoiceP2POutgoingCallInterface *mOutgoingCallInterface;
-    LLVoiceP2PIncomingCallInterfacePtr mIncomingCallInterface;
-};
-
 #endif  // LL_VOICECHANNEL_H

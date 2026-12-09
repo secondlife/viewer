@@ -1,6 +1,6 @@
 # -*- cmake -*-
 #
-# Helpers for declaring GoogleTest based unit tests.
+# Helpers for declaring GoogleTest based unit and integration tests.
 #
 # GoogleTest itself and the shared llgtest_main library live in indra/gtest.
 #
@@ -8,17 +8,48 @@
 #
 #   if (LL_TESTS)
 #     include(LLAddGTest)
-#     ll_add_gtest(llfoo
-#         SOURCES      gtests/llfoo_test.cpp gtests/llbar_test.cpp
-#         LIBRARIES    llfoo
+#
+#     # A unit test of one module: its own source plus stubs, without llfoo.
+#     ll_add_gtest(llfoo_llbar
+#         SOURCES      gtests/unit/llbar_test.cpp llbar.cpp gtests/stubs/llbaz_stub.cpp
+#         LIBRARIES    llcommon
 #         INCLUDE_DIRS ${CMAKE_CURRENT_SOURCE_DIR}
+#         )
+#
+#     # Integration tests, against the real llfoo library.
+#     ll_add_gtest(llfoo
+#         TYPE         INTEGRATION
+#         SOURCES      gtests/integration/llfoo_test.cpp
+#         LIBRARIES    llfoo
 #         )
 #   endif ()
 #
-# This creates the executable target UNIT_TEST_llfoo, matching the
-# INTEGRATION_TEST_xxx targets from LLAddBuildTest.cmake.
+# This creates the executable targets UNIT_TEST_llfoo_llbar and
+# INTEGRATION_TEST_llfoo.  See indra/llmath for a worked example.
+#
+# Unit tests and integration tests:
+#   TYPE UNIT         (the default) a unit test: it builds the code under test
+#                     from source, one module at a time, and does NOT link the
+#                     library that code lives in.  Whatever else the module
+#                     calls in its own library is replaced by stubs, so the
+#                     test exercises that module alone.  Target UNIT_TEST_<name>,
+#                     ctest labels "gtest" and "unit".
+#   TYPE INTEGRATION  an integration test: it links the real libraries and
+#                     tests how modules work together.  Target
+#                     INTEGRATION_TEST_<name>, ctest labels "gtest" and
+#                     "integration".
+#   Run just one kind with  ctest -L unit  or  ctest -L integration.  The
+#   older tut tests from LLAddBuildTest.cmake carry the same labels (plus
+#   "tut"), so these select every test of that kind.
+#
+# In IDEs that show folders (Visual Studio, Xcode), unit tests go under
+# Tests/Unit Tests/<module> and integration tests under Tests/Integration Tests.
 #
 # Options:
+#   TYPE          UNIT (default) or INTEGRATION; see above.
+#   MODULE        For unit tests only, the module they belong to, which names
+#                 their IDE folder.  Defaults to the current project (llmath,
+#                 llwebrtc, ...; newview for the viewer's own tests).
 #   SOURCES       Test sources (required).
 #   LIBRARIES     Libraries/targets the test links against, in addition to
 #                 GoogleTest/GoogleMock and llgtest_main.
@@ -40,11 +71,12 @@
 #                 source re-runs configure.  DISABLED_ tests are skipped, and
 #                 TEST_P() is not supported in this mode.
 #
-# Each call creates one executable, UNIT_TEST_<name>, and by default registers
+# Each call creates one executable, <PREFIX>_<name> where PREFIX is UNIT_TEST
+# or INTEGRATION_TEST according to TYPE, and by default registers
 # it as one ctest test of the same name, run through run_build_test.py so
 # shared libraries in the staging directories are found.  GoogleTest writes a
-# JUnit-style XML report into the build tree for CI: UNIT_TEST_<name>.xml, or
-# UNIT_TEST_<name>/<Suite>.<Test>.xml with PER_TEST_PROCESS.
+# JUnit-style XML report into the build tree for CI: <target>.xml, or
+# <target>/<Suite>.<Test>.xml with PER_TEST_PROCESS.
 
 include_guard()
 
@@ -57,11 +89,32 @@ include(LLTestCommand)
 include(LLAddBuildTest) # for SET_TEST_PATH
 
 function(ll_add_gtest name)
-  set(target UNIT_TEST_${name})
   cmake_parse_arguments(PARSE_ARGV 1 ARG
       "PER_TEST_PROCESS"
-      "RESOURCE_LOCK"
+      "RESOURCE_LOCK;TYPE;MODULE"
       "SOURCES;LIBRARIES;INCLUDE_DIRS;DEFINITIONS;DEPENDS;ARGS")
+
+  if (ARG_MODULE AND ARG_TYPE STREQUAL "INTEGRATION")
+    message(FATAL_ERROR "ll_add_gtest(${name}): MODULE only applies to unit tests; "
+                        "integration tests all go in one Tests/Integration Tests folder")
+  endif ()
+  if (NOT ARG_MODULE)
+    LL_TEST_MODULE_NAME(ARG_MODULE "${PROJECT_NAME}")
+  endif ()
+  if (NOT ARG_TYPE OR ARG_TYPE STREQUAL "UNIT")
+    set(target UNIT_TEST_${name})
+    set(type_label unit)
+    set(ide_folder "Tests/Unit Tests/${ARG_MODULE}")
+  elseif (ARG_TYPE STREQUAL "INTEGRATION")
+    set(target INTEGRATION_TEST_${name})
+    set(type_label integration)
+    set(ide_folder "Tests/Integration Tests")
+  else ()
+    message(FATAL_ERROR "ll_add_gtest(${name}): TYPE must be UNIT or INTEGRATION, not '${ARG_TYPE}'")
+  endif ()
+  if (TARGET ${target})
+    message(FATAL_ERROR "ll_add_gtest(${name}): target ${target} already exists")
+  endif ()
 
   if (NOT ARG_SOURCES)
     message(FATAL_ERROR "ll_add_gtest(${target}): SOURCES is required")
@@ -83,7 +136,7 @@ function(ll_add_gtest name)
   set_target_properties(${target}
       PROPERTIES
       RUNTIME_OUTPUT_DIRECTORY "${EXE_STAGING_DIR}"
-      FOLDER "Tests"
+      FOLDER "${ide_folder}"
       )
 
   if (DARWIN)
@@ -136,7 +189,7 @@ function(ll_add_gtest name)
     set(ctest_names ${target})
   endif ()
 
-  set_tests_properties(${ctest_names} PROPERTIES LABELS "gtest")
+  set_tests_properties(${ctest_names} PROPERTIES LABELS "gtest;${type_label}")
   if (ARG_RESOURCE_LOCK)
     set_tests_properties(${ctest_names} PROPERTIES RESOURCE_LOCK "${ARG_RESOURCE_LOCK}")
   endif ()

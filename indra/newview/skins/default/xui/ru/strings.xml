@@ -66,6 +66,7 @@ SLURL: &lt;nolink&gt;[SLURL]&lt;/nolink&gt;
 Коэффициент детализации: [LOD_FACTOR]
 Качество визуализации: [RENDER_QUALITY]
 Память текстур: [TEXTURE_MEMORY] МБ
+Дисковый кэш: [DISK_CACHE_INFO]
 	</string>
 	<string name="AboutOSXHiDPI">
 		Режим отображения HiDPI: [HIDPI]
@@ -4499,9 +4500,6 @@ support@secondlife.com.
 	</string>
 	<string name="IM_moderated_chat_label">
 		(Модерируется: голоса по умолчанию отключены)
-	</string>
-	<string name="IM_unavailable_text_label">
-		Во время этого звонка текстовый чат недоступен.
 	</string>
 	<string name="IM_muted_text_label">
 		Ваш текстовый чат отключен модератором группы.

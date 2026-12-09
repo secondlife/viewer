@@ -66,6 +66,7 @@
 細節層次率：[LOD_FACTOR]
 呈像品質：[RENDER_QUALITY]
 材質記憶體：[TEXTURE_MEMORY]MB
+磁碟快取：[DISK_CACHE_INFO]
 	</string>
 	<string name="AboutOSXHiDPI">
 		HiDPI顯示模式：[HIDPI]
@@ -4495,9 +4496,6 @@ http://secondlife.com/support 求助解決問題。
 	</string>
 	<string name="IM_moderated_chat_label">
 		（有人主持：預設關閉語音）
-	</string>
-	<string name="IM_unavailable_text_label">
-		這次通話無法使用文字聊天。
 	</string>
 	<string name="IM_muted_text_label">
 		群組主持人已禁止你進行文字聊天。

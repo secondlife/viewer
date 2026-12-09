@@ -62,8 +62,6 @@ public:
     MOCK_METHOD(bool, getUserPTTState, ());
     MOCK_METHOD(bool, getPTTIsToggle, ());
     MOCK_METHOD(void, inputUserControlState, (bool down));
-    MOCK_METHOD(LLSD, getP2PChannelInfoTemplate, (const LLUUID& id));
-    MOCK_METHOD(LLVoiceP2PIncomingCallInterfacePtr, getIncomingCallInterface, (const LLSD& info));
     MOCK_METHOD(LLVoiceVersionInfo, getVersion, ());
 };
 
@@ -77,20 +75,6 @@ public:
     MOCK_METHOD(void, addSpeakersToRecent, (const LLUUID& session_id));
     MOCK_METHOD(bool, isInGroup, (const LLUUID& group_id));
     MOCK_METHOD(LLIMModel::LLIMSession*, findIMSession, (const LLUUID& session_id));
-};
-
-class MockOutgoingCall : public LLVoiceP2POutgoingCallInterface
-{
-public:
-    MOCK_METHOD(void, callUser, (const LLUUID& agent_id), (override));
-    MOCK_METHOD(void, hangup, (), (override));
-};
-
-class MockIncomingCall : public LLVoiceP2PIncomingCallInterface
-{
-public:
-    MOCK_METHOD(bool, answerInvite, (), (override));
-    MOCK_METHOD(void, declineInvite, (), (override));
 };
 
 namespace llvoicechannel_test

@@ -28,16 +28,28 @@
 #ifndef LL_FLOATER_DESTINATIONS_H
 #define LL_FLOATER_DESTINATIONS_H
 
-#include "llfloater.h"
+#include "llviewermediaobserver.h"
+
+class LLMediaCtrl;
 
 class LLFloaterDestinations:
-    public LLFloater
+    public LLFloater,
+    public LLViewerMediaObserver
 {
     friend class LLFloaterReg;
 private:
     LLFloaterDestinations(const LLSD& key);
     ~LLFloaterDestinations();
     bool postBuild() override;
+
+    void handleMediaEvent(LLPluginClassMedia* self, EMediaEvent event) override;
+
+    void navigateToGuide(bool sign_in);
+    void setBackgroundLoading(bool loading);
+
+    LLMediaCtrl* mBrowser = nullptr;
+    // Set once the browser has passed through the web sign-in return page.
+    bool mWebSignedIn = false;
 };
 
 #endif

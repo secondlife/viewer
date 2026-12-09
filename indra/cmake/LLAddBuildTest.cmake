@@ -12,6 +12,20 @@ include(bugsplat)
 include(Tut)
 
 #*****************************************************************************
+#   LL_TEST_MODULE_NAME
+#*****************************************************************************
+# The module a test belongs to, as shown in IDE folders (Tests/Unit Tests/<module>):
+# the project name, except that the viewer's own tests -- whose project is
+# "viewer", or the viewer binary name -- belong to newview.
+FUNCTION(LL_TEST_MODULE_NAME out_var project)
+  if ("${project}" STREQUAL "viewer" OR "${project}" STREQUAL "${VIEWER_BINARY_NAME}")
+    set(${out_var} newview PARENT_SCOPE)
+  else ()
+    set(${out_var} "${project}" PARENT_SCOPE)
+  endif ()
+ENDFUNCTION(LL_TEST_MODULE_NAME)
+
+#*****************************************************************************
 #   LL_ADD_PROJECT_UNIT_TESTS
 #*****************************************************************************
 MACRO(LL_ADD_PROJECT_UNIT_TESTS project sources)
@@ -85,6 +99,7 @@ MACRO(LL_ADD_PROJECT_UNIT_TESTS project sources)
 
     # Setup target
     add_executable(PROJECT_${project}_TEST_${name} ${${name}_test_SOURCE_FILES})
+    LL_TEST_MODULE_NAME(module_dir "${project}")
 
     # Cannot declare a dependency on ${project} because the executable create above will later declare
     # add_dependencies( ${project} ${project}_tests)
@@ -133,7 +148,7 @@ MACRO(LL_ADD_PROJECT_UNIT_TESTS project sources)
             PROPERTIES
             COMPILE_FLAGS "${${name}_test_additional_CFLAGS}"
             COMPILE_DEFINITIONS "LL_TEST=${name};LL_TEST_${name}"
-            FOLDER "Tests"
+            FOLDER "Tests/Unit Tests/${module_dir}"
     )
     if(LL_TEST_VERBOSE)
       message("LL_ADD_PROJECT_UNIT_TESTS ${name}_test_additional_CFLAGS ${${name}_test_additional_CFLAGS}")
@@ -171,6 +186,7 @@ MACRO(LL_ADD_PROJECT_UNIT_TESTS project sources)
             COMMAND ${TEST_SCRIPT_CMD}
             WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
     )
+    set_tests_properties(PROJECT_${project}_TEST_${name} PROPERTIES LABELS "tut;unit")
 
     add_dependencies(BUILD_TESTS PROJECT_${project}_TEST_${name})
     list(APPEND ${project}_TEST_OUTPUT ${TEST_OUTPUT})
@@ -220,7 +236,7 @@ FUNCTION(LL_ADD_INTEGRATION_TEST
           PROPERTIES
           RUNTIME_OUTPUT_DIRECTORY "${EXE_STAGING_DIR}"
           COMPILE_DEFINITIONS "LL_TEST=${testname};LL_TEST_${testname}"
-          FOLDER "Tests"
+          FOLDER "Tests/Integration Tests"
           )
 
   # The following was copied to llcorehttp/CMakeLists.txt's texture_load target.
@@ -285,6 +301,7 @@ FUNCTION(LL_ADD_INTEGRATION_TEST
   endif()
 
   add_test(NAME INTEGRATION_TEST_RUNNER_${testname} COMMAND ${TEST_SCRIPT_CMD})
+  set_tests_properties(INTEGRATION_TEST_RUNNER_${testname} PROPERTIES LABELS "tut;integration")
 
   add_dependencies(BUILD_TESTS INTEGRATION_TEST_${testname})
 

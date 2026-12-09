@@ -2609,6 +2609,7 @@ if (LL_TESTS)
   # llwebrtc replaced by a scriptable fake: covers the connection state
   # machine, provisioning, data channel handling, sessions and shutdown.
   ll_add_gtest(llvoicewebrtc
+    TYPE INTEGRATION
     SOURCES
       ${llvoicewebrtc_gtest_COMMON_SOURCES}
       gtests/llvoicewebrtc_fake_llwebrtc.h
@@ -2617,7 +2618,7 @@ if (LL_TESTS)
     LIBRARIES ${llvoicewebrtc_gtest_LIBRARIES}
     INCLUDE_DIRS ${llvoicewebrtc_gtest_INCLUDE_DIRS}
     )
-  target_precompile_headers(UNIT_TEST_llvoicewebrtc PRIVATE llviewerprecompiledheaders.h)
+  target_precompile_headers(INTEGRATION_TEST_llvoicewebrtc PRIVATE llviewerprecompiledheaders.h)
 
   # The real llwebrtc, connecting to the voice server stand-in from
   # llwebrtc's own tests.  Like those, these use fixed ports (hence the
@@ -2629,6 +2630,7 @@ if (LL_TESTS)
   endif ()
   set(llwebrtc_gtests_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../llwebrtc/gtests)
   ll_add_gtest(llvoicewebrtc_e2e
+    TYPE INTEGRATION
     PER_TEST_PROCESS
     RESOURCE_LOCK llwebrtc
     SOURCES
@@ -2639,9 +2641,9 @@ if (LL_TESTS)
     LIBRARIES ${llvoicewebrtc_e2e_gtest_LIBRARIES}
     INCLUDE_DIRS ${llvoicewebrtc_gtest_INCLUDE_DIRS} ${llwebrtc_gtests_DIR}
     )
-  target_precompile_headers(UNIT_TEST_llvoicewebrtc_e2e PRIVATE llviewerprecompiledheaders.h)
+  target_precompile_headers(INTEGRATION_TEST_llvoicewebrtc_e2e PRIVATE llviewerprecompiledheaders.h)
   set_source_files_properties(${llwebrtc_gtests_DIR}/llwebrtc_test_support.cpp
-    TARGET_DIRECTORY UNIT_TEST_llvoicewebrtc_e2e
+    TARGET_DIRECTORY INTEGRATION_TEST_llvoicewebrtc_e2e
     PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
 
   # GoogleTest suite for llvoicechannel.cpp.  The file is compiled as is,
@@ -2659,6 +2661,7 @@ if (LL_TESTS)
     list(APPEND llvoicechannel_gtest_INCLUDE_DIRS $<TARGET_PROPERTY:${lib},INTERFACE_INCLUDE_DIRECTORIES>)
   endforeach ()
   ll_add_gtest(llvoicechannel
+    TYPE INTEGRATION
     SOURCES
       llvoicechannel.cpp
       gtests/llvoicechannel_mocks.h
@@ -2671,7 +2674,7 @@ if (LL_TESTS)
       llcommon
     INCLUDE_DIRS ${llvoicechannel_gtest_INCLUDE_DIRS}
     )
-  target_precompile_headers(UNIT_TEST_llvoicechannel PRIVATE llviewerprecompiledheaders.h)
+  target_precompile_headers(INTEGRATION_TEST_llvoicechannel PRIVATE llviewerprecompiledheaders.h)
 
   # GoogleTest suite for llimview.cpp.  The file is compiled as is, against
   # the real llui and llmessage (LLCallDialog and friends are LLFloaters,
@@ -2687,6 +2690,7 @@ if (LL_TESTS)
     list(APPEND llimview_gtest_INCLUDE_DIRS $<TARGET_PROPERTY:${lib},INTERFACE_INCLUDE_DIRECTORIES>)
   endforeach ()
   ll_add_gtest(llimview
+    TYPE INTEGRATION
     SOURCES
       llimview.cpp
       llchatservicehistorycore.cpp
@@ -2705,7 +2709,7 @@ if (LL_TESTS)
     # The tests run a real LLMessageSystem, built from the message template.
     DEFINITIONS "LLIMVIEW_TEST_MESSAGE_TEMPLATE=\"${CMAKE_SOURCE_DIR}/../scripts/messages/message_template.msg\""
     )
-  target_precompile_headers(UNIT_TEST_llimview PRIVATE llviewerprecompiledheaders.h)
+  target_precompile_headers(INTEGRATION_TEST_llimview PRIVATE llviewerprecompiledheaders.h)
 endif (LL_TESTS)
 
 check_message_template(${VIEWER_BINARY_NAME})
