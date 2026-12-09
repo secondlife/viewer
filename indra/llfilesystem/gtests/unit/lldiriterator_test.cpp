@@ -28,6 +28,7 @@
 
 #include "llgtest.h"
 
+#include "fsyspath.h"
 #include "lldiriterator.h"
 
 #include <filesystem>
@@ -67,7 +68,7 @@ protected:
     StringSet scan(const std::string& mask) const
     {
         StringSet found;
-        LLDirIterator iter(mDir.string(), mask);
+        LLDirIterator iter(fsyspath(mDir).string(), mask);
         std::string name;
         while (iter.next(name))
         {
@@ -124,7 +125,7 @@ TEST_F(LLDirIteratorTest, CharacterSets)
 // A directory that doesn't exist has no entries.
 TEST_F(LLDirIteratorTest, MissingDirectory)
 {
-    LLDirIterator iter((mDir / "missing").string(), "*");
+    LLDirIterator iter(fsyspath(mDir / "missing").string(), "*");
     std::string name;
     EXPECT_FALSE(iter.next(name));
 }
