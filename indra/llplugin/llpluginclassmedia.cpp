@@ -1331,7 +1331,7 @@ void LLPluginClassMedia::receivePluginMessage(const LLPluginMessage &message)
         }
         else
         {
-            LL_WARNS("Plugin") << "Unknown " << message_name << " class message: " << message_name << LL_ENDL;
+            LL_WARNS("Plugin") << "Unknown " << message_class << " class message: " << message_name << LL_ENDL;
         }
     }
     else if(message_class == LLPLUGIN_MESSAGE_CLASS_MEDIA_BROWSER)
@@ -1416,7 +1416,7 @@ void LLPluginClassMedia::receivePluginMessage(const LLPluginMessage &message)
         }
         else
         {
-            LL_WARNS("Plugin") << "Unknown " << message_name << " class message: " << message_name << LL_ENDL;
+            LL_WARNS("Plugin") << "Unknown " << message_class << " class message: " << message_name << LL_ENDL;
         }
     }
     else if(message_class == LLPLUGIN_MESSAGE_CLASS_MEDIA_TIME)
@@ -1429,7 +1429,7 @@ void LLPluginClassMedia::receivePluginMessage(const LLPluginMessage &message)
 //      }
 //      else
         {
-            LL_WARNS("Plugin") << "Unknown " << message_name << " class message: " << message_name << LL_ENDL;
+            LL_WARNS("Plugin") << "Unknown " << message_class << " class message: " << message_name << LL_ENDL;
         }
     }
 
