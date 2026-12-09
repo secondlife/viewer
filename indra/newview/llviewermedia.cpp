@@ -171,6 +171,13 @@ LLViewerMediaObserver::~LLViewerMediaObserver()
 static LLViewerMedia::impl_list sViewerMediaImplList;
 static LLViewerMedia::impl_id_map sViewerMediaTextureIDMap;
 
+// Throttles how often update() retries creating a not-yet-created media source
+// (see its own use of this below) -- without this, every impl whose priority
+// sits above PRIORITY_SLIDESHOW would call createMediaSource() every single
+// frame until it succeeds, instead of once per LLVIEWERMEDIA_CREATE_DELAY.
+static LLTimer sMediaCreateTimer;
+static const F32 LLVIEWERMEDIA_CREATE_DELAY = 1.0f;
+
 // How long to wait, after an embedded-browser tab reports ProducerDisconnected,
 // before actually treating it as a real outage and alerting the user (see
 // LLViewerMediaImpl::updateEmbeddedBrowserEvents()). A brief disconnect that
@@ -3630,6 +3637,46 @@ static LLTrace::BlockTimerStatHandle FTM_MEDIA_SET_SUBIMAGE("Set Subimage");
 void LLViewerMediaImpl::update()
 {
     LL_PROFILE_ZONE_SCOPED_CATEGORY_MEDIA; //LL_RECORD_BLOCK_TIME(FTM_MEDIA_DO_UPDATE);
+
+    if (!mUseEmbeddedBrowser)
+    {
+        // No media source yet. navigateTo()/setVisible()/setUsedInUI() cover the
+        // explicit-trigger cases (first navigate, becoming visible, UI focus), but
+        // a priority that rises above PRIORITY_SLIDESHOW on its own -- e.g. an
+        // in-world prim simply coming within range/view, with no explicit
+        // navigate/focus of its own -- has nothing else that notices and actually
+        // calls createMediaSource(). This is that retry, throttled by
+        // sMediaCreateTimer so it doesn't hammer createMediaSource() every frame
+        // while waiting on priority or a MIME probe.
+        if (mPriority == LLMediaPriority::PRIORITY_UNLOADED)
+        {
+            // This media source should not be loaded.
+        }
+        else if (mPriority <= LLMediaPriority::PRIORITY_SLIDESHOW)
+        {
+            // Don't load new instances that are at PRIORITY_SLIDESHOW or below.
+            // They're just kept around to preserve state.
+        }
+        else if (!mMimeProbe.expired())
+        {
+            // This media source is doing a MIME type probe -- don't try loading it again.
+        }
+        else if (sMediaCreateTimer.hasExpired())
+        {
+            LL_DEBUGS("PluginPriority") << this << ": creating media based on timer expiration" << LL_ENDL;
+            createMediaSource();
+            sMediaCreateTimer.setTimerExpirySec(LLVIEWERMEDIA_CREATE_DELAY);
+        }
+        else
+        {
+            LL_DEBUGS("PluginPriority") << this << ": NOT creating media (waiting on timer)" << LL_ENDL;
+        }
+
+        if (!mUseEmbeddedBrowser)
+        {
+            return;
+        }
+    }
 
     if (mUseEmbeddedBrowser)
     {
