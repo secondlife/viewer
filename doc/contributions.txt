@@ -267,6 +267,9 @@ Asturkon Jua
 Asuka Neely
 	VWR-3434
 	VWR-8179
+Attention Cat
+        secondlife/viewer-p#793
+        secondlife/viewer-p#798
 Aura Dirval
 Avallyn Oakleaf
 Avatar Quinzet
@@ -956,6 +959,9 @@ Luban Yiyuan
 Luc Starsider
 Luminous Luminos
 	STORM-959
+Luna Witch
+	secondlife/viewer#6810
+	secondlife/viewer#6865
 Lunita Savira
 Maccus McCullough
 maciek marksman

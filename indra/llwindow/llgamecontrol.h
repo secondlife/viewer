@@ -273,6 +273,12 @@ public:
     static const U16 MAX_AXIS_DEAD_ZONE = 16384;
     static const U16 MAX_AXIS_OFFSET = 16384;
 
+    // Response curve exponent: 1.0 = linear, <1.0 = more sensitive near the center
+    // of travel, >1.0 = finer control near the center.  Edited in steps of 0.1.
+    static constexpr F32 DEFAULT_AXIS_CURVE = 1.0f;
+    static constexpr F32 MIN_AXIS_CURVE = 0.5f;
+    static constexpr F32 MAX_AXIS_CURVE = 3.0f;
+
     // Default dead zone applied to a freshly-constructed / reset axis
     // is nonzero because most controllers have a bit of hysteresis or offset.
     static constexpr U16 DEFAULT_AXIS_DEAD_ZONE = 2048;
@@ -319,6 +325,7 @@ public:
             S32 mMultiplier = 1;
             U16 mDeadZone { DEFAULT_AXIS_DEAD_ZONE };
             S16 mOffset { 0 };
+            F32 mCurve { DEFAULT_AXIS_CURVE };
 
             void resetToDefaults();
 

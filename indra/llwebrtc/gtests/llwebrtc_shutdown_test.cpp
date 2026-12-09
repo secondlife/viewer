@@ -3,7 +3,7 @@
  * @brief Tests for llwebrtc::terminate() and connection teardown.
  *
  * Every test here runs its own llwebrtc::init() / llwebrtc::terminate(), so
- * these live in their own executable (UNIT_TEST_llwebrtc_shutdown) rather than
+ * these live in their own executable (INTEGRATION_TEST_llwebrtc_shutdown) rather than
  * alongside the tests that share one long-lived instance.
  *
  * What terminate() promises the viewer, and what these tests check:

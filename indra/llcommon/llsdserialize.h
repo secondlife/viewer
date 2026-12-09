@@ -881,8 +881,8 @@ public:
         ZR_VERSION_ERROR
     } EZipRresult;
     // return OK or reason for failure
-    static EZipRresult unzip_llsd(LLSD& data, std::istream& is, S32 size);
-    static EZipRresult unzip_llsd(LLSD& data, const U8* in, S32 size);
+    static EZipRresult unzip_llsd(LLSD& data_out, std::istream& is, S32 size_in, size_t max_expected_size = 0);
+    static EZipRresult unzip_llsd(LLSD& data_out, const U8* in, S32 size_in, size_t max_expected_size = 0);
 };
 
 //dirty little zip functions -- yell at davep

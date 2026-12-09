@@ -103,38 +103,6 @@ struct LLVoiceVersionInfo
 };
 
 //////////////////////////////////
-/// @class LLVoiceP2POutgoingCallInterface
-/// @brief Outgoing call interface
-///
-/// For providers that support P2P signaling
-/////////////////////////////////
-
-class LLVoiceP2POutgoingCallInterface
-{
-  public:
-    // initiate an outgoing call to a user
-    virtual void callUser(const LLUUID &agentID) = 0;
-    virtual void hangup() = 0;
-};
-
-//////////////////////////////////
-/// @class LLVoiceP2PIncomingCallInterface
-/// @brief Incoming call interface
-///
-/// For providers that support P2P signaling
-/////////////////////////////////
-class LLVoiceP2PIncomingCallInterface
-{
-  public:
-    virtual ~LLVoiceP2PIncomingCallInterface() {}
-
-    virtual bool answerInvite()  = 0;
-    virtual void declineInvite() = 0;
-};
-
-typedef std::shared_ptr<LLVoiceP2PIncomingCallInterface> LLVoiceP2PIncomingCallInterfacePtr;
-
-//////////////////////////////////
 /// @class LLVoiceModuleInterface
 /// @brief Voice module interface
 ///
@@ -217,19 +185,6 @@ public:
     //@}
 
 
-    //////////////////////////
-    /// @name p2p
-    //@{
-
-    // initiate a call with a peer using the P2P interface, which only applies to some
-    // voice server types.  Otherwise, a group call should be used for P2P
-    virtual LLVoiceP2POutgoingCallInterface* getOutgoingCallInterface() = 0;
-
-    // an incoming call was received, and the incoming call dialogue is asking for an interface to
-    // answer or decline.
-    virtual LLVoiceP2PIncomingCallInterfacePtr getIncomingCallInterface(const LLSD &voice_call_info) = 0;
-    //@}
-
     /////////////////////////
     /// @name Volume/gain
     //@{
@@ -256,14 +211,6 @@ public:
     virtual void setUserVolume(const LLUUID& id, F32 volume)=0; // set's volume for specified agent, from 0-1 (where .5 is nominal)
     //@}
 
-    //////////////////////////
-    /// @name text chat
-    //@{
-    virtual bool isSessionTextIMPossible(const LLUUID& id)=0;
-    virtual bool isSessionCallBackPossible(const LLUUID& id)=0;
-    //virtual bool sendTextMessage(const LLUUID& participant_id, const std::string& message)=0;
-    //@}
-
     // authorize the user
     virtual void userAuthorized(const std::string& user_id,
                                 const LLUUID &agentID)=0;
@@ -277,9 +224,6 @@ public:
     virtual void removeObserver(LLFriendObserver* observer)=0;
     virtual void addObserver(LLVoiceClientParticipantObserver* observer)=0;
     virtual void removeObserver(LLVoiceClientParticipantObserver* observer)=0;
-    //@}
-
-    virtual LLSD getP2PChannelInfoTemplate(const LLUUID& id) const=0;
     //@}
 
 };
@@ -417,12 +361,6 @@ public:
 
     bool compareChannels(const LLSD& channelInfo1, const LLSD& channelInfo2);
 
-    // initiate a call with a peer using the P2P interface, which only applies to some
-    // voice server types.  Otherwise, a group call should be used for P2P
-    LLVoiceP2POutgoingCallInterface* getOutgoingCallInterface(const LLSD& voiceChannelInfo = LLSD());
-
-    LLVoiceP2PIncomingCallInterfacePtr getIncomingCallInterface(const LLSD &voiceCallInfo);
-
     /////////////////////////////
     // Sending updates of current state
 
@@ -463,14 +401,6 @@ public:
     void getParticipantList(std::set<LLUUID> &participants) const;
     bool isParticipant(const LLUUID& speaker_id) const;
 
-    //////////////////////////
-    /// @name text chat
-    //@{
-    bool isSessionTextIMPossible(const LLUUID& id);
-    bool isSessionCallBackPossible(const LLUUID& id);
-    //bool sendTextMessage(const LLUUID& participant_id, const std::string& message) const {return true;} ;
-    //@}
-
     void setSpatialVoiceModule(const std::string& voice_server_type);
     void setNonSpatialVoiceModule(const std::string &voice_server_type);
 
@@ -485,8 +415,6 @@ public:
     static void removeObserver(LLFriendObserver* observer);
     static void addObserver(LLVoiceClientParticipantObserver* observer);
     static void removeObserver(LLVoiceClientParticipantObserver* observer);
-
-    LLSD getP2PChannelInfoTemplate(const LLUUID& id) const;
 
     //////////////////////////
     /// @name Voice effects

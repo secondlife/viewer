@@ -2430,7 +2430,6 @@ Clique em Aceitar para atender ou em Recusar para recusar este convite.  Clique 
 	<notification name="VoiceChannelDisconnected">Você saiu da ligação com [VOICE_CHANNEL_NAME].  Agora você será reconectado ao bate-papo local.</notification>
 	<notification name="VoiceChannelDisconnectedP2P">[VOICE_CHANNEL_NAME] encerrou a ligação.   Agora você será reconectado ao bate-papo local.</notification>
 	<notification name="P2PCallDeclined">[VOICE_CHANNEL_NAME] recusou a ligação.   Agora você será reconectado ao bate-papo local.</notification>
-	<notification name="P2PCallNoAnswer">[VOICE_CHANNEL_NAME] não está disponível para atender sua ligação.   Agora você será reconectado ao bate-papo local.</notification>
 	<notification name="VoiceChannelJoinFailed">Falha de conexão com [VOICE_CHANNEL_NAME]. Tente novamente mais tarde.   Agora você será reconectado ao bate-papo local.</notification>
 	<notification name="VoiceEffectsExpired">Um ou mais serviços de distorção de voz que você assinou venceu. 
 [[URL] Clique aqui] para renovar o serviço. 

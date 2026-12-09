@@ -4612,20 +4612,6 @@ Webページにリンクすると、他人がこの場所に簡単にアクセ�
 			</context>
 		</unique>
 	</notification>
-	<notification name="P2PCallNoAnswer">[VOICE_CHANNEL_NAME]はあなたのコールを受けることができません。
-「近隣のボイスチャット」に再接続されます。
-    <tag>
-			fail
-		</tag>
-		<tag>
-			voice
-		</tag>
-		<unique>
-			<context>
-				VOICE_CHANNEL_NAME
-			</context>
-		</unique>
-	</notification>
 	<notification name="VoiceChannelJoinFailed">[VOICE_CHANNEL_NAME]への接続に失敗しました。あとで再度お試しください。
 「近隣のボイスチャット」に再接続されます。
     <tag>

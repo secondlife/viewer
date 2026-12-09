@@ -4,7 +4,7 @@
  *
  * Used by llwebrtc_shutdown_test.cpp and, when the build is configured
  * with LL_TESTS_AUDIO_DEVICES=ON, llwebrtc_shutdown_audio_device_test.cpp.
- * Both are linked into UNIT_TEST_llwebrtc_shutdown, so everything here is in
+ * Both are linked into INTEGRATION_TEST_llwebrtc_shutdown, so everything here is in
  * a named namespace: gtest requires every test in a suite to use the same
  * fixture class.
  *

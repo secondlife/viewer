@@ -2440,7 +2440,6 @@ Pour y participer, cliquez sur Accepter. Sinon, cliquez sur Refuser. Pour ignore
 	<notification name="VoiceChannelDisconnected">Vous avez été déconnecté(e) de [VOICE_CHANNEL_NAME].  Vous allez maintenant être reconnecté(e) au chat vocal près de vous.</notification>
 	<notification name="VoiceChannelDisconnectedP2P">[VOICE_CHANNEL_NAME] a mis fin à l'appel.  Vous allez maintenant être reconnecté(e) au chat vocal près de vous.</notification>
 	<notification name="P2PCallDeclined">[VOICE_CHANNEL_NAME] a refusé votre appel.  Vous allez maintenant être reconnecté(e) au chat vocal près de vous.</notification>
-	<notification name="P2PCallNoAnswer">[VOICE_CHANNEL_NAME] ne peut pas prendre votre appel.  Vous allez maintenant être reconnecté(e) au chat vocal près de vous.</notification>
 	<notification name="VoiceChannelJoinFailed">Échec de la connexion avec [VOICE_CHANNEL_NAME], veuillez réessayer ultérieurement.  Vous allez maintenant être reconnecté(e) au chat vocal près de vous.</notification>
 	<notification name="VoiceEffectsExpired">Au moins l'un des effets de voix auxquels vous êtes abonné a expiré. 
 [[URL] Cliquez ici] pour renouveler votre abonnement. 
