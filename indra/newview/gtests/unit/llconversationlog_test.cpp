@@ -30,6 +30,15 @@
 
 #include "llviewerprecompiledheaders.h"
 
+// X11 (via the precompiled header) defines None and Bool as macros, which
+// collide with gtest's internal::None type and testing::Bool() generator.
+#ifdef None
+#undef None
+#endif
+#ifdef Bool
+#undef Bool
+#endif
+
 #include "llgtest.h"
 #include "newview_stub.h"
 
