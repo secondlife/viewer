@@ -2695,7 +2695,9 @@ EAcceptance LLToolDragAndDrop::dad3dApplyToObject(
             {
                 ESource source = mSource;
                 LLUUID source_id = mSourceID;
-                LLNotificationsUtil::add("ApplyInventoryToObject", LLSD(), LLSD(), [obj, face, item, source, source_id, all_faces, remove_pbr](const LLSD& notification, const LLSD& response)
+                LLPointer<LLViewerObject> obj_ptr(obj);
+                LLUUID item_id = item->getUUID();
+                LLNotificationsUtil::add("ApplyInventoryToObject", LLSD(), LLSD(), [obj_ptr, face, item_id, source, source_id, all_faces, remove_pbr](const LLSD& notification, const LLSD& response)
                                          {
                                              S32 option = LLNotificationsUtil::getSelectedOption(notification, response);
                                              // if Cancel pressed
@@ -2703,7 +2705,13 @@ EAcceptance LLToolDragAndDrop::dad3dApplyToObject(
                                              {
                                                  return;
                                              }
-                                             dropTexture(obj, face, item, source, source_id, all_faces, remove_pbr);
+                                             // the object or item may have gone while the dialog was open
+                                             LLViewerInventoryItem* item = gInventory.getItem(item_id);
+                                             if (obj_ptr->isDead() || !item)
+                                             {
+                                                 return;
+                                             }
+                                             dropTexture(obj_ptr, face, item, source, source_id, all_faces, remove_pbr);
                                          });
             }
         }
@@ -2724,7 +2732,9 @@ EAcceptance LLToolDragAndDrop::dad3dApplyToObject(
             {
                 ESource source = mSource;
                 LLUUID source_id = mSourceID;
-                LLNotificationsUtil::add("ApplyInventoryToObject", LLSD(), LLSD(), [obj, face, item, source, source_id, all_faces](const LLSD& notification, const LLSD& response)
+                LLPointer<LLViewerObject> obj_ptr(obj);
+                LLUUID item_id = item->getUUID();
+                LLNotificationsUtil::add("ApplyInventoryToObject", LLSD(), LLSD(), [obj_ptr, face, item_id, source, source_id, all_faces](const LLSD& notification, const LLSD& response)
                                          {
                                              S32 option = LLNotificationsUtil::getSelectedOption(notification, response);
                                              // if Cancel pressed
@@ -2732,7 +2742,13 @@ EAcceptance LLToolDragAndDrop::dad3dApplyToObject(
                                              {
                                                  return;
                                              }
-                                             dropMaterial(obj, face, item, source, source_id, all_faces);
+                                             // the object or item may have gone while the dialog was open
+                                             LLViewerInventoryItem* item = gInventory.getItem(item_id);
+                                             if (obj_ptr->isDead() || !item)
+                                             {
+                                                 return;
+                                             }
+                                             dropMaterial(obj_ptr, face, item, source, source_id, all_faces);
                                          });
             }
         }
