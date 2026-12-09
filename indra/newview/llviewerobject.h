@@ -117,6 +117,12 @@ struct PotentialReturnableObject
 
 //============================================================================
 
+// Per-vehicle diagnostics of object updates (position error, update interval, queue wait,
+// out-of-order packets, creations, kills). Written to SecondLife.log when the debug setting
+// VehicleUpdateLog is TRUE (Advanced > Debug Settings); filter the log by "VehicleSmooth".
+// The empty "if" branch keeps the macro safe in an unbraced if/else.
+#define LL_VEHICLE_LOG() if (!LLViewerObject::vehicleLogEnabled()) {} else LL_INFOS("VehicleSmooth")
+
 class LLViewerObject
 :   public LLPrimitive,
     public LLRefCount,
@@ -688,6 +694,14 @@ public:
     static U32 unpackParentID(LLDataPackerBinaryBuffer* dp, U32& parent_id);
 
 public:
+    // Render-only correction offsets (see processUpdateMessage / idleUpdate): the drawable is
+    // drawn at position + offset and rotation * rotation offset; both decay to identity.
+    const LLVector3& getVisualOffset() const { return mVisualOffset; }
+    const LLQuaternion& getVisualRotOffset() const { return mVisualRotOffset; }
+
+    // Debug setting VehicleUpdateLog, used by LL_VEHICLE_LOG from anywhere (regions, messages)
+    static bool vehicleLogEnabled();
+
     //counter-translation
     void resetChildrenPosition(const LLVector3& offset, bool simplified = false,  bool skip_avatar_child = false) ;
     //counter-rotation
@@ -935,6 +949,16 @@ protected:
     F64Seconds      mLastMessageUpdateSecs;         // Last update from a message from the simulator
     TPACKETID       mLatestRecvPacketID;            // Latest time stamp on message from simulator
     F64SecondsImplicit mRegionCrossExpire;      // frame time we detected region crossing in + wait time
+
+    // Render-only position offset used to hide corrections of fast moving objects (see
+    // processUpdateMessage / idleUpdate). The simulated position is never altered by it.
+    LLVector3       mVisualOffset;
+    LLQuaternion    mVisualRotOffset;   // drawn rotation = true rotation * this (LL order)
+
+    // Last full compressed/cached update seen (position, time): used to estimate a velocity when
+    // none arrives (VehicleEstimateInitialVelocity)
+    LLVector3       mLastFullUpdatePos;
+    F64Seconds      mLastFullUpdateSecs;
 
     // extra data sent from the sim...currently only used for tree species info
     U8* mData;

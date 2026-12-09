@@ -50,4 +50,5 @@ public:
     bool                      mTrusted = false;
     S32                       mCompressedSize = 0;
     S32                       mReceiveSize = -1;
+    F64                       mReceiveTimeSecs = 0.0; // totalTime() in seconds when decoded on the UDP thread
 };

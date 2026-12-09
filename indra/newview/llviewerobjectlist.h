@@ -29,6 +29,7 @@
 
 #include <map>
 #include <set>
+#include <vector>
 
 // common includes
 #include "llstring.h"
@@ -77,6 +78,13 @@ public:
     bool killObject(LLViewerObject *objectp);
     void killObjects(LLViewerRegion *regionp); // Kill all objects owned by a particular region.
     void killAllObjects();
+
+    // Delay the kill of fast moving physical objects (setting VehicleKillDelay) so that one that
+    // is announced again right away (interest changes, region crossings) is reused instead of
+    // being destroyed and recreated without continuity. Returns true if the kill was deferred;
+    // processDeferredKills() runs it later unless the object reappears (cancelDeferredKill).
+    bool deferKill(LLViewerObject* objectp, U32 local_id, LLViewerRegion* regionp);
+    void cancelDeferredKill(const LLUUID& id);
 
     void cleanDeadObjects(const bool use_timer = true); // Clean up the dead object list.
 
@@ -222,6 +230,16 @@ protected:
     std::map<U64, U32> mIPAndPortToIndex;
 
     std::unordered_map<U64, LLUUID> mIndexAndLocalIDToUUID;
+
+    struct DeferredKill
+    {
+        LLUUID  mID;
+        U32     mLocalID;
+        U64     mRegionHandle;
+        F64     mDueSecs;       // LLFrameTimer::getElapsedSeconds()
+    };
+    std::vector<DeferredKill> mDeferredKills;
+    void processDeferredKills();
 
     friend class LLViewerObject;
 
