@@ -139,18 +139,28 @@ bool LLSessionStartRetryTimer::tick()
     }
 
     // Done once the session is initialized or the request is sent.
-    bool done = session->mSessionInitialized || session->startSession();
-    if (!done && ++mAttempts >= MAX_ATTEMPTS)
+    if (session->mSessionInitialized || session->startSession())
     {
-        LL_WARNS("IMVIEW") << "Gave up starting session " << mSessionId << ": no region or ChatSessionRequest capability" << LL_ENDL;
+        if (session->mStartRetryTimer == this)
+        {
+            session->mStartRetryTimer = nullptr;
+        }
+        return true;
+    }
+
+    if (++mAttempts == ATTEMPTS_BEFORE_ERROR)
+    {
+        // Tell the user, as a sent request that isn't answered does, but
+        // don't close the session: it may hold messages, text typed into it,
+        // or a call.  Keep trying, less often, so it starts by itself if the
+        // capability turns up (a slow region, or a teleport).
+        LL_WARNS("IMVIEW") << "Can't start session " << mSessionId
+                           << ": no region or ChatSessionRequest capability; retrying every "
+                           << SLOW_RETRY_PERIOD << "s" << LL_ENDL;
         gIMMgr->showSessionStartError("session_initialization_timed_out_error", mSessionId);
-        done = true;
+        mPeriod = SLOW_RETRY_PERIOD;
     }
-    if (done && session->mStartRetryTimer == this)
-    {
-        session->mStartRetryTimer = nullptr;
-    }
-    return done;
+    return false;
 }
 
 

@@ -568,31 +568,54 @@ TEST_F(IMViewTest, ReopenedP2PSessionIsStartedOnce)
 }
 
 // If the server can't be told about a P2P session for as long as a sent
-// request would wait for its reply, it's reported as timed out like one,
-// instead of being retried forever.
-TEST_F(IMViewTest, P2PSessionThatCantBeStartedTimesOut)
+// request would wait for its reply, it's reported as timed out like one.  But
+// the session isn't closed -- it may hold messages, typed text, or a call --
+// and it's still started, if less eagerly, once it can be.
+TEST_F(IMViewTest, P2PSessionThatCantBeStartedTimesOutButKeepsTrying)
 {
     LLUUID session_id = startP2P(ALICE_ID);
     auto   retries    = startRetryTimers();
     ASSERT_EQ(retries.size(), 1u);
+    EXPECT_EQ(retries[0]->getPeriod(), LLSessionStartRetryTimer::RETRY_PERIOD);
 
     world().mAgentRegion = TestWorld::fakeRegion(); // but no ChatSessionRequest capability
-    for (S32 i = 1; i < LLSessionStartRetryTimer::MAX_ATTEMPTS; ++i)
+    for (S32 i = 1; i < LLSessionStartRetryTimer::ATTEMPTS_BEFORE_ERROR; ++i)
     {
         ASSERT_FALSE(retries[0]->tick()) << "attempt " << i;
     }
     EXPECT_TRUE(world().notificationsNamed("ChatterBoxSessionStartError").empty());
 
-    EXPECT_TRUE(retries[0]->tick());
-    delete retries[0];
-    EXPECT_EQ(session(session_id)->mStartRetryTimer, nullptr);
-    EXPECT_TRUE(world().mP2PVoiceStarts.empty());
-    EXPECT_FALSE(session(session_id)->mSessionInitialized);
-
+    int messages_sent = world().mReliableMessagesSent;
+    EXPECT_FALSE(retries[0]->tick());
     auto errors = world().notificationsNamed("ChatterBoxSessionStartError");
     ASSERT_EQ(errors.size(), 1u);
     EXPECT_EQ(errors[0].mSubstitutions["REASON"].asString(), missing("session_initialization_timed_out_error"));
+    EXPECT_EQ(errors[0].mSubstitutions["RECIPIENT"].asString(), "Alice Tester");
     EXPECT_EQ(errors[0].mPayload["session_id"].asUUID(), session_id);
+
+    // The session stays, and so does its retry, now slower.
+    ASSERT_NE(session(session_id), nullptr);
+    EXPECT_FALSE(session(session_id)->mSessionInitialized);
+    EXPECT_EQ(session(session_id)->mStartRetryTimer, retries[0]);
+    EXPECT_EQ(retries[0]->getPeriod(), LLSessionStartRetryTimer::SLOW_RETRY_PERIOD);
+    EXPECT_EQ(world().mReliableMessagesSent, messages_sent);
+
+    // The error is only shown once.
+    for (S32 i = 0; i < 5; ++i)
+    {
+        ASSERT_FALSE(retries[0]->tick());
+    }
+    EXPECT_EQ(world().notificationsNamed("ChatterBoxSessionStartError").size(), 1u);
+    EXPECT_TRUE(world().mP2PVoiceStarts.empty());
+
+    // The capability turns up: the session is started.
+    world().mCapabilities["ChatSessionRequest"] = "https://sim.test/ChatSessionRequest";
+    EXPECT_TRUE(retries[0]->tick());
+    delete retries[0]; // as LLEventTimer::updateClass() does when tick() returns true
+    EXPECT_EQ(session(session_id)->mStartRetryTimer, nullptr);
+    ASSERT_EQ(world().mP2PVoiceStarts.size(), 1u);
+    EXPECT_EQ(world().mP2PVoiceStarts[0].second, session_id);
+    EXPECT_EQ(sessionTimers().size(), 1u) << "now waiting for the server's reply";
 }
 
 TEST_F(IMViewTest, GroupSessionSendsAStartMessageAndWaitsForTheServer)

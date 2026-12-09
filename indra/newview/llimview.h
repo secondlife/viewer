@@ -61,18 +61,23 @@ private:
 /**
  * Sends the start request for a session that couldn't be started when it was
  * created (no region yet, or the region had no capabilities yet), once it can.
- * Owned by the session (it goes when the session does), and gives up, showing
- * the session start error, after about as long as a sent request waits for
- * the server's reply.
+ * Owned by the session (it goes when the session does).  After about as long
+ * as a sent request waits for the server's reply, it shows the session start
+ * error, and keeps trying less often: the session can't be used until it's
+ * started, but it may hold messages, typed text, or a call, so it isn't
+ * closed.
  */
 class LLSessionStartRetryTimer : public LLEventTimer
 {
 public:
-    static constexpr F32 RETRY_PERIOD = 1.f;
-    static constexpr S32 MAX_ATTEMPTS = 30;
+    static constexpr F32 RETRY_PERIOD          = 1.f;
+    static constexpr S32 ATTEMPTS_BEFORE_ERROR = 30;
+    static constexpr F32 SLOW_RETRY_PERIOD     = 10.f;
 
     LLSessionStartRetryTimer(const LLUUID& session_id) : LLEventTimer(RETRY_PERIOD), mSessionId(session_id) {}
     /* virtual */ bool tick();
+
+    F32 getPeriod() const { return mPeriod; }
 
 private:
     LLUUID mSessionId;
