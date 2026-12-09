@@ -753,7 +753,8 @@ bool LLInventoryFilter::isNonTextFilterActive() const
         || mFilterOps.mFilterCreatorType != mDefaultFilterOps.mFilterCreatorType
         || mFilterOps.mMinDate != mDefaultFilterOps.mMinDate
         || mFilterOps.mMaxDate != mDefaultFilterOps.mMaxDate
-        || mFilterOps.mHoursAgo != mDefaultFilterOps.mHoursAgo;
+        || mFilterOps.mHoursAgo != mDefaultFilterOps.mHoursAgo
+        || mFilterOps.mPermissions != mDefaultFilterOps.mPermissions;
 }
 
 bool LLInventoryFilter::isActive() const
