@@ -508,7 +508,7 @@ bool LLProgressView::onAlertModal(const LLSD& notify)
     return false;
 }
 
-void LLProgressView::handleMediaEvent(LLPluginClassMedia* self, EMediaEvent event)
+void LLProgressView::handleMediaEvent(EMediaEvent event)
 {
     // the intro web content calls javascript::window.close() when it's done
     if( event == MEDIA_EVENT_CLOSE_REQUEST )
@@ -523,10 +523,12 @@ void LLProgressView::handleMediaEvent(LLPluginClassMedia* self, EMediaEvent even
         {
             // hide the media ctrl and wait for startup to be completed before fading to world
             mMediaCtrl->setVisible(false);
-            if (mMediaCtrl->getMediaPlugin())
-            {
-                mMediaCtrl->getMediaPlugin()->stop();
-            }
+            // TODO(cleanup): this used to also call LLPluginClassMedia::stop() via
+            // getMediaPlugin(), which only ever existed on the legacy LLPlugin media
+            // engine, now gone. LLMediaCtrl exposes no backend-agnostic stop()
+            // equivalent today -- left unaddressed here rather than guessed at, since
+            // it's unclear whether embedded-browser intro media actually needs an
+            // explicit stop beyond setVisible(false) above.
 
             // show the progress bar
             getChild<LLView>("stack1")->setVisible(true);

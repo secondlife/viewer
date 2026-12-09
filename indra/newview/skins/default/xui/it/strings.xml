@@ -63,6 +63,7 @@ Larghezza banda: [NET_BANDWITH]kbit/s
 Fattore livello di dettaglio: [LOD_FACTOR]
 Qualità di rendering: [RENDER_QUALITY]
 Memoria texture: [TEXTURE_MEMORY]MB
+Cache su disco: [DISK_CACHE_INFO]
 	</string>
 	<string name="AboutOSXHiDPI">
 		Modalità display HiDPI: [HIDPI]
@@ -4426,9 +4427,6 @@ Se il messaggio persiste, contatta [SUPPORT_SITE].
 	</string>
 	<string name="IM_moderated_chat_label">
 		(Moderato: Voci disattivate di default)
-	</string>
-	<string name="IM_unavailable_text_label">
-		La chat di testo non è disponibile per questa chiamata.
 	</string>
 	<string name="IM_muted_text_label">
 		La chat di testo è stata disabilitata da un moderatore di gruppo.

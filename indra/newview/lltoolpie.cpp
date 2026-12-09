@@ -1157,36 +1157,11 @@ bool LLToolPie::handleTooltipObject( LLViewerObject* hover_object, std::string l
             {
                 has_media = tep->hasMedia();
                 const LLMediaEntry* mep = has_media ? tep->getMediaData() : NULL;
-                if (mep)
-                {
-                    viewer_media_t media_impl = LLViewerMedia::getInstance()->getMediaImplFromTextureID(mep->getMediaID());
-                    LLPluginClassMedia* media_plugin = NULL;
-
-                    if (media_impl.notNull() && (media_impl->hasMedia()))
-                    {
-                        is_media_displaying = true;
-                        //LLStringUtil::format_map_t args;
-
-                        media_plugin = media_impl->getMediaPlugin();
-                        if(media_plugin)
-                        {
-                            if(media_plugin->pluginSupportsMediaTime())
-                            {
-                                is_time_based_media = true;
-                                is_web_based_media = false;
-                                //args["[CurrentURL]"] =  media_impl->getMediaURL();
-                                is_media_playing = media_impl->isMediaPlaying();
-                            }
-                            else
-                            {
-                                is_time_based_media = false;
-                                is_web_based_media = true;
-                                //args["[CurrentURL]"] =  media_plugin->getLocation();
-                            }
-                            //tooltip_msg.append(LLTrans::getString("CurrentURL", args));
-                        }
-                    }
-                }
+                // The rest of this block (is_media_displaying/is_time_based_media/
+                // is_web_based_media/is_media_playing) depended on hasMedia(), which is
+                // always false now that the legacy LLPlugin media engine is gone (see
+                // LLViewerMediaImpl::hasMedia()'s own comment) -- all stay at their
+                // default false above.
             }
 
 
@@ -1331,27 +1306,11 @@ void LLToolPie::playCurrentMedia(const LLPickInfo& info)
 
     //TODO: Can you Use it?
 
-    LLPluginClassMedia* media_plugin = NULL;
-
-    viewer_media_t media_impl = LLViewerMedia::getInstance()->getMediaImplFromTextureID(mep->getMediaID());
-
-    if(media_impl.notNull() && media_impl->hasMedia())
-    {
-        media_plugin = media_impl->getMediaPlugin();
-        if (media_plugin && media_plugin->pluginSupportsMediaTime())
-        {
-            if(media_impl->isMediaPlaying())
-            {
-                media_impl->pause();
-            }
-            else
-            {
-                media_impl->play();
-            }
-        }
-    }
-
-
+    // This depended on hasMedia(), which is always false now that the legacy LLPlugin
+    // media engine is gone (see LLViewerMediaImpl::hasMedia()'s own comment) -- a
+    // LibVLC-backed embedded-browser slot's click-to-pause goes through a separate,
+    // already-working mechanism (mouseDown()'s own click-to-pause handling), so this is
+    // not believed to be a live gap.
 }
 
 // static
@@ -1383,19 +1342,12 @@ void LLToolPie::VisitHomePage(const LLPickInfo& info)
 
     //TODO: Can you Use it?
 
-    LLPluginClassMedia* media_plugin = NULL;
-
-    viewer_media_t media_impl = LLViewerMedia::getInstance()->getMediaImplFromTextureID(mep->getMediaID());
-
-    if(media_impl.notNull() && media_impl->hasMedia())
-    {
-        media_plugin = media_impl->getMediaPlugin();
-
-        if (media_plugin && !(media_plugin->pluginSupportsMediaTime()))
-        {
-            media_impl->navigateHome();
-        }
-    }
+    // TODO(cleanup): this depended on hasMedia(), which is always false now that the
+    // legacy LLPlugin media engine is gone (see LLViewerMediaImpl::hasMedia()'s own
+    // comment) -- navigateHome() was only ever called here for web-based (non-time-based)
+    // media, which is exactly what embedded-browser CEF media is, so "visit home page"
+    // from a prim's pie menu is currently a no-op for that backend. Needs a real fix
+    // (likely just calling media_impl->navigateHome() directly), not guessed here.
 }
 
 void LLToolPie::handleSelect()

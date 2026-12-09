@@ -1497,9 +1497,10 @@ SDL_AppResult LLWindowSDL::handleEvent(const SDL_Event& event, bool app_has_focu
                 mKeyVirtualKey = SDLK_RETURN;
             }
 
-            gKeyboard->handleKeyDown(mKeyVirtualKey, mKeyModifiers);
+            const bool key_handled = gKeyboard->handleKeyDown(mKeyVirtualKey, mKeyModifiers);
 
-            if (mKeyVirtualKey == SDLK_RETURN)
+            // Focused controls such as the browser can consume Return on keydown.
+            if (mKeyVirtualKey == SDLK_RETURN && !key_handled)
             {
                 // fix return key not working when capslock, scrolllock or numlock are enabled
                 mKeyModifiers &= (~(SDL_KMOD_NUM | SDL_KMOD_CAPS | SDL_KMOD_MODE | SDL_KMOD_SCROLL));

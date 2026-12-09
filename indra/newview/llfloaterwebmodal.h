@@ -38,7 +38,7 @@ public:
     bool postBuild() override;
     void onOpen(const LLSD& key) override;
 
-    void handleMediaEvent(LLPluginClassMedia* self, EMediaEvent event) override;
+    void handleMediaEvent(EMediaEvent event) override;
 
 private:
     LLFloaterWebModal(const LLSD& key);

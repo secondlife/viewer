@@ -51,7 +51,6 @@
 #include "llviewermediafocus.h"
 #include "llviewerparcelmgr.h"
 #include "llparcel.h"
-#include "llpluginclassmedia.h"
 #include "llvovolume.h"
 #include "llstatusbar.h"
 #include "llsdutil.h"
@@ -381,7 +380,7 @@ void LLPanelNearByMedia::updateListItem(LLScrollListItem* item, LLViewerMediaImp
         //          s += llformat("%g/", (float)impl->getApproximateTextureInterest());
         debug_str += llformat("%g/", (float)(NULL == impl->getSomeObject()) ? 0.0 : impl->getSomeObject()->getPixelArea());
 
-        debug_str += LLPluginClassMedia::priorityToString(impl->getPriority());
+        debug_str += LLMediaPriority::priorityToString(impl->getPriority());
 
         if(impl->hasMedia() || impl->isUsingEmbeddedBrowser())
         {

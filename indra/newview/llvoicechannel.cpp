@@ -37,6 +37,7 @@
 #include "llviewerregion.h"
 #include "llvoicechannel.h"
 #include "llcorehttputil.h"
+#include "workqueue.h"
 
 LLVoiceChannel::voice_channel_map_t LLVoiceChannel::sVoiceChannelMap;
 LLVoiceChannel* LLVoiceChannel::sCurrentVoiceChannel = NULL;
@@ -83,7 +84,12 @@ LLVoiceChannel::~LLVoiceChannel()
     }
     LLVoiceClient::removeObserver(this);
 
-    sVoiceChannelMap.erase(mSessionID);
+    // a duplicate channel was never registered, so must not unregister the original
+    voice_channel_map_t::iterator found_it = sVoiceChannelMap.find(mSessionID);
+    if (found_it != sVoiceChannelMap.end() && found_it->second == this)
+    {
+        sVoiceChannelMap.erase(found_it);
+    }
 }
 
 void LLVoiceChannel::setChannelInfo(const LLSD &channelInfo)
@@ -303,7 +309,11 @@ LLVoiceChannel* LLVoiceChannel::getCurrentVoiceChannel()
 
 void LLVoiceChannel::updateSessionID(const LLUUID& new_session_id)
 {
-    sVoiceChannelMap.erase(sVoiceChannelMap.find(mSessionID));
+    voice_channel_map_t::iterator found_it = sVoiceChannelMap.find(mSessionID);
+    if (found_it != sVoiceChannelMap.end() && found_it->second == this)
+    {
+        sVoiceChannelMap.erase(found_it);
+    }
     mSessionID = new_session_id;
     sVoiceChannelMap.insert(std::make_pair(mSessionID, this));
 }
@@ -364,7 +374,9 @@ void LLVoiceChannel::suspend()
         sSuspendedVoiceChannel = sCurrentVoiceChannel;
         sSuspended = true;
 
-        sCurrentVoiceChannelChangedSignal(sSuspendedVoiceChannel->mSessionID);
+        // there may be no current channel, e.g. if it was destroyed;
+        // resume() then falls back to the proximal channel
+        sCurrentVoiceChannelChangedSignal(sSuspendedVoiceChannel ? sSuspendedVoiceChannel->mSessionID : LLUUID::null);
     }
 }
 
@@ -446,9 +458,7 @@ void LLVoiceChannelGroup::activate()
     if (callStarted())
     {
         // we have the channel info, just need to use it now
-        LLVoiceClient::getInstance()->setNonSpatialChannel(mChannelInfo,
-                                                           mIsP2P && (mCallDirection == OUTGOING_CALL),
-                                                           mIsP2P);
+        joinNonSpatialChannel(mChannelInfo);
 
         if (mIsP2P)
         {
@@ -489,7 +499,7 @@ void LLVoiceChannelGroup::requestChannelInfo()
         std::string url = region->getCapability("ChatSessionRequest");
 
         LLCoros::instance().launch("LLVoiceChannelGroup::voiceCallCapCoro",
-            boost::bind(&LLVoiceChannelGroup::voiceCallCapCoro, this, url));
+            boost::bind(&LLVoiceChannelGroup::voiceCallCapCoro, url, mSessionID, getHandle()));
     }
 }
 
@@ -522,10 +532,16 @@ void LLVoiceChannelGroup::setChannelInfo(const LLSD& channelInfo)
     else if ( mIsRetrying )
     {
         // we have the channel info, just need to use it now
-        LLVoiceClient::getInstance()->setNonSpatialChannel(channelInfo,
-                                                           mCallDirection == OUTGOING_CALL,
-                                                           mIsP2P);
+        joinNonSpatialChannel(channelInfo);
     }
+}
+
+void LLVoiceChannelGroup::joinNonSpatialChannel(const LLSD& channel_info)
+{
+    // Outgoing P2P-over-ad-hoc calls wait for the other party to join before
+    // reporting STATUS_JOINED, and hang up when they leave; group calls do neither.
+    bool outgoing_p2p = mIsP2P && (mCallDirection == OUTGOING_CALL);
+    LLVoiceClient::getInstance()->setNonSpatialChannel(channel_info, outgoing_p2p, mIsP2P);
 }
 
 void LLVoiceChannelGroup::handleStatusChange(EStatusType type)
@@ -612,7 +628,8 @@ void LLVoiceChannelGroup::setState(EState state)
     }
 }
 
-void LLVoiceChannelGroup::voiceCallCapCoro(std::string url)
+//static
+void LLVoiceChannelGroup::voiceCallCapCoro(std::string url, LLUUID session_id, LLHandle<LLVoiceChannel> channel_handle)
 {
     LLCore::HttpRequest::policy_t httpPolicy(LLCore::HttpRequest::DEFAULT_POLICY_ID);
     LLCoreHttpUtil::HttpCoroutineAdapter::ptr_t
@@ -621,7 +638,7 @@ void LLVoiceChannelGroup::voiceCallCapCoro(std::string url)
 
     LLSD postData;
     postData["method"] = "call";
-    postData["session-id"] = mSessionID;
+    postData["session-id"] = session_id;
     LLSD altParams;
     std::string  preferred_voice_server_type = gSavedSettings.getString("VoiceServerType");
     if (preferred_voice_server_type.empty())
@@ -637,13 +654,30 @@ void LLVoiceChannelGroup::voiceCallCapCoro(std::string url)
 
     LLSD result = httpAdapter->postAndSuspend(httpRequest, url, postData);
 
+    // Act on the reply on the main coroutine: the channel drives the voice
+    // module, notifications and UI, which use LLMutex, and LLMutex mustn't be
+    // locked from a coroutine.
+    LL::WorkQueue::ptr_t main_queue = LL::WorkQueue::getInstance("mainloop");
+    if (!main_queue)
+    {
+        LL_WARNS("Voice") << "No main loop work queue (quitting?); dropping ChatSessionRequest reply for session " << session_id << LL_ENDL;
+        return;
+    }
+    main_queue->post([session_id, channel_handle, result]()
+                     { handleVoiceCallCapResult(session_id, channel_handle, result); });
+}
+
+//static
+void LLVoiceChannelGroup::handleVoiceCallCapResult(const LLUUID& session_id, LLHandle<LLVoiceChannel> channel_handle, LLSD result)
+{
     LLSD httpResults = result[LLCoreHttpUtil::HttpCoroutineAdapter::HTTP_RESULTS];
     LLCore::HttpStatus status = LLCoreHttpUtil::HttpCoroutineAdapter::getStatusFromLLSD(httpResults);
 
-    LLVoiceChannel* channelp = LLVoiceChannel::getChannelByID(mSessionID);
+    // the channel may have been destroyed while the request was outstanding
+    LLVoiceChannel* channelp = channel_handle.get();
     if (!channelp)
     {
-        LL_WARNS("Voice") << "Unable to retrieve channel with Id = " << mSessionID << LL_ENDL;
+        LL_WARNS("Voice") << "Voice channel for session " << session_id << " is gone; dropping its ChatSessionRequest reply" << LL_ENDL;
         return;
     }
 
@@ -671,10 +705,10 @@ void LLVoiceChannelGroup::voiceCallCapCoro(std::string url)
     LLSD::map_const_iterator iter;
     for (iter = result.beginMap(); iter != result.endMap(); ++iter)
     {
-        LL_DEBUGS("Voice") << "LLVoiceChannelGroup::voiceCallCapCoro got "
+        LL_DEBUGS("Voice") << "LLVoiceChannelGroup::handleVoiceCallCapResult got "
             << iter->first << LL_ENDL;
     }
-    LL_INFOS("Voice") << "LLVoiceChannelGroup::voiceCallCapCoro got " << result << LL_ENDL;
+    LL_INFOS("Voice") << "LLVoiceChannelGroup::handleVoiceCallCapResult got " << result << LL_ENDL;
 
     channelp->setChannelInfo(result["voice_credentials"]);
 }
@@ -697,12 +731,8 @@ void LLVoiceChannelProximal::activate()
 {
     if (callStarted()) return;
 
-    if((LLVoiceChannel::sCurrentVoiceChannel != this) && (LLVoiceChannel::getState() == STATE_CONNECTED))
-    {
-        // we're connected to a non-spatial channel, so disconnect.
-        LLVoiceClient::getInstance()->leaveNonSpatialChannel();
-    }
-
+    // LLVoiceChannel::activate() deactivates the previous channel, which leaves
+    // any non-spatial channel it was in.
     LLVoiceClient::getInstance()->activateSpatialChannel(true);
     LLVoiceChannel::activate();
 }
@@ -781,196 +811,3 @@ void LLVoiceChannelProximal::deactivate()
     LLVoiceClient::getInstance()->activateSpatialChannel(false);
 }
 
-
-//
-// LLVoiceChannelP2P
-//
-LLVoiceChannelP2P::LLVoiceChannelP2P(const LLUUID      &session_id,
-                                     const std::string &session_name,
-                                     const LLUUID      &other_user_id,
-                                    LLVoiceP2POutgoingCallInterface* outgoing_call_interface) :
-    LLVoiceChannelGroup(session_id, session_name, true),
-    mOtherUserID(other_user_id),
-    mReceivedCall(false),
-    mOutgoingCallInterface(outgoing_call_interface)
-{
-    mChannelInfo = LLVoiceClient::getInstance()->getP2PChannelInfoTemplate(other_user_id);
-}
-
-void LLVoiceChannelP2P::handleStatusChange(EStatusType type)
-{
-    LL_INFOS("Voice") << "P2P CALL CHANNEL STATUS CHANGE: incoming=" << int(mReceivedCall) << " newstatus=" << LLVoiceClientStatusObserver::status2string(type) << " (mState=" << mState << ")" << LL_ENDL;
-
-    // status updates
-    switch(type)
-    {
-    case STATUS_LEFT_CHANNEL:
-        if (callStarted() && !mIgnoreNextSessionLeave && !sSuspended)
-        {
-            // *TODO: use it to show DECLINE voice notification
-            if (mState == STATE_RINGING)
-            {
-                // other user declined call
-                LLNotificationsUtil::add("P2PCallDeclined", mNotifyArgs);
-            }
-            else
-            {
-                // other user hung up, so we didn't end the call
-                mCallEndedByAgent = false;
-            }
-            deactivate();
-        }
-        mIgnoreNextSessionLeave = false;
-        return;
-    case STATUS_JOINING:
-        // because we join session we expect to process session leave event in the future. EXT-7371
-        // may be this should be done in the LLVoiceChannel::handleStatusChange.
-        mIgnoreNextSessionLeave = false;
-        break;
-
-    default:
-        break;
-    }
-
-    LLVoiceChannel::handleStatusChange(type);
-}
-
-void LLVoiceChannelP2P::handleError(EStatusType type)
-{
-    switch(type)
-    {
-    case ERROR_NOT_AVAILABLE:
-        LLNotificationsUtil::add("P2PCallNoAnswer", mNotifyArgs);
-        break;
-    default:
-        break;
-    }
-
-    LLVoiceChannel::handleError(type);
-}
-
-void LLVoiceChannelP2P::activate()
-{
-    if (callStarted()) return;
-
-    //call will be counted as ended by user unless this variable is changed in handleStatusChange()
-    mCallEndedByAgent = true;
-
-    LLVoiceChannel::activate();
-
-    if (callStarted())
-    {
-        // no session handle yet, we're starting the call
-        if (mIncomingCallInterface == nullptr)
-        {
-            mReceivedCall = false;
-            mOutgoingCallInterface->callUser(mOtherUserID);
-        }
-        // otherwise answering the call
-        else
-        {
-            if (!mIncomingCallInterface->answerInvite())
-            {
-                mCallEndedByAgent = false;
-                mIncomingCallInterface.reset();
-                handleError(ERROR_UNKNOWN);
-                return;
-            }
-            // using the incoming call interface invalidates it.  Clear it out here so we can't reuse it by accident.
-            mIncomingCallInterface.reset();
-        }
-
-        // Add the party to the list of people with which we've recently interacted.
-        addToTheRecentPeopleList();
-
-        //Default mic is ON on initiating/joining P2P calls
-        if (!LLVoiceClient::getInstance()->getUserPTTState() && LLVoiceClient::getInstance()->getPTTIsToggle())
-        {
-            LLVoiceClient::getInstance()->inputUserControlState(true);
-        }
-    }
-}
-
-void LLVoiceChannelP2P::deactivate()
-{
-    if (callStarted())
-    {
-        mOutgoingCallInterface->hangup();
-    }
-    LLVoiceChannel::deactivate();
-}
-
-
-void LLVoiceChannelP2P::requestChannelInfo()
-{
-    // pretend we have everything we need, since P2P doesn't use channel info
-    if (sCurrentVoiceChannel == this)
-    {
-        setState(STATE_CALL_STARTED);
-    }
-}
-
-// receiving session from other user who initiated call
-void LLVoiceChannelP2P::setChannelInfo(const LLSD& channel_info)
-{
-    mChannelInfo        = channel_info;
-    bool needs_activate = false;
-    if (callStarted())
-    {
-        // defer to lower agent id when already active
-        if (mOtherUserID < gAgent.getID())
-        {
-            // pretend we haven't started the call yet, so we can connect to this session instead
-            deactivate();
-            needs_activate = true;
-        }
-        else
-        {
-            // we are active and have priority, invite the other user again
-            // under the assumption they will join this new session
-            mOutgoingCallInterface->callUser(mOtherUserID);
-            return;
-        }
-    }
-
-    mReceivedCall = true;
-    if (channel_info.isDefined() && channel_info.isMap())
-    {
-        mIncomingCallInterface = LLVoiceClient::getInstance()->getIncomingCallInterface(channel_info);
-    }
-    if (needs_activate)
-    {
-        activate();
-    }
-}
-
-void LLVoiceChannelP2P::resetChannelInfo()
-{
-    mChannelInfo = LLVoiceClient::getInstance()->getP2PChannelInfoTemplate(mOtherUserID);
-    mState = STATE_NO_CHANNEL_INFO; // we have template, not full info
-}
-
-void LLVoiceChannelP2P::setState(EState state)
-{
-    LL_INFOS("Voice") << "P2P CALL STATE CHANGE: incoming=" << int(mReceivedCall) << " oldstate=" << mState << " newstate=" << state << LL_ENDL;
-
-    if (mReceivedCall) // incoming call
-    {
-        // you only "answer" voice invites in p2p mode
-        // so provide a special purpose message here
-        if (mReceivedCall && state == STATE_RINGING)
-        {
-            //TODO: remove or redirect this call status notification
-    //          LLCallInfoDialog::show("answering", mNotifyArgs);
-            doSetState(state);
-            return;
-        }
-    }
-
-    LLVoiceChannel::setState(state);
-}
-
-void LLVoiceChannelP2P::addToTheRecentPeopleList()
-{
-    LLRecentPeople::instance().add(mOtherUserID);
-}

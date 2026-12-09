@@ -49,6 +49,7 @@ public:
     ~LLFloaterIMNearbyChat() {}
 
     static LLFloaterIMNearbyChat* buildFloater(const LLSD& key);
+    static LLFloaterIMNearbyChat* findInstance();
 
     /*virtual*/ bool postBuild();
     /*virtual*/ void onOpen(const LLSD& key);

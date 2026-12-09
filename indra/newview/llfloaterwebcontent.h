@@ -85,7 +85,7 @@ public:
 
 protected:
     // inherited from LLViewerMediaObserver
-    /*virtual*/ void handleMediaEvent(LLPluginClassMedia* self, EMediaEvent event);
+    /*virtual*/ void handleMediaEvent(EMediaEvent event);
 
     void onClickBack();
     void onClickForward();

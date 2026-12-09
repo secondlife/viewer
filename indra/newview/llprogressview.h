@@ -59,7 +59,7 @@ public:
     /*virtual*/ void setVisible(bool visible);
 
     // inherited from LLViewerMediaObserver
-    /*virtual*/ void handleMediaEvent(LLPluginClassMedia* self, EMediaEvent event);
+    /*virtual*/ void handleMediaEvent(EMediaEvent event);
 
     void setText(const std::string& text);
     void setPercent(const F32 percent);

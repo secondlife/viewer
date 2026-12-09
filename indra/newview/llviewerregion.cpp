@@ -3020,6 +3020,30 @@ void LLViewerRegion::clearVOCacheFromMemory()
     mImpl->mCacheMap.clear();
 }
 
+static void query_pbr_terrain_features(LLViewerRegion* regionp)
+{
+    if (!regionp)
+    {
+        return;
+    }
+    std::string cap = regionp->getCapability("ModifyRegion"); // needed for queueQuery
+    if (cap.empty())
+    {
+        LLFloaterRegionInfo::sRefreshFromRegion(regionp);
+        return;
+    }
+    LLPBRTerrainFeatures::queueQuery(*regionp, [](LLUUID region_id, bool success, const LLModifyRegion& composition_changes)
+    {
+        if (!success) { return; }
+        LLViewerRegion* region = LLWorld::getInstance()->getRegionFromID(region_id);
+        if (!region) { return; }
+        LLVLComposition* compp = region->getComposition();
+        if (!compp) { return; }
+        compp->apply(composition_changes);
+        LLFloaterRegionInfo::sRefreshFromRegion(region);
+    });
+}
+
 void LLViewerRegion::unpackRegionHandshake()
 {
     LLMessageSystem *msg = gMessageSystem;
@@ -3169,22 +3193,17 @@ void LLViewerRegion::unpackRegionHandshake()
             compp->setParamsReady();
         }
 
-        std::string cap = getCapability("ModifyRegion"); // needed for queueQuery
-        if (cap.empty())
+        // A neighbor's handshake can arrive before its capabilities.
+        if (capabilitiesReceived())
         {
-            LLFloaterRegionInfo::sRefreshFromRegion(this);
+            query_pbr_terrain_features(this);
         }
         else
         {
-            LLPBRTerrainFeatures::queueQuery(*this, [](LLUUID region_id, bool success, const LLModifyRegion& composition_changes)
+            LLFloaterRegionInfo::sRefreshFromRegion(this);
+            setCapabilitiesReceivedCallback([](const LLUUID&, LLViewerRegion* regionp)
             {
-                if (!success) { return; }
-                LLViewerRegion* region = LLWorld::getInstance()->getRegionFromID(region_id);
-                if (!region) { return; }
-                LLVLComposition* compp = region->getComposition();
-                if (!compp) { return; }
-                compp->apply(composition_changes);
-                LLFloaterRegionInfo::sRefreshFromRegion(region);
+                query_pbr_terrain_features(regionp);
             });
         }
     }

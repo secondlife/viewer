@@ -203,7 +203,8 @@ public:
             return true; // will fail silently
         }
 
-        std::string fl_name = params[0].asString();
+        // Note: case sensitive. Names need to match registerFloaters.
+        std::string fl_name = LLURI::unescape(params[0].asString());
 
         // External browsers explicitly ask user about opening links
         // so treat "external" same as "clicked" in this case,

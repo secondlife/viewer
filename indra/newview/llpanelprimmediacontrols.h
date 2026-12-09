@@ -140,7 +140,6 @@ private:
 
     LLViewerMediaImpl* getTargetMediaImpl();
     LLViewerObject* getTargetObject();
-    LLPluginClassMedia* getTargetMediaPlugin();
 
 private:
 

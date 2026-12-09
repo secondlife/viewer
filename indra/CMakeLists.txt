@@ -136,10 +136,11 @@ if( LL_TESTS )
 add_subdirectory(${VIEWER_PREFIX}test)
 endif()
 
-if (ENABLE_MEDIA_PLUGINS)
-# viewer media plugins
-add_subdirectory(${LIBS_OPEN_PREFIX}media_plugins)
-endif (ENABLE_MEDIA_PLUGINS)
+# media_plugins/ (cef/libvlc/gstreamer10/base/example) removed entirely --
+# the whole legacy LLPlugin-hosted media plugin system is superseded
+# end-to-end by the embedded browser, and base/example directly depended on
+# the deleted LLPlugin IPC engine (llplugininstance.h/llpluginmessage.h/
+# llpluginmessageclasses.h) so couldn't be kept as a standalone reference.
 
 if (LINUX)
   add_subdirectory(llappearanceutility)

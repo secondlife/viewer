@@ -2626,7 +2626,7 @@ void LLPipeline::markOccluder(LLSpatialGroup* group)
                 parent->getElementCount() == 0 &&
                 parent->needsUpdate())
             {
-                sCull->pushOcclusionGroup(group);
+                sCull->pushOcclusionGroup(parent);
                 parent->setOcclusionState(LLSpatialGroup::ACTIVE_OCCLUSION);
             }
         }
@@ -4230,6 +4230,20 @@ void LLPipeline::renderGeomPostDeferred(LLCamera& camera)
             for( S32 i = 0; i < poolp->getNumPostDeferredPasses(); i++ )
             {
                 LLVertexBuffer::unbind();
+
+                if (sImpostorRender)
+                {
+                    LLRenderTarget* target = LLRenderTarget::getCurrentBoundTarget();
+                    if (target && target->getNumTextures() > 1)
+                    {
+                        // Forward shaders output only color, so draw to the color buffer only.
+                        // Otherwise the impostor's normal and specular buffers get garbage.
+                        // Set per pass because binding other targets resets this.
+                        GLenum buff = GL_COLOR_ATTACHMENT0;
+                        glDrawBuffers(1, &buff);
+                    }
+                }
+
                 poolp->beginPostDeferredPass(i);
                 for (iter2 = iter1; iter2 != mPools.end(); iter2++)
                 {
@@ -11049,6 +11063,14 @@ void LLPipeline::generateImpostor(LLVOAvatar* avatar, bool preview_avatar, bool 
     else
     {
         avatar->mImpostor.clear();
+
+        if (LLPipeline::sRenderDeferred && avatar->mImpostor.getNumTextures() > 2)
+        {
+            // Alpha objects don't write normals. A zero normal lights as black, so default to facing the camera.
+            static const GLfloat default_normal[] = { 0.5f, 0.5f, 0.f, 0.f };
+            glClearBufferfv(GL_COLOR, 2, default_normal);
+        }
+
         renderGeomDeferred(camera);
 
         renderGeomPostDeferred(camera);

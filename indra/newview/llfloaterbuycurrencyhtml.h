@@ -40,7 +40,7 @@ public:
     ~LLFloaterBuyCurrencyHTML();
     bool postBuild() override;
     void onClose(bool app_quitting) override;
-    void handleMediaEvent(LLPluginClassMedia* self, EMediaEvent event) override;
+    void handleMediaEvent(EMediaEvent event) override;
 
     void navigateToFinalURL();
     void setShortfall(S32 shortfall) { mShortfall = shortfall; }

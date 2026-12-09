@@ -2443,7 +2443,6 @@ Clicca su Accetta per unirti alla chat oppure su Declina per declinare l'invito.
 	<notification name="VoiceChannelDisconnected">Sei stato scollegato da [VOICE_CHANNEL_NAME].  Verrai ora ricollegato alla chat vocale nei dintorni.</notification>
 	<notification name="VoiceChannelDisconnectedP2P">[VOICE_CHANNEL_NAME] ha chiuso la chiamata.  Verrai ora ricollegato alla chat vocale nei dintorni.</notification>
 	<notification name="P2PCallDeclined">[VOICE_CHANNEL_NAME] ha declinato la tua chiamata.  Verrai ora ricollegato alla chat vocale nei dintorni.</notification>
-	<notification name="P2PCallNoAnswer">[VOICE_CHANNEL_NAME] non è disponibile per la tua chiamata.  Verrai ora ricollegato alla chat vocale nei dintorni.</notification>
 	<notification name="VoiceChannelJoinFailed">Collegamento a [VOICE_CHANNEL_NAME] non riuscito, riprova più tardi.  Verrai ora ricollegato alla chat vocale nei dintorni.</notification>
 	<notification name="VoiceEffectsExpired">Almeno una delle manipolazioni vocali alle quali sei iscritto è scaduta. 
 [[URL] Fai clic qui] per rinnovare l'abbonamento. 

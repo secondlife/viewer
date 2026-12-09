@@ -3213,9 +3213,6 @@
 	<notification name="P2PCallDeclined">
 		[VOICE_CHANNEL_NAME] отклонил ваш вызов.  Будет установлено подключение к локальному голосовому чату.
 	</notification>
-	<notification name="P2PCallNoAnswer">
-		[VOICE_CHANNEL_NAME] не может принять ваш вызов.  Будет установлено подключение к локальному голосовому чату.
-	</notification>
 	<notification name="VoiceChannelJoinFailed">
 		Не удалось подключиться к [VOICE_CHANNEL_NAME], повторите попытку позже.  Будет установлено подключение к локальному голосовому чату.
 	</notification>

@@ -4343,9 +4343,6 @@ Jeżeli nadal otrzymujesz ten komunikat, skontaktuj się z [SUPPORT_SITE].
 	<string name="IM_moderated_chat_label">
 		(Moderacja: Komunikacja głosowa wyłączona domyślnie)
 	</string>
-	<string name="IM_unavailable_text_label">
-		Czat tekstowy jest nieaktywny dla tej rozmowy.
-	</string>
 	<string name="IM_muted_text_label">
 		Twój czat tekstowy w grupie został wyłączony przez Moderatora Grupy.
 	</string>

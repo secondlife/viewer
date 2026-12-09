@@ -1,6 +1,13 @@
 /**
  * @file llpluginclassmediaowner.h
- * @brief LLPluginClassMedia handles interaction with a plugin which knows about the "media" message class.
+ * @brief Media event vocabulary (EMediaEvent/EMediaStatus) and the owner
+ * callback interface every media-consuming UI class implements. Despite the
+ * filename (kept for minimal churn -- the owner interface itself never had
+ * any plugin/IPC dependency), there is no actual "plugin" behind this
+ * anymore: the legacy LLPluginClassMedia engine these events used to
+ * originate from was removed once the embedded browser replaced it
+ * end-to-end (see indra/llplugin/CMakeLists.txt's own comment). Every event
+ * today comes from the embedded browser's producer over shared memory.
  *
  * @cond
  * $LicenseInfo:firstyear=2008&license=viewerlgpl$
@@ -28,12 +35,6 @@
 
 #ifndef LL_LLPLUGINCLASSMEDIAOWNER_H
 #define LL_LLPLUGINCLASSMEDIAOWNER_H
-
-#include "llpluginprocessparent.h"
-#include "llrect.h"
-#include <queue>
-
-class LLPluginClassMedia;
 
 class LLPluginClassMediaOwner
 {
@@ -85,7 +86,7 @@ public:
     } EMediaStatus;
 
     virtual ~LLPluginClassMediaOwner() {};
-    virtual void handleMediaEvent(LLPluginClassMedia* /*self*/, EMediaEvent /*event*/) {};
+    virtual void handleMediaEvent(EMediaEvent /*event*/) {};
 };
 
 #endif // LL_LLPLUGINCLASSMEDIAOWNER_H

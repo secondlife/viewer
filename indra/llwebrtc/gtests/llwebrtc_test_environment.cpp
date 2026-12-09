@@ -1,8 +1,8 @@
 /**
  * @file llwebrtc_test_environment.cpp
- * @brief Initializes llwebrtc once for the whole UNIT_TEST_llwebrtc run.
+ * @brief Initializes llwebrtc once for the whole INTEGRATION_TEST_llwebrtc run.
  *
- * Not linked into UNIT_TEST_llwebrtc_shutdown, which manages init/terminate
+ * Not linked into INTEGRATION_TEST_llwebrtc_shutdown, which manages init/terminate
  * itself in every test.
  *
  * $LicenseInfo:firstyear=2026&license=viewerlgpl$

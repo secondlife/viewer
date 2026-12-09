@@ -67,6 +67,6 @@ bool LLPanelHome::postBuild()
     return true;
 }
 
-void LLPanelHome::handleMediaEvent(LLPluginClassMedia *self, EMediaEvent event)
+void LLPanelHome::handleMediaEvent(EMediaEvent event)
 {
 }

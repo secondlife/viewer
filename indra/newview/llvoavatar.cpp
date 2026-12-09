@@ -5523,7 +5523,9 @@ U32 LLVOAvatar::renderSkinned()
 
         if (!LLDrawPoolAvatar::sSkipTransparent || LLPipeline::sImpostorRender)
         {
-            LLGLState blend(GL_BLEND, !mIsDummy);
+            // Impostor G-buffer pass writes alpha 0, so blending would make legacy hair black(see #5237). Use alpha masking only.
+            bool gbuffer_pass = LLPipeline::sImpostorRender && LLDrawPoolAvatar::sSkipTransparent;
+            LLGLState blend(GL_BLEND, !mIsDummy && !gbuffer_pass);
             num_indices += renderTransparent(first_pass);
         }
 

@@ -69,6 +69,58 @@ std::vector<U8> string_to_vector(const std::string& str)
 
 namespace tut
 {
+    struct TestLLUZipHelper
+    {
+    };
+
+    typedef test_group<TestLLUZipHelper> TestLLUZipHelperGroup;
+    typedef TestLLUZipHelperGroup::object TestLLUZipHelperObject;
+    TestLLUZipHelperGroup gTestLLUZipHelperGroup("LLSD zip size limits");
+
+    template<> template<>
+    void TestLLUZipHelperObject::test<1>()
+    {
+        LLSD input("size limit boundary");
+        std::string compressed = zip_llsd(input);
+        std::ostringstream serialized;
+        LLSDSerialize::toBinary(input, serialized);
+        const size_t output_size = serialized.str().size();
+        const U8* compressed_data = reinterpret_cast<const U8*>(compressed.data());
+        const S32 compressed_size = static_cast<S32>(compressed.size());
+
+        LLSD output;
+        ensure_equals("below limit", LLUZipHelper::unzip_llsd(output, compressed_data, compressed_size, output_size - 1),
+                      LLUZipHelper::ZR_SIZE_ERROR);
+        ensure_equals("at limit", LLUZipHelper::unzip_llsd(output, compressed_data, compressed_size, output_size),
+                      LLUZipHelper::ZR_OK);
+        ensure_equals("above limit", LLUZipHelper::unzip_llsd(output, compressed_data, compressed_size, output_size + 1),
+                      LLUZipHelper::ZR_OK);
+        ensure_equals("unpacked value", output, input);
+    }
+
+    template<> template<>
+    void TestLLUZipHelperObject::test<2>()
+    {
+        LLSD small_input("under the default limit");
+        std::string small_compressed = zip_llsd(small_input);
+        LLSD output;
+        ensure_equals("small input uses the default limit",
+                      LLUZipHelper::unzip_llsd(output,
+                                               reinterpret_cast<const U8*>(small_compressed.data()),
+                                               static_cast<S32>(small_compressed.size())),
+                      LLUZipHelper::ZR_OK);
+        ensure_equals("unpacked small value", output, small_input);
+
+        std::vector<U8> large_payload(4 * 1024 * 1024, 0);
+        LLSD large_input(large_payload);
+        std::string large_compressed = zip_llsd(large_input);
+        ensure_equals("oversized expansion uses the default limit",
+                      LLUZipHelper::unzip_llsd(output,
+                                               reinterpret_cast<const U8*>(large_compressed.data()),
+                                               static_cast<S32>(large_compressed.size())),
+                      LLUZipHelper::ZR_SIZE_ERROR);
+    }
+
     struct sd_xml_data
     {
         sd_xml_data()

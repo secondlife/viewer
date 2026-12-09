@@ -49,7 +49,7 @@ public:
 
 private:
     // inherited from LLViewerMediaObserver
-    /*virtual*/ void handleMediaEvent(LLPluginClassMedia *self, EMediaEvent event);
+    /*virtual*/ void handleMediaEvent(EMediaEvent event);
 
     LLMediaCtrl *mBrowser;
     bool         mFirstView;
