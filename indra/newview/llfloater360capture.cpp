@@ -640,7 +640,7 @@ void LLFloater360Capture::capture360Images()
 // once the request is made to navigate to the web page containing the code
 // to process the 6 images into an EQR one, we have to wait for it to finish
 // loaded - we get a "navigate complete" event when that happens that we can act on
-void LLFloater360Capture::handleMediaEvent(LLPluginClassMedia* self, EMediaEvent event)
+void LLFloater360Capture::handleMediaEvent(EMediaEvent event)
 {
     switch (event)
     {
@@ -655,9 +655,7 @@ void LLFloater360Capture::handleMediaEvent(LLPluginClassMedia* self, EMediaEvent
             // Confirm that the navigation event does indeed apply to the
             // page we are looking for. At the moment, this is the only
             // one we care about so the test is superfluous but that might change.
-            // self is nullptr for an embedded-browser-originated event -- fall back to
-            // what LLMediaCtrl itself tracks rather than dereferencing a null plugin.
-            std::string navigate_url = self ? self->getNavigateURI() : mWebBrowser->getCurrentNavUrl();
+            std::string navigate_url = mWebBrowser->getCurrentNavUrl();
             if (navigate_url.find(mEqrGenHTML) != std::string::npos)
             {
                 // this string is being passed across to the web so replace all the windows backslash

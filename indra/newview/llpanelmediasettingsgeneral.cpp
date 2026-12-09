@@ -50,7 +50,6 @@
 #include "llmediactrl.h"
 #include "llpanelcontents.h"
 #include "llpermissions.h"
-#include "llpluginclassmedia.h"
 #include "llfloatermediasettings.h"
 #include "llfloatertools.h"
 #include "lltrans.h"
@@ -133,35 +132,14 @@ void LLPanelMediaSettingsGeneral::draw()
     };
 
     // enable/disable UI based on type of media
+    //
+    // This used to distinguish time-based media (e.g. QuickTime movies, muted here and
+    // exposing AUTO_LOOP instead of CURRENT_URL) from browser-type media via the legacy
+    // LLPlugin media engine's own pluginSupportsMediaTime() -- that engine is gone, and
+    // embedded-browser preview media has no equivalent distinction, so this always takes
+    // the browser-type (non-time-based) branch now, same as before this cleanup (preview
+    // media was always embedded-browser in practice).
     bool reset_button_is_active = true;
-    if (mPreviewMedia)
-    {
-        if (LLPluginClassMedia* media_plugin = mPreviewMedia->getMediaPlugin())
-        {
-            // turn off volume (if we can) for preview. Note: this really only
-            // works for QuickTime movies right now - no way to control the
-            // volume of a flash app embedded in a page for example
-            media_plugin->setVolume( 0 );
-
-            // some controls are only appropriate for time or browser type plugins
-            // so we selectively enable/disable them - need to do it in draw
-            // because the information from plugins arrives assynchronously
-            if (media_plugin->pluginSupportsMediaTime())
-            {
-                getChildView( LLMediaEntry::CURRENT_URL_KEY )->setEnabled( false );
-                reset_button_is_active = false;
-                getChildView("current_url_label")->setEnabled(false );
-                getChildView( LLMediaEntry::AUTO_LOOP_KEY )->setEnabled( true );
-            }
-            else
-            {
-                getChildView( LLMediaEntry::CURRENT_URL_KEY )->setEnabled( true );
-                reset_button_is_active = true;
-                getChildView("current_url_label")->setEnabled(true );
-                getChildView( LLMediaEntry::AUTO_LOOP_KEY )->setEnabled( false );
-            };
-        };
-    };
 
     // current URL can change over time, update it here
     updateCurrentUrl();
@@ -453,7 +431,7 @@ bool LLPanelMediaSettingsGeneral::navigateHomeSelectedFace(bool only_if_current_
                             LLViewerMedia::getInstance()->getMediaImplFromTextureID(object->getTE(face)->getMediaData()->getMediaID());
                         if (media_impl)
                         {
-                            media_impl->setPriority(LLPluginClassMedia::PRIORITY_NORMAL);
+                            media_impl->setPriority(LLMediaPriority::PRIORITY_NORMAL);
                             media_impl->navigateHome();
 
                             if (!only_if_current_is_empty)

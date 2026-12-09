@@ -3,48 +3,22 @@
 project(llplugin)
 
 include(00-Common)
-include(CURL)
-include(LLCommon)
-include(LLImage)
-include(LLWindow)
 
-set(llplugin_SOURCE_FILES
-    llpluginclassmedia.cpp
-    llplugininstance.cpp
-    llpluginmessage.cpp
-    llpluginmessagepipe.cpp
-    llpluginprocesschild.cpp
-    llpluginprocessparent.cpp
-    llpluginsharedmemory.cpp
-    )
-
+# What's left here is deliberately tiny: just the shared media-event/priority
+# vocabulary (llpluginclassmediaowner.h, llmediapriority.h) that both the
+# legacy CEF/LibVLC plugins and the embedded browser spoke. The actual
+# plugin/IPC engine this library used to contain (LLPluginClassMedia,
+# LLPluginInstance, LLPluginMessage*, LLPluginProcessChild/Parent,
+# LLPluginSharedMemory) was removed once the embedded browser replaced the
+# legacy plugins end-to-end and every call site into that engine was
+# confirmed unreachable (see the legacy-plugin-removal audit referenced from
+# the viewer's own memory notes). Header-only now -- no sources to compile.
 set(llplugin_HEADER_FILES
     CMakeLists.txt
-    llpluginclassmedia.h
+    llmediapriority.h
     llpluginclassmediaowner.h
-    llplugininstance.h
-    llpluginmessage.h
-    llpluginmessageclasses.h
-    llpluginmessagepipe.h
-    llpluginprocesschild.h
-    llpluginprocessparent.h
-    llpluginsharedmemory.h
     )
 
-list(APPEND llplugin_SOURCE_FILES ${llplugin_HEADER_FILES})
-
-add_library (llplugin ${llplugin_SOURCE_FILES})
+add_library (llplugin INTERFACE)
+target_sources(llplugin INTERFACE ${llplugin_HEADER_FILES})
 target_include_directories( llplugin  INTERFACE   ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries( llplugin llcommon llmath llmessage llxml )
-
-if (USE_PRECOMPILED_HEADERS)
-  target_precompile_headers(llplugin REUSE_FROM llprecompiled)
-endif ()
-
-# SLPlugin.exe only ever hosts media_plugin_cef/libvlc/example (confirmed: the
-# only caller of LLPluginProcessParent::create() in the whole codebase is
-# LLPluginClassMedia::init()) -- nothing to host once those aren't built either.
-if (ENABLE_MEDIA_PLUGINS)
-  add_subdirectory(slplugin)
-endif (ENABLE_MEDIA_PLUGINS)
-

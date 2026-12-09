@@ -238,7 +238,7 @@ public:
      */
     void updateData() override;
 
-    void handleMediaEvent(LLPluginClassMedia* self, EMediaEvent event) override;
+    void handleMediaEvent(EMediaEvent event) override;
 
     void onAvatarNameCache(const LLUUID& agent_id, const LLAvatarName& av_name);
 

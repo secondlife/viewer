@@ -1886,15 +1886,6 @@ if (WINDOWS)
       SLVlcProducer
       )
 
-    if (ENABLE_MEDIA_PLUGINS)
-      list(APPEND COPY_INPUT_DEPENDENCIES
-           SLPlugin
-           media_plugin_cef
-           media_plugin_libvlc
-           media_plugin_example
-           )
-    endif (ENABLE_MEDIA_PLUGINS)
-
     if (TARGET ll::discord_sdk)
         list(APPEND COPY_INPUT_DEPENDENCIES
              ${SHARED_LIB_STAGING_DIR}/discord_partner_sdk.dll
@@ -1988,9 +1979,6 @@ if (WINDOWS)
       add_dependencies(${VIEWER_BINARY_NAME} copy_win_scripts)
     endif (EXISTS ${CMAKE_SOURCE_DIR}/copy_win_scripts)
 
-    if (ENABLE_MEDIA_PLUGINS)
-      add_dependencies(${VIEWER_BINARY_NAME} SLPlugin)
-    endif (ENABLE_MEDIA_PLUGINS)
     add_dependencies(${VIEWER_BINARY_NAME} SLCefProducer SLVlcProducer)
 
     # sets the 'working directory' for debugging from visual studio.
@@ -2220,24 +2208,6 @@ if (LINUX)
     SLVlcProducer
     )
 
-  # SLPlugin/media_plugin_* are gated behind ENABLE_MEDIA_PLUGINS in CMake
-  # (off by default -- embedded-browser media replaces them) -- this used to
-  # be unconditional, which would already fail on a normal
-  # ENABLE_MEDIA_PLUGINS=OFF configure of this branch (those targets don't
-  # exist at all), independent of anything else about the Linux port; never
-  # caught until now because nobody had actually configured this branch on
-  # Linux since that default changed. Matches WindowsManifest's/DarwinManifest's
-  # own if(ENABLE_MEDIA_PLUGINS) guard for the same targets.
-  if (ENABLE_MEDIA_PLUGINS)
-    list(APPEND COPY_INPUT_DEPENDENCIES
-      SLPlugin
-      media_plugin_cef
-      media_plugin_gstreamer10
-      media_plugin_libvlc
-      media_plugin_example
-      )
-  endif (ENABLE_MEDIA_PLUGINS)
-
   add_custom_command(
       OUTPUT ${product}.tar.xz
       COMMAND ${PYTHON_EXECUTABLE}
@@ -2364,17 +2334,6 @@ if (DARWIN)
       --versionfile=${CMAKE_CURRENT_BINARY_DIR}/viewer_version.txt
     )
 
-  # SLPlugin/media_plugin_* are gated behind ENABLE_MEDIA_PLUGINS in CMake
-  # (off by default -- embedded-browser media replaces them) -- this
-  # unconditional add_dependencies() would already fail on a normal
-  # ENABLE_MEDIA_PLUGINS=OFF configure of this branch (those targets don't
-  # exist at all), independent of anything else about the macOS port; never
-  # caught until now because nobody had actually configured this branch on
-  # Darwin since that default changed. Matches WindowsManifest's own
-  # if(ENABLE_MEDIA_PLUGINS) guard for the same targets.
-  if (ENABLE_MEDIA_PLUGINS)
-    add_dependencies(${VIEWER_BINARY_NAME} SLPlugin media_plugin_libvlc media_plugin_cef)
-  endif (ENABLE_MEDIA_PLUGINS)
   add_dependencies(${VIEWER_BINARY_NAME} llembeddedbrowser SLCefProducer SLVlcProducer)
 
   if (ENABLE_SIGNING)

@@ -53,11 +53,11 @@ void LLFloaterWebModal::onOpen(const LLSD& key)
     }
 }
 
-void LLFloaterWebModal::handleMediaEvent(LLPluginClassMedia* self, EMediaEvent event)
+void LLFloaterWebModal::handleMediaEvent(EMediaEvent event)
 {
     if (event == MEDIA_EVENT_NAME_CHANGED)
     {
-        const std::string page_title = self->getMediaName();
-        setTitle(page_title.empty() ? self->getLocation() : page_title);
+        const std::string page_title = mWebBrowser->getMediaName();
+        setTitle(page_title.empty() ? mWebBrowser->getCurrentNavUrl() : page_title);
     }
 }

@@ -48,7 +48,6 @@
 #include "llimagejpeg.h"
 #include "llimagetga.h"
 #include "llinventorymodel.h"   // gInventory
-#include "llpluginclassmedia.h"
 #include "llresourcedata.h"
 #include "llstatusbar.h"
 #include "llviewermedia.h"
@@ -364,24 +363,6 @@ void LLFilePickerReplyThread::notify(const std::vector<std::string>& filenames)
     }
 }
 
-
-LLMediaFilePicker::LLMediaFilePicker(LLPluginClassMedia* plugin, LLFilePicker::ELoadFilter filter, bool get_multiple)
-    : LLFilePickerThread(filter, get_multiple),
-    mPlugin(plugin->getSharedPtr())
-{
-}
-
-LLMediaFilePicker::LLMediaFilePicker(LLPluginClassMedia* plugin, LLFilePicker::ESaveFilter filter, const std::string &proposed_name)
-    : LLFilePickerThread(filter, proposed_name),
-    mPlugin(plugin->getSharedPtr())
-{
-}
-
-void LLMediaFilePicker::notify(const std::vector<std::string>& filenames)
-{
-    mPlugin->sendPickFileResponse(mResponses);
-    mPlugin = NULL;
-}
 
 LLEmbeddedMediaFilePicker::LLEmbeddedMediaFilePicker(LLViewerMediaImpl* media, LLFilePicker::ELoadFilter filter, bool get_multiple)
     : LLFilePickerThread(filter, get_multiple),

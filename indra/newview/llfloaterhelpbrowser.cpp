@@ -30,7 +30,6 @@
 
 #include "llfloaterreg.h"
 #include "llhttpconstants.h"
-#include "llpluginclassmedia.h"
 #include "llmediactrl.h"
 #include "llviewerwindow.h"
 #include "llviewercontrol.h"
@@ -61,15 +60,10 @@ bool LLFloaterHelpBrowser::postBuild()
 
 void LLFloaterHelpBrowser::buildURLHistory()
 {
-    // Get all of the entries in the "browser" collection
-    LLSD browser_history = LLURLHistory::getURLHistory("browser");
-
-    // initialize URL history in the plugin
-    LLPluginClassMedia *plugin = mBrowser->getMediaPlugin();
-    if (plugin)
-    {
-        plugin->initializeUrlHistory(browser_history);
-    }
+    // This used to seed the legacy LLPlugin media engine's own URL history
+    // (LLPluginClassMedia::initializeUrlHistory()) from LLURLHistory's "browser"
+    // collection; that engine is gone and the embedded-browser backend has no
+    // equivalent concept to seed.
 }
 
 void LLFloaterHelpBrowser::onOpen(const LLSD& key)
@@ -91,14 +85,12 @@ void LLFloaterHelpBrowser::onClose(bool app_quitting)
     destroy(); // really destroy this dialog on closure, it's relatively heavyweight.
 }
 
-void LLFloaterHelpBrowser::handleMediaEvent(LLPluginClassMedia* self, EMediaEvent event)
+void LLFloaterHelpBrowser::handleMediaEvent(EMediaEvent event)
 {
     switch (event)
     {
     case MEDIA_EVENT_LOCATION_CHANGED:
-        // self is nullptr for an embedded-browser-originated event -- fall back to what
-        // LLMediaCtrl itself already tracks rather than dereferencing a null plugin.
-        setCurrentURL(self ? self->getLocation() : mBrowser->getCurrentNavUrl());
+        setCurrentURL(mBrowser->getCurrentNavUrl());
         break;
 
     case MEDIA_EVENT_NAVIGATE_BEGIN:

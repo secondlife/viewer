@@ -949,7 +949,7 @@ void LLPanelLogin::loadLoginPage()
     }
 }
 
-void LLPanelLogin::handleMediaEvent(LLPluginClassMedia* self, EMediaEvent event)
+void LLPanelLogin::handleMediaEvent(EMediaEvent event)
 {
     constexpr F32 REFRESH_DELAY = 2.f;
     switch (event)
@@ -1449,10 +1449,11 @@ void LLPanelLogin::draw()
     // Should be removed after the proper fix for resizing is implemented
     if (mForceRefresh && mForceRefreshTimer.hasExpired())
     {
-        if (mWebBrowser->getMediaPlugin())
-        {
-            mWebBrowser->getMediaPlugin()->forceRenderRefresh();
-        }
+        // TODO(cleanup): this black-screen workaround (#5607) called
+        // LLPluginClassMedia::forceRenderRefresh(), which only ever existed on the legacy
+        // LLPlugin media engine, now gone -- the embedded-browser backend has no
+        // equivalent, so this is currently a no-op for that backend. Needs a real fix
+        // (e.g. a resize nudge via LLEmbeddedBrowser), not guessed here.
         mForceRefresh = false;
     }
 }

@@ -154,8 +154,6 @@ public:
         bool ensureMediaSourceExists();
         void unloadMediaSource();
 
-        LLPluginClassMedia* getMediaPlugin();
-
         bool setCaretColor( unsigned int red, unsigned int green, unsigned int blue );
 
         void setDecoupleTextureSize(bool decouple) { mDecoupleTextureSize = decouple; }
@@ -184,7 +182,7 @@ public:
         void onFocusReceived();
 
         // Incoming media event dispatcher
-        virtual void handleMediaEvent(LLPluginClassMedia* self, EMediaEvent event);
+        virtual void handleMediaEvent(EMediaEvent event);
 
         // right click debugging item
         void onOpenWebInspector();

@@ -33,6 +33,7 @@
 
 #include "llfeaturemanager.h"
 #include "lldir.h"
+#include "llprocess.h"
 
 #include "llsys.h"
 #include "llgl.h"

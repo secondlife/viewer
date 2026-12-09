@@ -45,7 +45,7 @@ class LLFloaterHelpBrowser :
     /*virtual*/ void onOpen(const LLSD& key);
 
     // inherited from LLViewerMediaObserver
-    /*virtual*/ void handleMediaEvent(LLPluginClassMedia* self, EMediaEvent event);
+    /*virtual*/ void handleMediaEvent(EMediaEvent event);
 
     void openMedia(const std::string& media_url);
 

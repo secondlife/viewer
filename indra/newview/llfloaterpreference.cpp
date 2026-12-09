@@ -106,7 +106,6 @@
 #include "llworld.h"
 #include "lluictrlfactory.h"
 #include "llviewermedia.h"
-#include "llpluginclassmedia.h"
 #include "llteleporthistorystorage.h"
 #include "llproxy.h"
 #include "llweb.h"

@@ -41,7 +41,6 @@
 #include "lldebugmessagebox.h"
 #include "llweb.h"
 #include "llrender.h"
-#include "llpluginclassmedia.h"
 #include "llslurl.h"
 #include "lluictrlfactory.h"    // LLDefaultChildRegistry
 #include "llkeyboard.h"
@@ -257,9 +256,6 @@ bool LLMediaCtrl::handleToolTip(S32 x, S32 y, MASK mask)
 {
     std::string hover_text;
 
-    if (mMediaSource && mMediaSource->hasMedia())
-        hover_text = mMediaSource->getMediaPlugin()->getHoverText();
-
     if(hover_text.empty())
     {
         return false;
@@ -466,14 +462,14 @@ bool LLMediaCtrl::postBuild ()
 
 void LLMediaCtrl::onOpenWebInspector()
 {
-    if (mMediaSource && mMediaSource->hasMedia())
-        mMediaSource->getMediaPlugin()->showWebInspector( true );
+    // Never wired up for the embedded-browser backend -- the legacy plugin engine's
+    // getMediaPlugin() this used to call is gone. Chrome remote debugging is the shipped
+    // replacement (see Embedded_Browser.md's DevTools section).
 }
 
 void LLMediaCtrl::onShowSource()
 {
-    if (mMediaSource && mMediaSource->hasMedia())
-        mMediaSource->getMediaPlugin()->showPageSource();
+    // See onOpenWebInspector()'s own comment.
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -840,13 +836,6 @@ void LLMediaCtrl::unloadMediaSource()
 
 ////////////////////////////////////////////////////////////////////////////////
 //
-LLPluginClassMedia* LLMediaCtrl::getMediaPlugin()
-{
-    return mMediaSource.isNull() ? NULL : mMediaSource->getMediaPlugin();
-}
-
-////////////////////////////////////////////////////////////////////////////////
-//
 void LLMediaCtrl::draw()
 {
     F32 alpha = getDrawContext().mAlpha;
@@ -1110,7 +1099,7 @@ void LLMediaCtrl::convertInputCoords(S32& x, S32& y)
 ////////////////////////////////////////////////////////////////////////////////
 // inherited from LLViewerMediaObserver
 //virtual
-void LLMediaCtrl::handleMediaEvent(LLPluginClassMedia* self, EMediaEvent event)
+void LLMediaCtrl::handleMediaEvent(EMediaEvent event)
 {
     switch(event)
     {
@@ -1136,16 +1125,13 @@ void LLMediaCtrl::handleMediaEvent(LLPluginClassMedia* self, EMediaEvent event)
 
         case MEDIA_EVENT_CURSOR_CHANGED:
         {
-            // self is nullptr for an embedded-browser-originated event (see
-            // LLViewerMediaImpl::updateEmbeddedBrowserEvents()) -- it has no
-            // LLPluginClassMedia to ask for a cursor name.
-            LL_DEBUGS("Media") <<  "Media event:  MEDIA_EVENT_CURSOR_CHANGED, new cursor is " << (self ? self->getCursorName() : "(embedded browser)") << LL_ENDL;
+            LL_DEBUGS("Media") <<  "Media event:  MEDIA_EVENT_CURSOR_CHANGED" << LL_ENDL;
         }
         break;
 
         case MEDIA_EVENT_NAVIGATE_BEGIN:
         {
-            LL_DEBUGS("Media") <<  "Media event:  MEDIA_EVENT_NAVIGATE_BEGIN, url is " << (self ? self->getNavigateURI() : mMediaSource->getCurrentMediaURL()) << LL_ENDL;
+            LL_DEBUGS("Media") <<  "Media event:  MEDIA_EVENT_NAVIGATE_BEGIN, url is " << mMediaSource->getCurrentMediaURL() << LL_ENDL;
             hideNotification();
             mLoadingState = LOADING_STATE_LOADING;
         };
@@ -1153,29 +1139,29 @@ void LLMediaCtrl::handleMediaEvent(LLPluginClassMedia* self, EMediaEvent event)
 
         case MEDIA_EVENT_NAVIGATE_COMPLETE:
         {
-            // self can be null for embedded-browser media (see isUsingEmbeddedBrowser()'s
-            // own comment) -- develop's own version of this line assumes a real
-            // LLPluginClassMedia* and crashes for that backend.
-            LL_DEBUGS("Media") <<  "Media event:  MEDIA_EVENT_NAVIGATE_COMPLETE, result string is: " << (self ? self->getNavigateResultString() : "(embedded browser)") << LL_ENDL;
+            LL_DEBUGS("Media") <<  "Media event:  MEDIA_EVENT_NAVIGATE_COMPLETE" << LL_ENDL;
             mLoadingState = LOADING_STATE_LOADED;
         };
         break;
 
         case MEDIA_EVENT_PROGRESS_UPDATED:
         {
-            LL_DEBUGS("Media") <<  "Media event:  MEDIA_EVENT_PROGRESS_UPDATED, loading at " << self->getProgressPercent() << "%" << LL_ENDL;
+            // Never fired for the embedded-browser backend (see
+            // LLViewerMediaImpl::updateEmbeddedBrowserEvents()) -- the legacy plugin
+            // engine that used to raise this is gone.
+            LL_DEBUGS("Media") <<  "Media event:  MEDIA_EVENT_PROGRESS_UPDATED" << LL_ENDL;
         };
         break;
 
         case MEDIA_EVENT_STATUS_TEXT_CHANGED:
         {
-            LL_DEBUGS("Media") <<  "Media event:  MEDIA_EVENT_STATUS_TEXT_CHANGED, new status text is: " << (self ? self->getStatusText() : mMediaSource->getStatusText()) << LL_ENDL;
+            LL_DEBUGS("Media") <<  "Media event:  MEDIA_EVENT_STATUS_TEXT_CHANGED, new status text is: " << mMediaSource->getStatusText() << LL_ENDL;
         };
         break;
 
         case MEDIA_EVENT_LOCATION_CHANGED:
         {
-            LL_DEBUGS("Media") <<  "Media event:  MEDIA_EVENT_LOCATION_CHANGED, new uri is: " << (self ? self->getLocation() : mMediaSource->getCurrentMediaURL()) << LL_ENDL;
+            LL_DEBUGS("Media") <<  "Media event:  MEDIA_EVENT_LOCATION_CHANGED, new uri is: " << mMediaSource->getCurrentMediaURL() << LL_ENDL;
         };
         break;
 
@@ -1192,15 +1178,12 @@ void LLMediaCtrl::handleMediaEvent(LLPluginClassMedia* self, EMediaEvent event)
 
         case MEDIA_EVENT_CLICK_LINK_HREF:
         {
-            // retrieve the event parameters. self is null for an embedded-browser-originated
-            // event (see LLViewerMediaImpl::updateEmbeddedBrowserEvents()) -- it has no
-            // isOverrideClickTarget()/getOverrideClickTarget() override state (that's only
-            // ever set on a real LLPluginClassMedia, see llfloatertos.cpp), so embedded just
-            // uses its own plain click target.
-            std::string url = self ? self->getClickURL() : mMediaSource->getClickURL();
-            std::string target = self ? (self->isOverrideClickTarget() ? self->getOverrideClickTarget() : self->getClickTarget())
-                                       : mMediaSource->getClickTarget();
-            std::string uuid = self ? self->getClickUUID() : mMediaSource->getClickUUID();
+            // Embedded-browser media has no isOverrideClickTarget()/getOverrideClickTarget()
+            // override state (that was only ever set on a real LLPluginClassMedia, see
+            // llfloatertos.cpp), so this just uses its own plain click target.
+            std::string url = mMediaSource->getClickURL();
+            std::string target = mMediaSource->getClickTarget();
+            std::string uuid = mMediaSource->getClickUUID();
             LL_DEBUGS("Media") << "Media event:  MEDIA_EVENT_CLICK_LINK_HREF, target is \"" << target << "\", uri is " << url << LL_ENDL;
 
             // try as slurl first
@@ -1229,7 +1212,7 @@ void LLMediaCtrl::handleMediaEvent(LLPluginClassMedia* self, EMediaEvent event)
 
         case MEDIA_EVENT_CLICK_LINK_NOFOLLOW:
         {
-            LL_DEBUGS("Media") <<  "Media event:  MEDIA_EVENT_CLICK_LINK_NOFOLLOW, uri is " << (self ? self->getClickURL() : mMediaSource->getClickURL()) << LL_ENDL;
+            LL_DEBUGS("Media") <<  "Media event:  MEDIA_EVENT_CLICK_LINK_NOFOLLOW, uri is " << mMediaSource->getClickURL() << LL_ENDL;
         };
         break;
 
@@ -1267,72 +1250,49 @@ void LLMediaCtrl::handleMediaEvent(LLPluginClassMedia* self, EMediaEvent event)
 
         case MEDIA_EVENT_GEOMETRY_CHANGE:
         {
-            LL_DEBUGS("Media") << "Media event:  MEDIA_EVENT_GEOMETRY_CHANGE, uuid is " << self->getClickUUID() << LL_ENDL;
+            // Never fired for the embedded-browser backend -- the legacy plugin engine
+            // that used to raise this is gone.
+            LL_DEBUGS("Media") << "Media event:  MEDIA_EVENT_GEOMETRY_CHANGE" << LL_ENDL;
         }
         break;
 
         case MEDIA_EVENT_AUTH_REQUEST:
         {
-            LLNotification::Params auth_request_params;
-            auth_request_params.name = "AuthRequest";
-
-            // pass in host name and realm for site (may be zero length but will always exist)
-            LLSD args;
-            LLURL raw_url( self->getAuthURL().c_str() );
-            args["HOST_NAME"] = raw_url.getAuthority();
-            args["REALM"] = self->getAuthRealm();
-            auth_request_params.substitutions = args;
-
-            auth_request_params.payload = LLSD().with("media_id", mMediaTextureID);
-            auth_request_params.functor.function = boost::bind(&LLViewerMedia::authSubmitCallback, _1, _2);
-            LLNotifications::instance().add(auth_request_params);
+            // Never fired for the embedded-browser backend -- the legacy plugin engine
+            // that used to raise this is gone.
         };
         break;
 
         case MEDIA_EVENT_LINK_HOVERED:
         {
-            LL_DEBUGS("Media") <<  "Media event:  MEDIA_EVENT_LINK_HOVERED, hover text is: " << self->getHoverText() << LL_ENDL;
+            // Never fired for the embedded-browser backend -- the legacy plugin engine
+            // that used to raise this is gone.
+            LL_DEBUGS("Media") <<  "Media event:  MEDIA_EVENT_LINK_HOVERED" << LL_ENDL;
             mHoverTextChanged = true;
         };
         break;
 
         case MEDIA_EVENT_FILE_DOWNLOAD:
         {
-            // self is nullptr for an embedded-browser-originated event -- see
-            // LLViewerMediaImpl::getFileDownloadFilename()/respondToFileDialog().
             if (mAllowFileDownload)
             {
                 // pick a file from SAVE FILE dialog
                 // for now the only thing that should be allowed to save is 360s
-                std::string suggested_filename = self ? self->getFileDownloadFilename() : mMediaSource->getFileDownloadFilename();
+                std::string suggested_filename = mMediaSource->getFileDownloadFilename();
                 LLFilePicker::ESaveFilter filter = LLFilePicker::FFSAVE_ALL;
                 if (suggested_filename.find(".jpg") != std::string::npos || suggested_filename.find(".jpeg") != std::string::npos)
                     filter = LLFilePicker::FFSAVE_JPEG;
                 if (suggested_filename.find(".png") != std::string::npos)
                     filter = LLFilePicker::FFSAVE_PNG;
 
-                if (self)
-                {
-                    (new LLMediaFilePicker(self, filter, suggested_filename))->getFile();
-                }
-                else
-                {
-                    (new LLEmbeddedMediaFilePicker(mMediaSource, filter, suggested_filename))->getFile();
-                }
+                (new LLEmbeddedMediaFilePicker(mMediaSource, filter, suggested_filename))->getFile();
             }
             else
             {
                 // Media might be blocked, waiting for a file,
                 // send an empty response to unblock it
                 const std::vector<std::string> empty_response;
-                if (self)
-                {
-                    self->sendPickFileResponse(empty_response);
-                }
-                else
-                {
-                    mMediaSource->respondToFileDialog(empty_response);
-                }
+                mMediaSource->respondToFileDialog(empty_response);
 
                 LLNotificationsUtil::add("MediaFileDownloadUnsupported");
             }
@@ -1346,8 +1306,7 @@ void LLMediaCtrl::handleMediaEvent(LLPluginClassMedia* self, EMediaEvent event)
 
         case MEDIA_EVENT_DEBUG_MESSAGE:
         {
-            // self is nullptr for an embedded-browser-originated event.
-            std::string debug_text = self ? self->getDebugMessageText() : mMediaSource->getDebugMessageText();
+            std::string debug_text = mMediaSource->getDebugMessageText();
             // Page-originated console output (any web page's console.log/warn/error,
             // not just ours) used to be written to the viewer log unconditionally --
             // gated behind the same debug toggle as the rest of this event's plugin
@@ -1362,11 +1321,6 @@ void LLMediaCtrl::handleMediaEvent(LLPluginClassMedia* self, EMediaEvent event)
             // Handle text extraction responses
             if (debug_text.find(PAGE_TEXT_EXTRACT_MARKER) != std::string::npos)
             {
-                if (LLPluginClassMedia* plugin = getMediaPlugin())
-                {
-                    // Disable plugin debugging if it was used just for text extraction
-                    plugin->enableMediaPluginDebugging(media_debugging);
-                }
                 // Extract the pump name and page text
                 size_t marker_pos = debug_text.find(PAGE_TEXT_EXTRACT_MARKER);
                 if (marker_pos != std::string::npos)
@@ -1391,7 +1345,7 @@ void LLMediaCtrl::handleMediaEvent(LLPluginClassMedia* self, EMediaEvent event)
     };
 
     // chain all events to any potential observers of this object.
-    emitEvent(self, event);
+    emitEvent(event);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -1523,14 +1477,11 @@ std::string LLMediaCtrl::getMediaLoadingStatus()
 
 std::string LLMediaCtrl::getMediaTitle()
 {
-    if (mMediaSource)
-    {
-        if (LLPluginClassMedia* plugin = mMediaSource->getMediaPlugin())
-        {
-            return plugin->getMediaName();
-        }
-    }
-    return "unknown";
+    // Backend-agnostic (see getMediaName()'s own comment) -- going through
+    // getMediaPlugin() directly (as this used to) always returned "unknown" for the
+    // embedded-browser backend, since there's no real LLPluginClassMedia to ask.
+    std::string name = getMediaName();
+    return name.empty() ? "unknown" : name;
 }
 
 bool LLMediaCtrl::executeJavaScript(const std::string& script)
@@ -1623,14 +1574,10 @@ void LLMediaCtrlListener::getMediaText(const LLSD& request)
         return;
     }
 
-    // Enable plugin debugging to capture console messages -- embedded browser has no
-    // equivalent toggle (its console-message callback always forwards), so this only
-    // applies to the legacy plugin path; executeJavaScript() below is what actually
-    // gates on whether there's any media to run this against, for either backend.
-    if (LLPluginClassMedia* plugin = media_ctrl->getMediaPlugin())
-    {
-        plugin->enableMediaPluginDebugging(true);
-    }
+    // Console messages are always captured for the embedded-browser backend (its
+    // console-message callback always forwards; no "plugin debugging" toggle to
+    // enable) -- executeJavaScript() below is what actually gates on whether there's
+    // any media to run this against.
     std::string pump_name = request["reply"].asString();
 
     // Execute JavaScript to extract page text, embedding pump name in the marker
@@ -1659,13 +1606,15 @@ void LLMediaCtrlListener::getPluginsList(const LLSD& request)
         {
             continue;
         }
-        LLPluginClassMedia* plugin = impl->getMediaPlugin();
 
         LLSD entry;
         entry["url"] = impl->getCurrentMediaURL();
         entry["mime_type"] = impl->getMimeType();
-        entry["pid"] = plugin ? plugin->getProcessID() : 0;
-        entry["remote_debugging_port"] = plugin ? (S32)plugin->getCefRemoteDebuggingPort() : 0;
+        // Always 0: these described the legacy LLPlugin media engine's own per-media
+        // process, now gone. The embedded-browser backend ships Chrome remote debugging
+        // instead (see Embedded_Browser.md), which isn't per-media-instance the same way.
+        entry["pid"] = 0;
+        entry["remote_debugging_port"] = 0;
 
         plugins.append(entry);
     }

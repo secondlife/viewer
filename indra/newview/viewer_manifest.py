@@ -554,14 +554,6 @@ class Windows_x86_64_Manifest(ViewerManifest):
                                                 '*.bat',
                                                 '*.tar.xz')))
 
-        # Plugin host application -- gated behind ENABLE_MEDIA_PLUGINS in CMake, off by
-        # default (see the media plugin block below); path_optional() is a no-op rather
-        # than a build error when that build didn't produce it.
-        self.path_optional(os.path.join(os.pardir,
-                                        'llplugin', 'slplugin', self.args['configuration'],
-                                        "slplugin.exe"),
-                           "slplugin.exe")
-
         # Get shared libs from the shared libs staging directory
         with self.prefix(src=os.path.join(self.args['build'], os.pardir,
                                           'sharedlibs', self.args['buildtype'])):
@@ -613,23 +605,11 @@ class Windows_x86_64_Manifest(ViewerManifest):
         with self.prefix(src=pkgdir):
             self.path("ca-bundle.crt")
 
-        # media_plugin_cef/libvlc/example (and the SLPlugin.exe that hosts them) are gated
-        # behind ENABLE_MEDIA_PLUGINS in CMake -- off by default, since embedded-browser
-        # media replaces them. path_optional() (rather than path()) means this stays a
-        # no-op, not a build error, when that build produced none of these.
-        with self.prefix(dst="llplugin"):
-            with self.prefix(src=os.path.join(self.args['build'], os.pardir, 'media_plugins')):
-                with self.prefix(src=os.path.join('cef', self.args['configuration'])):
-                    self.path_optional("media_plugin_cef.dll")
-
-                # Media plugins - LibVLC
-                with self.prefix(src=os.path.join('libvlc', self.args['configuration'])):
-                    self.path_optional("media_plugin_libvlc.dll")
-
-                # Media plugins - Example (useful for debugging - not shipped with release viewer)
-                if self.channel_type() != 'release':
-                    with self.prefix(src=os.path.join('example', self.args['configuration'])):
-                        self.path_optional("media_plugin_example.dll")
+        # The legacy SLPlugin.exe host and all of indra/media_plugins/ (cef/libvlc/
+        # gstreamer10/base/example) are gone entirely -- superseded end-to-end by the
+        # embedded browser (SLCefProducer/SLVlcProducer below). base/example directly
+        # depended on the deleted LLPlugin IPC engine, so there was no standalone
+        # reference implementation left to keep buildable/packaged.
 
         with self.prefix(dst="SLCefProducer"):
             # Embedded-browser CEF producer, launched/monitored by the Viewer itself --
@@ -662,12 +642,11 @@ class Windows_x86_64_Manifest(ViewerManifest):
                 self.path("vk_swiftshader_icd.json")
                 self.path("vulkan-1.dll")
                 # dullahan_host.exe (the legacy media_plugin_cef's own CEF subprocess
-                # helper) is deliberately not copied here -- SLCefProducer.exe re-execs
-                # itself for that instead (llCefBrowserLib::ExecuteSubProcess()). Not
-                # path_optional(): dullahan_host.exe ships inside the CEF package itself,
-                # so it always exists on disk regardless of ENABLE_MEDIA_PLUGINS -- only
-                # an unconditional skip actually omits it. Uncomment if
-                # ENABLE_MEDIA_PLUGINS is ever turned back on.
+                # helper, now removed entirely) is deliberately not copied here --
+                # SLCefProducer.exe re-execs itself for that instead
+                # (llCefBrowserLib::ExecuteSubProcess()). Not path_optional(): it ships
+                # inside the CEF package itself, so it always exists on disk -- only an
+                # unconditional skip actually omits it.
                 #self.path("dullahan_host.exe")
 
             # MSVC DLLs needed for CEF and have to be in same directory as plugin
@@ -1192,61 +1171,10 @@ class Darwin_x86_64_Manifest(ViewerManifest):
                                 ):
                         self.path2basename(relpkgdir, libfile)
 
-                # our apps -- SLPlugin.app (and everything under it, below) is
-                # gated behind ENABLE_MEDIA_PLUGINS in CMake (off by default --
-                # embedded-browser media replaces it); path_optional() (not
-                # path2basename()/path()) means this stays a no-op, not a
-                # build error, when that build produced none of these. Never
-                # caught until now because nobody had actually configured
-                # this branch on Darwin since that default changed -- see
-                # SLCefProducer/SLVlcProducer's own copy blocks below for the real,
-                # always-built embedded-browser equivalent.
-                executable_path = {}
-                embedded_apps = [ (os.path.join("llplugin", "slplugin"), "SLPlugin.app") ]
-                for app_bld_dir, app in embedded_apps:
-                    if path_optional(os.path.join(os.pardir, app_bld_dir,
-                                                  self.args['configuration'], app),
-                                     app):
-                        executable_path[app] = \
-                            self.dst_path_of(os.path.join(app, "Contents", "MacOS"))
-
-                # Dullahan helper apps go inside SLPlugin.app -- gated on
-                # SLPlugin.app itself actually having been found above, since
-                # every path_optional() call in here reads from pkgdir/
-                # media_plugins, which exist regardless of ENABLE_MEDIA_PLUGINS
-                # (they're shared with the always-built embedded-browser path).
-                # Without this gate, a normal ENABLE_MEDIA_PLUGINS=OFF build
-                # still copied a full, unsigned Chromium Embedded Framework.framework
-                # (plus long-removed DullahanHelper.app references) into a
-                # SLPlugin.app that has no Info.plist/MacOS/SLPlugin of its own --
-                # a broken, phantom nested bundle that made notarization fail.
-                if executable_path.get("SLPlugin.app"):
-                    with self.prefix(dst=os.path.join(
-                        "SLPlugin.app", "Contents", "Frameworks")):
-                        # copy CEF plugin
-                        path_optional("../media_plugins/cef/" + self.args['configuration'] +
-                                      "/media_plugin_cef.dylib", "media_plugin_cef.dylib")
-
-                        # copy LibVLC plugin
-                        path_optional("../media_plugins/libvlc/" + self.args['configuration'] +
-                                      "/media_plugin_libvlc.dylib", "media_plugin_libvlc.dylib")
-
-                        # CEF framework and vlc libraries goes inside Contents/Frameworks.
-                        with self.prefix(src=os.path.join(pkgdir, 'lib', 'release')):
-                            path_optional("Chromium Embedded Framework.framework",
-                                          "Chromium Embedded Framework.framework")
-                            path_optional("DullahanHelper.app", "DullahanHelper.app")
-                            path_optional("DullahanHelper (Alerts).app", "DullahanHelper (Alerts).app")
-                            path_optional("DullahanHelper (GPU).app", "DullahanHelper (GPU).app")
-                            path_optional("DullahanHelper (Renderer).app", "DullahanHelper (Renderer).app")
-                            path_optional("DullahanHelper (Plugin).app", "DullahanHelper (Plugin).app")
-
-                            # Copy libvlc
-                            path_optional("libvlc*.dylib*", "libvlc*.dylib*")
-                            # copy LibVLC plugins folder
-                            with self.prefix(src='plugins', dst="plugins"):
-                                path_optional("*.dylib", "*.dylib")
-                                path_optional("plugins.dat", "plugins.dat")
+                # The legacy SLPlugin.app host (and the Dullahan helper apps/CEF
+                # framework/libvlc payload that used to live inside it) is gone entirely
+                # -- superseded end-to-end by the embedded browser (SLCefProducer/
+                # SLVlcProducer's own copy blocks just below, always built).
 
                 # SLCefProducer: the embedded-browser CEF producer, launched/
                 # monitored by the Viewer itself, always built (unlike the legacy
@@ -1289,8 +1217,8 @@ class Darwin_x86_64_Manifest(ViewerManifest):
                     # indra/llvlcproducer/CMakeLists.txt's own @executable_path rpath,
                     # no ../.. detour needed). secondlife-bin.exe no longer links libvlc
                     # at all, so this is the only libvlc*.dylib* copy in the whole
-                    # package now (besides the legacy, ENABLE_MEDIA_PLUGINS-gated
-                    # SLPlugin.app path above, off by default).
+                    # package now -- the legacy SLPlugin.app path that used to also copy
+                    # one is gone entirely.
                     with self.prefix(src=relpkgdir):
                         path_optional("libvlc*.dylib*", "libvlc*.dylib*")
                         with self.prefix(src='plugins', dst="plugins"):
@@ -1503,15 +1431,8 @@ class LinuxManifest(ViewerManifest):
 
         with self.prefix(dst="bin"):
             self.path("secondlife-bin","do-not-directly-run-secondlife-bin")
-            # SLPlugin (the legacy plugin host) is gated behind
-            # ENABLE_MEDIA_PLUGINS in CMake, off by default -- embedded-
-            # browser media replaces it. path_optional() (the same fix
-            # already applied to the media_plugin_*.so copies just below)
-            # means this stays a no-op, not a packaging failure, when that
-            # build produced no SLPlugin at all -- path2basename() (the
-            # previous, non-optional call here) has no _optional variant of
-            # its own, so this is its two-argument path()-call equivalent.
-            self.path_optional(os.path.join("../llplugin/slplugin", "SLPlugin"), "SLPlugin")
+            # The legacy SLPlugin host is gone entirely -- superseded end-to-end by the
+            # embedded browser (SLCefProducer/SLVlcProducer below).
             #this copies over the python wrapper script, associated utilities and required libraries, see SL-321, SL-322 and SL-323
             #with self.prefix(src="../viewer_components/manager", dst=""):
             #    self.path("*.py")
@@ -1532,35 +1453,12 @@ class LinuxManifest(ViewerManifest):
         with self.prefix(src=os.path.join(self.args['build'], os.pardir, "llwebrtc" ), dst="lib"):
             self.path("libllwebrtc.so")
 
-        # media_plugin_cef/libvlc/gstreamer10/example are gated behind ENABLE_MEDIA_PLUGINS
-        # in CMake -- off by default, since embedded-browser media replaces them.
-        # path_optional() (rather than path()) means this stays a no-op, not a build error,
-        # when that build produced none of these -- matches the Windows/Darwin manifests'
-        # own identical reasoning (these used to be unconditional path() calls here, which
-        # would already fail packaging on a normal ENABLE_MEDIA_PLUGINS=OFF Linux build;
-        # never caught until now since nobody had actually packaged this branch on Linux
-        # since that default changed). These plugins' own CEF runtime dependency (the old
-        # "dullahan"/cef-bin package, referenced directly below this block previously) was
-        # removed from this repo entirely -- nothing provides libcef.so/dullahan_host/etc.
-        # for this legacy path on any platform any more; SLCefProducer/SLVlcProducer
-        # below are this project's real, shipping CEF/LibVLC integration instead.
-        with self.prefix(dst="bin/llplugin"):
-            with self.prefix(src=os.path.join(self.args['build'], os.pardir, 'media_plugins')):
-                with self.prefix(src='cef'):
-                    self.path_optional("libmedia_plugin_cef.so")
-
-                # Media plugins - LibVLC
-                with self.prefix(src='libvlc'):
-                    self.path_optional("libmedia_plugin_libvlc.so")
-
-                # GStreamer 1.0 Media Plugin
-                with self.prefix(src='gstreamer10'):
-                    self.path_optional("libmedia_plugin_gstreamer10.so")
-
-                # Media plugins - Example (useful for debugging - not shipped with release viewer)
-                if self.channel_type() != 'release':
-                    with self.prefix(src='example'):
-                        self.path_optional("libmedia_plugin_example.so")
+        # The legacy media_plugin_cef/libvlc/gstreamer10 plugins (and the "dullahan"/
+        # cef-bin runtime they depended on), plus base/example, are gone entirely --
+        # superseded end-to-end by the embedded browser (SLCefProducer/SLVlcProducer
+        # below). base/example directly depended on the deleted LLPlugin IPC engine,
+        # so there was no standalone reference implementation left to keep
+        # buildable/packaged.
 
         # SLCefProducer: the embedded-browser CEF producer, launched/monitored by the
         # Viewer itself, always built (unlike the legacy plugin path above) -- see the

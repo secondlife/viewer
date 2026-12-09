@@ -120,13 +120,11 @@ void LLPanelDirWeb::onClickHome( void* data )
     self->navigateToDefaultPage();
 }
 
-void LLPanelDirWeb::handleMediaEvent(LLPluginClassMedia* self, EMediaEvent event)
+void LLPanelDirWeb::handleMediaEvent(EMediaEvent event)
 {
     if (event == MEDIA_EVENT_LOCATION_CHANGED)
     {
-        // self is nullptr for an embedded-browser-originated event -- fall back to what
-        // LLMediaCtrl itself already tracks rather than dereferencing a null plugin.
-        const std::string url = self ? self->getLocation() : mWebBrowser->getCurrentNavUrl();
+        const std::string url = mWebBrowser->getCurrentNavUrl();
         if (url.length())
             mStatusBarText->setText(url);
     }
@@ -138,14 +136,13 @@ void LLPanelDirWeb::handleMediaEvent(LLPluginClassMedia* self, EMediaEvent event
     }
     else if (event == MEDIA_EVENT_STATUS_TEXT_CHANGED)
     {
-        // self is nullptr for an embedded-browser-originated event.
-        const std::string text = self ? self->getStatusText() : mWebBrowser->getStatusText();
+        const std::string text = mWebBrowser->getStatusText();
         if (text.length())
             mStatusBarText->setText(text);
     }
     else if (event == MEDIA_EVENT_LINK_HOVERED)
     {
-        const std::string link = self->getHoverLink();
-        mStatusBarText->setText(link);
+        // Never fired for the embedded-browser backend -- the legacy plugin engine that
+        // used to raise this is gone.
     }
 }

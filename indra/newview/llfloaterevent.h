@@ -51,7 +51,7 @@ public:
 
 
 protected:
-    void handleMediaEvent(LLPluginClassMedia *self, EMediaEvent event) override;
+    void handleMediaEvent(EMediaEvent event) override;
 
     U32             mEventID;
 
