@@ -608,14 +608,15 @@ namespace tut
     {
         set_test_name("Email MFA challenge shows the emailed-code prompt with localized text");
 
-        gKnownStrings["MFAEmailCodeSent"] = "Code sent to [EMAIL]";
+        gKnownStrings["MFAEmailCodeSent"] = "Code sent to the address on your account";
 
+        // login sends empty message_args (and no address: Accounts doesn't provide one)
         logininstance->connect(agentCredential);
-        postMFAChallenge("email", "MFAEmailCodeSent", "server text", llsd::map("EMAIL", "r***@example.com"));
+        postMFAChallenge("email", "MFAEmailCodeSent", "server text", LLSD::emptyMap());
 
         ensure_equals("prompt shown", gNotifyCount, 1);
         ensure_equals("email prompt", gNotifyName, "PromptMFATokenEmail");
-        ensure_equals("localized text with args", gNotifyArgs["MESSAGE"].asString(), "Code sent to r***@example.com");
+        ensure_equals("localized text", gNotifyArgs["MESSAGE"].asString(), "Code sent to the address on your account");
         ensure("attempt still in progress", !logininstance->authFailure() && !logininstance->authSuccess());
 
         // with RememberUser, the prompt that offers to remember this computer

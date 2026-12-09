@@ -602,8 +602,10 @@ bool LLLoginInstance::handleMFAChallenge(LLSD const & notif, LLSD const & respon
 
     if (resend_clicked)
     {
-        // Login treats an empty token as "send me a code".
-        // If one went out moments ago it says so and asks again.
+        // Login treats an empty token as "send me a code": it has a new one emailed, which
+        // replaces any earlier code, and asks for it. If it can't send another because of the
+        // send throttle it says so (MFAEmailCodeSendThrottled) and asks again; any other failure
+        // to send ends the attempt with login's generic message.
         LL_INFOS("LLLogin") << "PromptMFAToken: code resend requested" << LL_ENDL;
         mRequestData["params"]["token"] = "";
         reconnect();
