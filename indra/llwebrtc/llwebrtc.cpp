@@ -680,9 +680,10 @@ void LLWebRTCImpl::workerStartRecording()
     // running (that would cause the unmute hiss).  With "stop capture while
     // muted", also hold it off while muted or with no connection's audio
     // established, unless tuning.
-    if (!mDeviceModule || (!mVoiceEnabled && !mTuningMode) ||
-        (mStopCaptureOnMute.load() && !mTuningMode &&
-        (mMute || !mAudioEstablished)))
+    // (Not before the device module's initialized: with voice disabled it's
+    // terminated, and tuning's flag is set before its worker task initializes
+    // it, so device work queued earlier can get here first.)
+    if (!mDeviceModule || !workerCaptureWanted() || !mDeviceModule->Initialized())
     {
         return;
     }
@@ -778,7 +779,7 @@ void LLWebRTCImpl::workerSelectRecordingDevice()
 
 bool LLWebRTCImpl::workerCaptureWanted() const
 {
-    return mVoiceEnabled &&
+    return (mVoiceEnabled || mTuningMode) &&
            (!mStopCaptureOnMute.load() || mTuningMode || (!mMute && mAudioEstablished));
 }
 
@@ -1305,6 +1306,59 @@ void LLWebRTCImpl::setTuningMode(bool enable)
                     }
                 });
         });
+}
+
+bool LLWebRTCImpl::getAudioDeviceState(LLWebRTCAudioDeviceState& state)
+{
+    // Device work is posted to the worker thread, and a deploy can queue
+    // another through the signaling thread, so go worker -> signaling ->
+    // worker to read the state after all of it.  (Not BlockingCall: a test
+    // mustn't hang if a thread is stuck.)
+    auto result = std::make_shared<std::promise<LLWebRTCAudioDeviceState>>();
+    std::future<LLWebRTCAudioDeviceState> future = result->get_future();
+    mWorkerThread->PostTask(
+        [this, result]
+        {
+            mSignalingThread->PostTask(
+                [this, result]
+                {
+                    mWorkerThread->PostTask(
+                        [this, result]
+                        {
+                            LLWebRTCAudioDeviceState device_state;
+                            if (mDeviceModule)
+                            {
+                                device_state.mInitialized = mDeviceModule->Initialized();
+                                device_state.mRecording   = mDeviceModule->Recording();
+                                device_state.mPlaying     = mDeviceModule->Playing();
+                                auto category             = mDeviceModule->RecordingCategory();
+                                if (category == webrtc::AudioDeviceModule::AudioCategory::kMedia)
+                                {
+                                    device_state.mCaptureCategory = LLWebRTCAudioDeviceState::CAPTURE_MEDIA;
+                                }
+                                else if (category == webrtc::AudioDeviceModule::AudioCategory::kCommunications)
+                                {
+                                    device_state.mCaptureCategory = LLWebRTCAudioDeviceState::CAPTURE_COMMUNICATIONS;
+                                }
+                            }
+                            result->set_value(device_state);
+                        });
+                });
+        });
+    if (future.wait_for(std::chrono::seconds(10)) != std::future_status::ready)
+    {
+        return false;
+    }
+    try
+    {
+        state = future.get();
+    }
+    catch (const std::future_error&)
+    {
+        // A thread dropped the task (shutting down) without running it.
+        return false;
+    }
+    return true;
 }
 
 void LLWebRTCImpl::deployDevices(bool reset_module)
@@ -2487,6 +2541,11 @@ LLWebRTCImpl * gWebRTCImpl = nullptr;
 LLWebRTCDeviceInterface * getDeviceInterface()
 {
     return gWebRTCImpl;
+}
+
+bool getAudioDeviceStateForTesting(LLWebRTCAudioDeviceState& state)
+{
+    return gWebRTCImpl && gWebRTCImpl->getAudioDeviceState(state);
 }
 
 LLWebRTCPeerConnectionInterface* newPeerConnection()

@@ -608,12 +608,16 @@ class LLWebRTCImpl : public LLWebRTCDeviceInterface, public webrtc::AudioDeviceO
     // any thread (work is posted to the worker thread).
     void startPlayout();
 
+    // For tests; see getAudioDeviceStateForTesting().
+    bool getAudioDeviceState(LLWebRTCAudioDeviceState& state);
+
   protected:
 
     const webrtc::Environment                                  mEnv;
     void workerStartRecording();
     // Capture category for the current policy: kMedia with "stop capture while
-    // muted", kCommunications otherwise.
+    // muted", or with voice disabled (capture then only runs for tuning, and
+    // there's no call); kCommunications otherwise.
     webrtc::AudioDeviceModule::AudioCategory captureCategory() const;
     static const char* audioCategoryName(webrtc::AudioDeviceModule::AudioCategory category);
     // Worker thread.  True if capture is running with the policy's category.
@@ -626,8 +630,9 @@ class LLWebRTCImpl : public LLWebRTCDeviceInterface, public webrtc::AudioDeviceO
     // Selects the configured capture device and prepares it for recording,
     // with built-in processing off.  Capture must not be initialized.
     void workerSelectRecordingDevice();
-    // Worker thread.  Whether capture should be running now: voice is on, and
-    // with "stop capture while muted", tuning, or unmuted in a call.
+    // Worker thread.  Whether capture should be running now: tuning, or voice
+    // is on and, with "stop capture while muted", unmuted in a call.  (The
+    // same rule as workerStartRecording()'s.)
     bool workerCaptureWanted() const;
 
 

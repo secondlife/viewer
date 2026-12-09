@@ -82,9 +82,44 @@ TEST_F(LLWebRTCShutdownTest, TuningAfterVoiceWasDisabled)
     terminateAndVerify();
 }
 
+namespace
+{
+using DeviceState = llwebrtc::LLWebRTCAudioDeviceState;
+
+DeviceState deviceState()
+{
+    DeviceState state;
+    EXPECT_TRUE(llwebrtc::getAudioDeviceStateForTesting(state)) << "couldn't read the audio device state";
+    return state;
+}
+
+// Tuning's capture with voice disabled: running, and as media, since there's
+// no call (communications capture can duck other apps' audio and switch
+// Bluetooth headsets to hands-free).
+void expectVoiceOffTuningCapture(const char* step)
+{
+    SCOPED_TRACE(step);
+    DeviceState state = deviceState();
+    EXPECT_TRUE(state.mInitialized);
+    EXPECT_TRUE(state.mRecording);
+    EXPECT_EQ(state.mCaptureCategory, DeviceState::CAPTURE_MEDIA);
+    EXPECT_FALSE(state.mPlaying) << "nothing to play with voice disabled";
+}
+
+// With voice disabled and no tuning, the devices are released.
+void expectDevicesReleased(const char* step)
+{
+    SCOPED_TRACE(step);
+    DeviceState state = deviceState();
+    EXPECT_FALSE(state.mRecording);
+    EXPECT_FALSE(state.mPlaying);
+    EXPECT_FALSE(state.mInitialized);
+}
+} // namespace
+
 // With voice disabled, tuning owns the capture device: picking another mic
-// redeploys the devices, and that has to restart tuning's capture (as media,
-// since there's no call) instead of leaving it stopped.
+// redeploys the devices, and that has to restart tuning's capture instead of
+// leaving it stopped.
 TEST_F(LLWebRTCShutdownTest, TuningCaptureSurvivesDeviceChangesWithVoiceDisabled)
 {
     GatedDevicesObserver* observer = newDevicesObserver();
@@ -92,25 +127,26 @@ TEST_F(LLWebRTCShutdownTest, TuningCaptureSurvivesDeviceChangesWithVoiceDisabled
     mDevices->setVoiceEnabled(false);
     mDevices->refreshDevices();
     ASSERT_TRUE(observer->mCalls.waitFor(1));
+    expectDevicesReleased("voice disabled");
 
     mDevices->setTuningMode(true);
-    std::this_thread::sleep_for(std::chrono::milliseconds(200));
+    expectVoiceOffTuningCapture("tuning");
 
     llwebrtc::LLWebRTCVoiceDeviceList capture = observer->captureDevices();
     for (int i = 0; i < 4; ++i)
     {
         mDevices->setCaptureDevice(capture.empty() || i % 2 == 0 ? "Default" : capture[i % capture.size()].mID);
-        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        expectVoiceOffTuningCapture(("capture device change " + std::to_string(i)).c_str());
     }
     mDevices->refreshDevices();
     ASSERT_TRUE(observer->mCalls.waitFor(2));
-    std::this_thread::sleep_for(std::chrono::milliseconds(200));
+    expectVoiceOffTuningCapture("devices refreshed");
 
     // Ending tuning releases the device module it initialized.
     mDevices->setTuningMode(false);
-    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    expectDevicesReleased("tuning ended");
     mDevices->setTuningMode(true);
-    std::this_thread::sleep_for(std::chrono::milliseconds(200));
+    expectVoiceOffTuningCapture("tuning again");
 
     terminateAndVerify();
 }
@@ -121,20 +157,35 @@ TEST_F(LLWebRTCShutdownTest, VoiceDisabledWhileTuning)
 {
     mDevices->setVoiceEnabled(true);
     mDevices->setTuningMode(true);
-    std::this_thread::sleep_for(std::chrono::milliseconds(300));
+    {
+        SCOPED_TRACE("tuning with voice enabled");
+        DeviceState state = deviceState();
+        EXPECT_TRUE(state.mInitialized);
+        EXPECT_TRUE(state.mRecording);
+    }
+
     mDevices->setVoiceEnabled(false);
-    std::this_thread::sleep_for(std::chrono::milliseconds(300));
+    expectVoiceOffTuningCapture("voice disabled while tuning");
+
     mDevices->setTuningMode(false);
-    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    expectDevicesReleased("tuning ended");
 
     // And back the other way: voice on during voice-off tuning takes the
     // device module over, so ending tuning mustn't terminate it.
     mDevices->setTuningMode(true);
-    std::this_thread::sleep_for(std::chrono::milliseconds(300));
+    expectVoiceOffTuningCapture("tuning with voice disabled");
     mDevices->setVoiceEnabled(true);
-    std::this_thread::sleep_for(std::chrono::milliseconds(300));
+    {
+        SCOPED_TRACE("voice enabled while tuning");
+        DeviceState state = deviceState();
+        EXPECT_TRUE(state.mInitialized);
+        EXPECT_TRUE(state.mRecording);
+    }
     mDevices->setTuningMode(false);
-    std::this_thread::sleep_for(std::chrono::milliseconds(300));
+    {
+        SCOPED_TRACE("tuning ended with voice enabled");
+        EXPECT_TRUE(deviceState().mInitialized) << "voice owns the device module now";
+    }
 
     terminateAndVerify();
 }

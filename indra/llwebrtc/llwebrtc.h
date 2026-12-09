@@ -318,6 +318,29 @@ LLSYMEXPORT LLWebRTCDeviceInterface* getDeviceInterface();
 // since it's ignored without being touched.
 LLSYMEXPORT LLWebRTCPeerConnectionInterface* newPeerConnection();
 LLSYMEXPORT void freePeerConnection(LLWebRTCPeerConnectionInterface *connection);
+
+// For tests: the audio device module's state.
+struct LLWebRTCAudioDeviceState
+{
+    enum ECaptureCategory
+    {
+        CAPTURE_NONE,           // capture isn't initialized
+        CAPTURE_MEDIA,
+        CAPTURE_COMMUNICATIONS
+    };
+
+    bool             mInitialized{ false };
+    bool             mRecording{ false };
+    ECaptureCategory mCaptureCategory{ CAPTURE_NONE };
+    bool             mPlaying{ false };
+};
+
+// For tests: reads the audio device module's state once the device work
+// already queued (by the setters on LLWebRTCDeviceInterface) has run -- but
+// not delayed work, such as the capture stop setMute() queues with "stop
+// capture while muted".  Returns false if the library isn't initialized, or
+// the read times out or is dropped (during terminate()).
+LLSYMEXPORT bool getAudioDeviceStateForTesting(LLWebRTCAudioDeviceState& state);
 }
 
 #endif // LLWEBRTC_H
