@@ -28,6 +28,7 @@
 
 #include "llgtest.h"
 
+#include "fsyspath.h"
 #include "lldir.h"
 
 #include <filesystem>
@@ -70,7 +71,7 @@ TEST(LLDirIntegrationTest, DeleteFilesInDir)
         std::ofstream(dir / name) << "test file";
     }
 
-    EXPECT_EQ(gDirUtilp->deleteFilesInDir(dir.string(), "*.abc"), 2);
+    EXPECT_EQ(gDirUtilp->deleteFilesInDir(fsyspath(dir).string(), "*.abc"), 2);
     EXPECT_FALSE(std::filesystem::exists(dir / "file1.abc"));
     EXPECT_FALSE(std::filesystem::exists(dir / "file2.abc"));
     EXPECT_TRUE(std::filesystem::exists(dir / "file1.xyz"));
