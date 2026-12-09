@@ -749,7 +749,7 @@ bool LLInventoryFilter::isNonTextFilterActive() const
         || mFilterOps.mFilterWearableTypes != mDefaultFilterOps.mFilterWearableTypes
         || mFilterOps.mFilterTypes != mDefaultFilterOps.mFilterTypes
         || mFilterOps.mFilterLinks != mDefaultFilterOps.mFilterLinks
-        || mFilterOps.mPermissions != mDefaultFilterOps.mPermissions
+        || mFilterOps.mSearchVisibility != mDefaultFilterOps.mSearchVisibility
         || mFilterOps.mFilterCreatorType != mDefaultFilterOps.mFilterCreatorType
         || mFilterOps.mMinDate != mDefaultFilterOps.mMinDate
         || mFilterOps.mMaxDate != mDefaultFilterOps.mMaxDate
