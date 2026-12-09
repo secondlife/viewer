@@ -496,6 +496,10 @@ bool LLFloaterCompileQueue::processScript(LLHandle<LLFloaterCompileQueue> hfloat
         return true;
     }
 
+    if (object->isDead() || !object->getRegion())
+    {
+        return true;
+    }
     std::string url = object->getRegion()->getCapability("UpdateScriptTask");
 
     {
@@ -823,6 +827,12 @@ void LLFloaterScriptQueue::objectScriptProcessingQueueCoro(std::string action, L
 
                 // note, we have a smart pointer to the obj above... but if we didn't we'd check that
                 // it still exists here.
+                // The pointer keeps the object, but not its region, alive: after a
+                // teleport the region is deleted and the object marked dead.
+                if (obj->isDead())
+                {
+                    break;
+                }
 
                 if (((*itInv)->getType() == LLAssetType::AT_LSL_TEXT))
                 {
