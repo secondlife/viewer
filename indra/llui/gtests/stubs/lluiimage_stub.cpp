@@ -33,6 +33,15 @@
 
 #define LL_UIIMAGE_STUB(function) LL_UNIT_STUB("lluiimage", function)
 
+// LLStyle::Params has an Optional<LLUIImage*>, whose param code uses
+// typeid(LLUIImage*), and that needs LLUIImage's typeinfo.  With the Itanium
+// C++ ABI (clang, gcc) that's only emitted alongside the vtable, in the file
+// defining the first virtual function, ~LLUIImage(); so the virtuals are
+// defined here.  No LLUIImage is ever made, so they can't run.
+LLUIImage::~LLUIImage() {}
+S32 LLUIImage::getWidth() const { LL_UIIMAGE_STUB("LLUIImage::getWidth()"); return 0; }
+S32 LLUIImage::getHeight() const { LL_UIIMAGE_STUB("LLUIImage::getHeight()"); return 0; }
+
 namespace LLInitParam
 {
     void ParamValue<LLUIImage*>::updateValueFromBlock() { LL_UIIMAGE_STUB("ParamValue<LLUIImage*>::updateValueFromBlock()"); }
