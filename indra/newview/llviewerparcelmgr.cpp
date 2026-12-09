@@ -1755,8 +1755,8 @@ void LLViewerParcelMgr::processParcelProperties(LLMessageSystem *msg, void **use
             S32 bitmap_size =   parcel_mgr.mParcelsPerEdge
                                 * parcel_mgr.mParcelsPerEdge
                                 / 8;
-            U8* bitmap = new U8[ bitmap_size ];
-            msg->getBinaryDataFast(_PREHASH_ParcelData, _PREHASH_Bitmap, bitmap, bitmap_size);
+            U8* bitmap = new U8[ bitmap_size ](); // zeroed in case the message is short
+            msg->getBinaryDataFast(_PREHASH_ParcelData, _PREHASH_Bitmap, bitmap, 0, 0, bitmap_size);
 
             parcel_mgr.writeAgentParcelFromBitmap(bitmap);
             delete[] bitmap;
@@ -1859,11 +1859,10 @@ void LLViewerParcelMgr::processParcelProperties(LLMessageSystem *msg, void **use
                     LL_WARNS("ParcelMgr") << "Parcel Bitmap size expected: " << bitmap_size
                         << " actual " << size
                         << ". Bitmap might be corrupted!" << LL_ENDL;
-                    bitmap_size = size;
                 }
 
-                U8* bitmap = new U8[ bitmap_size ];
-                msg->getBinaryDataFast(_PREHASH_ParcelData, _PREHASH_Bitmap, bitmap, bitmap_size);
+                U8* bitmap = new U8[ bitmap_size ](); // zeroed in case the message is short
+                msg->getBinaryDataFast(_PREHASH_ParcelData, _PREHASH_Bitmap, bitmap, 0, 0, bitmap_size);
 
                 parcel_mgr.resetSegments(parcel_mgr.mHighlightSegments);
                 parcel_mgr.writeSegmentsFromBitmap( bitmap, parcel_mgr.mHighlightSegments );
@@ -1917,8 +1916,8 @@ void LLViewerParcelMgr::processParcelProperties(LLMessageSystem *msg, void **use
         S32 bitmap_size =   parcel_mgr.mParcelsPerEdge
                             * parcel_mgr.mParcelsPerEdge
                             / 8;
-        U8* bitmap = new U8[ bitmap_size ];
-        msg->getBinaryDataFast(_PREHASH_ParcelData, _PREHASH_Bitmap, bitmap, bitmap_size);
+        U8* bitmap = new U8[ bitmap_size ](); // zeroed in case the message is short
+        msg->getBinaryDataFast(_PREHASH_ParcelData, _PREHASH_Bitmap, bitmap, 0, 0, bitmap_size);
 
         parcel_mgr.resetSegments(parcel_mgr.mCollisionSegments);
         parcel_mgr.writeSegmentsFromBitmap( bitmap, parcel_mgr.mCollisionSegments );
