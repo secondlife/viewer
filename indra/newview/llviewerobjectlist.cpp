@@ -661,11 +661,7 @@ void LLViewerObjectList::processObjectUpdate(LLMessageSystem *mesgsys,
             LL_WARNS() << "Dead object " << objectp->mID << " in UUID map 1!" << LL_ENDL;
         }
 
-        if (update_type != OUT_TERSE_IMPROVED)
-        {
-            // announced again by a full/compressed update: it is not gone, keep it
-            cancelDeferredKill(objectp->getID());
-        }
+        cancelDeferredKill(objectp->getID());
 
         //bool bCached = false;
         if (compressed)
