@@ -3027,6 +3027,8 @@ void LLViewerRegion::clearVOCacheFromMemory()
     mImpl->mWaitingSet.clear();
     mImpl->mVisibleEntries.clear();
     mImpl->mWaitingList.clear();
+    mOrphanMap.clear();
+    mImpl->mGLTFOverridesLLSD.clear();
     mImpl->mCacheMap.clear();
 }
 
