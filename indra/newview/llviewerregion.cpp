@@ -1774,12 +1774,16 @@ void LLViewerRegion::killInvisibleObjects(F32 max_time)
                 break;
             }
         }
-        if((*iter)->getParentID() > 0)
+        LLVOCacheEntry* vo_entry = *iter;
+        if (!vo_entry || !vo_entry->getEntry())
+        {
+            continue;
+        }
+        if(vo_entry->getParentID() > 0)
         {
             continue; //skip child objects, they are removed with their parent.
         }
 
-        LLVOCacheEntry* vo_entry = *iter;
         if(!vo_entry->isAnyVisible(camera_origin, local_origin, back_threshold) && vo_entry->mLastCameraUpdated < sLastCameraUpdated)
         {
             killObject(vo_entry, delete_list);
@@ -3017,6 +3021,14 @@ void LLViewerRegion::dumpCache()
 
 void LLViewerRegion::clearVOCacheFromMemory()
 {
+    // These containers hold raw pointers to entries owned by mCacheMap
+    mLastVisitedEntry = NULL;
+    mImpl->mActiveSet.clear();
+    mImpl->mWaitingSet.clear();
+    mImpl->mVisibleEntries.clear();
+    mImpl->mWaitingList.clear();
+    mOrphanMap.clear();
+    mImpl->mGLTFOverridesLLSD.clear();
     mImpl->mCacheMap.clear();
 }
 
