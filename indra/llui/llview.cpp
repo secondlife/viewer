@@ -1282,6 +1282,9 @@ void LLView::dirtyRect()
         cur = child;
         child = parent;
         parent = parent->getParent();
+
+        // Propagate the "something below me changed" signal up the chain
+        ++cur->mRectDirtyGeneration;
     }
 
     if (!sIsRectDirty)

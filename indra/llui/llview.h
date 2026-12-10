@@ -520,6 +520,7 @@ public:
 
     virtual void    handleReshape(const LLRect& rect, bool by_user);
     virtual void    dirtyRect();
+    U32 getRectDirtyGeneration() const { return mRectDirtyGeneration; }
 
     //send custom notification to LLView parent
     virtual S32 notifyParent(const LLSD& info);
@@ -688,6 +689,11 @@ public:
     static S32 sLastLeftXML;
     static S32 sLastBottomXML;
     static bool sForceReshape;
+
+    protected:
+    // Monotonically increasing counter bumped whenever this view (or a
+    // descendant) calls dirtyRect().
+    U32 mRectDirtyGeneration = 0;
 };
 
 namespace LLInitParam

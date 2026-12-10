@@ -10001,6 +10001,17 @@
       <key>Value</key>
       <integer>0</integer>
     </map>
+    <key>BackgroundFloaterFPS</key>
+    <map>
+        <key>Comment</key>
+        <string>Test feature. Buffer refreshes per second. Floaters that support LLFloaterBufferedDraw periodically render to a buffer instead of rendering each frame thus saving a significant amount of time for other tasks and increasing overal FPS.</string>
+        <key>Persist</key>
+        <integer>1</integer>
+        <key>Type</key>
+        <string>S32</string>
+        <key>Value</key>
+        <integer>10</integer>
+    </map>
     <key>RenderUnloadedAvatar</key>
     <map>
       <key>Comment</key>
