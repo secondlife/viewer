@@ -231,6 +231,10 @@ void LLLoginInstance::constructAuthParams(LLPointer<LLCredential> user_credentia
     request_params["host_id"] = gSavedSettings.getString("HostID");
     request_params["extended_errors"] = true; // request message_id and message_args
     request_params["token"] = "";
+    // The MFA methods this viewer can prompt for, as a comma separated string (the XML-RPC
+    // transport only carries scalar params). Without it login still lets an email-MFA
+    // resident in, but shows them the authenticator-app wording.
+    request_params["mfa_methods"] = "totp,email";
 
     // log request_params _before_ adding the credentials or sensitive MFA hash data
     LL_DEBUGS("LLLogin") << "Login parameters: " << LLSDOStreamer<LLSDNotationFormatter>(request_params) << LL_ENDL;
@@ -428,7 +432,23 @@ void LLLoginInstance::handleLoginFailure(const LLSD& event)
             gViewerWindow->setShowProgress(false);
         }
 
-        showMFAChallange(LLTrans::getString(response["message_id"].asString()));
+        // login says which kind of code it wants; a login that predates email MFA says nothing,
+        // and means the authenticator app
+        mMFAMethod = response.has("mfa_method") ? response["mfa_method"].asString() : "totp";
+
+        // Prefer the localized string for message_id (filled in from message_args), so the prompt
+        // follows the viewer's language. An id this viewer doesn't know falls back to the text
+        // login sent.
+        std::string prompt;
+        if (!LLTrans::findString(prompt, response["message_id"].asString(), response["message_args"]))
+        {
+            prompt = response["message"].asString();
+            if (prompt.empty())
+            {
+                prompt = LLTrans::getString("LoginFailedAuthenticationMFARequired");
+            }
+        }
+        showMFAChallange(prompt, mMFAMethod);
     }
     else if(   reason_response == "key"
             || reason_response == "presence"
@@ -515,7 +535,17 @@ bool LLLoginInstance::handleTOSResponse(bool accepted, const std::string& key)
         {
             // SL-18511 this TOS failure happened while we are in the middle of an MFA challenge/response.
             // the previously entered token is very likely expired, so prompt again
-            showMFAChallange(LLTrans::getString("LoginFailedAuthenticationMFARequired"));
+            if (mMFAMethod == "email")
+            {
+                // An emailed code is single use, so it is already spent. Log in again with
+                // no token: login emails a fresh code and comes back with the prompt for it.
+                mRequestData["params"]["token"] = "";
+                reconnect();
+            }
+            else
+            {
+                showMFAChallange(LLTrans::getString("LoginFailedAuthenticationMFARequired"), "totp");
+            }
         }
         else
         {
@@ -533,24 +563,26 @@ bool LLLoginInstance::handleTOSResponse(bool accepted, const std::string& key)
     return true;
 }
 
-void LLLoginInstance::showMFAChallange(const std::string& message)
+void LLLoginInstance::showMFAChallange(const std::string& message, const std::string& method)
 {
     // Don't create MFA from loginCoro, post to main loop.
     // MFA notification inits a text field that trips on
     // coroutine-unsafe mImeCacheMutex
     LL::WorkQueue::postToMainLoop(
-        [this, message]()
+        [this, message, method]()
     {
         LLSD args(llsd::map("MESSAGE", message));
         LLSD payload;
+        // the emailed-code prompts add a "Resend code" button
+        const bool email = (method == "email");
         if (gSavedSettings.getBOOL("RememberUser"))
         {
-            LLNotificationsUtil::add("PromptMFATokenWithSave", args, payload,
+            LLNotificationsUtil::add(email ? "PromptMFATokenEmailWithSave" : "PromptMFATokenWithSave", args, payload,
                 boost::bind(&LLLoginInstance::handleMFAChallenge, this, _1, _2));
         }
         else
         {
-            LLNotificationsUtil::add("PromptMFAToken", args, payload,
+            LLNotificationsUtil::add(email ? "PromptMFATokenEmail" : "PromptMFAToken", args, payload,
                 boost::bind(&LLLoginInstance::handleMFAChallenge, this, _1, _2));
         }
     });
@@ -559,13 +591,26 @@ void LLLoginInstance::showMFAChallange(const std::string& message)
 bool LLLoginInstance::handleMFAChallenge(LLSD const & notif, LLSD const & response)
 {
     bool continue_clicked = response["continue"].asBoolean();
+    bool resend_clicked = response["resend"].asBoolean();
     std::string token = response["token"].asString();
-    LL_DEBUGS("LLLogin") << "PromptMFAToken: response: " << response << " continue_clicked" << continue_clicked << LL_ENDL;
+    LL_DEBUGS("LLLogin") << "PromptMFAToken: response: " << response
+        << " continue_clicked" << continue_clicked
+        << " resend_clicked" << resend_clicked << LL_ENDL;
 
     // strip out whitespace - SL-17034/BUG-231938
     token = boost::regex_replace(token, boost::regex("\\s"), "");
 
-    if (continue_clicked && !token.empty())
+    if (resend_clicked)
+    {
+        // Login treats an empty token as "send me a code": it has a new one emailed, which
+        // replaces any earlier code, and asks for it. If it can't send another because of the
+        // send throttle it says so (MFAEmailCodeSendThrottled) and asks again; any other failure
+        // to send ends the attempt with login's generic message.
+        LL_INFOS("LLLogin") << "PromptMFAToken: code resend requested" << LL_ENDL;
+        mRequestData["params"]["token"] = "";
+        reconnect();
+    }
+    else if (continue_clicked && !token.empty())
     {
         LL_INFOS("LLLogin") << "PromptMFAToken: token submitted" << LL_ENDL;
 

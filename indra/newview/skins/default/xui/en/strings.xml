@@ -202,6 +202,17 @@ Please try logging in again in a minute.</string>
         <string name="LoginFailedAuthenticationMFARequired">To continue logging in, enter a new token from your multifactor authentication app.
 If you feel this is an error, please contact support@secondlife.com</string>
 
+    <string name="MFAEmailCodeSent">We've sent a verification code to the email address on your account.
+To continue logging in, enter that code.</string>
+    <string name="MFAEmailCodeSendThrottled">Too many verification codes have been requested for your account.
+Check your email for the most recent code and enter it to continue logging in,
+or choose Resend code in a few minutes to be sent a new one.</string>
+    <string name="MFAEmailCodeWrong">That code was not recognized or has expired.
+To continue logging in, enter the most recent verification code we emailed you,
+or choose Resend code to be sent a new one.</string>
+    <string name="LoginFailedMFATooManyAttempts">Too many incorrect codes were entered.
+For your security, please wait a few minutes and then try logging in again.</string>
+
 	<!-- Disconnection -->
 	<string name="AgentLostConnection">This region may be experiencing trouble.  Please check your connection to the Internet.</string>
 	<string name="SavingSettings">Saving your settings...</string>

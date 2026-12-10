@@ -81,7 +81,7 @@ private:
     void handleLoginDisallowed(const LLSD& notification, const LLSD& response);
 
     bool handleTOSResponse(bool v, const std::string& key);
-    void showMFAChallange(const std::string& message);
+    void showMFAChallange(const std::string& message, const std::string& method);
     bool handleMFAChallenge(LLSD const & notif, LLSD const & response);
 
     void attemptComplete() { mAttemptComplete = true; } // In the future an event?
@@ -94,6 +94,7 @@ private:
     LLSD mResponseData;
     bool mAttemptComplete;
     bool mSaveMFA;
+    std::string mMFAMethod;
     F64 mTransferRate;
     std::string mSerialNumber;
     int mLastExecEvent;
