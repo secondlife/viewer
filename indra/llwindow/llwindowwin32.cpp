@@ -1189,6 +1189,8 @@ void LLWindowWin32::close()
         }))
         {
             LL_WARNS("Window") << "Could not post drag and drop release" << LL_ENDL;
+            // the posted function cannot run; do not delete the window-thread-owned wrapper
+            mDragDrop = NULL;
         }
         else if (done.wait_for(DRAGDROP_RELEASE_TIMEOUT) != std::future_status::ready)
         {
