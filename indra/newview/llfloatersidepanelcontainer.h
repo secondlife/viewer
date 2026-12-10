@@ -29,6 +29,7 @@
 #define LL_LLFLOATERSIDEPANELCONTAINER_H
 
 #include "llfloater.h"
+#include "llfloaterbufferdraw.h"
 
 /**
  * Class LLFloaterSidePanelContainer
@@ -40,7 +41,7 @@
  * drag an inventory item from My Inventory window to a docked IM window,
  * i.e. share the item (see VWR-22891).
  */
-class LLFloaterSidePanelContainer : public LLFloater
+class LLFloaterSidePanelContainer : public LLFloater, public LLFloaterBufferedDraw
 {
 private:
     static const std::string sMainPanelName;
@@ -56,6 +57,12 @@ public:
     void closeFloater(bool app_quitting = false) override;
 
     void onClickCloseBtn(bool app_qutting) override;
+
+    void onVisibilityChange(bool new_visibility) override;
+
+    void draw() override;
+
+    void reshape(S32 width, S32 height, bool called_from_parent) override;
 
     void cleanup() { destroy(); }
 
