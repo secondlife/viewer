@@ -33,6 +33,7 @@
 #include "llappviewer.h"
 #include "llcolorswatch.h"
 #include "llcombobox.h"
+#include "lldbstrings.h"
 #include "llfloaterreg.h"
 #include "llfilesystem.h"
 #include "llgltfmateriallist.h"
@@ -1464,7 +1465,9 @@ const std::string LLMaterialEditor::buildMaterialDescription()
     // str() - error: lvalue reference to type 'basic_string<...>' cannot bind to a
     // temporary of type 'basic_string<...>'
     std::string inv_desc = desc.str();
-    LLInventoryObject::correctInventoryName(inv_desc);
+    LLInventoryItem::correctInventoryDescription(inv_desc);
+    LLStringUtil::trim(inv_desc);
+    LLStringUtil::truncate(inv_desc, DB_INV_ITEM_DESC_STR_LEN);
 
     // trim last char if it's a ',' in case there is no normal texture
     // present and the code above inserts one

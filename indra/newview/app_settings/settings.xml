@@ -2568,6 +2568,17 @@
       <key>Value</key>
       <string>https://secondlife.com/destinations/whats-hot-now?ctx=viewer</string>
     </map>
+    <key>DestinationGuideSignInURL</key>
+    <map>
+      <key>Comment</key>
+      <string>Sign-in URL used when Destinations is created with an OpenID cookie available. The URL-encoded DestinationGuideURL is appended. Empty to open DestinationGuideURL directly.</string>
+      <key>Persist</key>
+      <integer>1</integer>
+      <key>Type</key>
+      <string>String</string>
+      <key>Value</key>
+      <string>https://secondlife.com/my/account/login.php?nextpage=</string>
+    </map>
   <key>DisableCameraConstraints</key>
     <map>
       <key>Comment</key>
