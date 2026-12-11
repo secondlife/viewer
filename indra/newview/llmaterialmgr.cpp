@@ -531,6 +531,7 @@ void LLMaterialMgr::onGetAllFailed(const LLUUID& region_id)
     // If errored, count it as done so per-object lookups can work as expected.
     mGetAllRequested.insert(region_id);
     mGetAllPending.erase(region_id);
+    mGetAllCallbacks.erase(region_id);
 }
 
 void LLMaterialMgr::onPutResponse(bool success, const LLSD& content)
