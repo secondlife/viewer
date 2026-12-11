@@ -111,6 +111,7 @@ private:
     void processGetAllQueue();
     void processGetAllQueueCoro(LLUUID regionId);
     void onGetAllResponse(bool success, const LLSD& content, const LLUUID& region_id);
+    void onGetAllFailed(const LLUUID& region_id);
     void processPutQueue();
     void onPutResponse(bool success, const LLSD& content);
     void onRegionRemoved(LLViewerRegion* regionp);
