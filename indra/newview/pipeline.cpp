@@ -9929,6 +9929,8 @@ void LLPipeline::generateSunShadow(LLCamera& camera)
 {
     if (!sRenderDeferred || RenderShadowDetail <= 0)
     {
+        // No projector shadow maps will be rendered, so drop stale assignment.
+        mShadowSpotLight[0] = mShadowSpotLight[1] = NULL;
         return;
     }
 
