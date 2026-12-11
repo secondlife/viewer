@@ -268,6 +268,9 @@ namespace
         {
             LLSettingsBase::BlendFactor blendf(convert_time_to_blend_factor(time, mCycleLength, mDay->getCycleTrack(mTrackNo)));
 
+            // This is explicitly not 1.0 to not trip 'finished' state,
+            // and not crash triggerComplete on shared_from_this, since
+            // initializeTarget is called in constructor.
             blendf = llclamp(blendf, 0.0, 0.999);
             setTimeSpent(LLSettingsBase::Seconds(blendf * mBlendSpan));
 
