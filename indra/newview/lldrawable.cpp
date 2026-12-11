@@ -619,7 +619,7 @@ F32 LLDrawable::updateXform(bool undamped)
     if (mXform.isRoot())
     {
         // get root position in your agent's region
-        target_pos = mVObjp->getPositionAgent();
+        target_pos = mVObjp->getPositionAgent() + mVObjp->getVisualOffset();
     }
     else
     {
@@ -630,6 +630,11 @@ F32 LLDrawable::updateXform(bool undamped)
     // Rotation
     const LLQuaternion old_rot(mXform.getRotation());
     LLQuaternion target_rot = mVObjp->getRotation();
+    if (mXform.isRoot())
+    {
+        // render-only easing of corrections (identity unless a fast object was just corrected)
+        target_rot = target_rot * mVObjp->getVisualRotOffset();
+    }
     //scaling
     LLVector3 target_scale = mVObjp->getScale();
     LLVector3 old_scale = mCurrentScale;

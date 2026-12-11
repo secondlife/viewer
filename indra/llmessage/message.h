@@ -619,6 +619,15 @@ public:
     S32 getCurrentSendTotal() const;
     TPACKETID getCurrentRecvPacketID() { return sCurrentRecvPacketID; }
 
+    // Seconds the current message has waited between being decoded on the UDP
+    // thread and being handled on the main thread (0 if unknown).
+    F32 getCurrentRecvQueueAgeSeconds() const
+    {
+        if (sCurrentRecvTimeSecs <= 0.0) return 0.f;
+        F64 age = (F64)totalTime() * 1.0e-6 - sCurrentRecvTimeSecs;
+        return age > 0.0 ? (F32)age : 0.f;
+    }
+
     // This method checks for current send total and returns true if
     // you need to go to the next block type or need to start a new
     // message. Specify the current blockname to check block counts,
@@ -1046,6 +1055,7 @@ private:
     static thread_local LLHost sLastReceivingIF;
     static thread_local S32 sIncomingCompressedSize;        // original size of compressed msg (0 if uncomp.)
     static thread_local TPACKETID sCurrentRecvPacketID;       // packet ID of current receive packet (for reporting)
+    static thread_local F64 sCurrentRecvTimeSecs;             // time the current message was decoded (0 if unknown)
 
     // Socket I/O helpers
 

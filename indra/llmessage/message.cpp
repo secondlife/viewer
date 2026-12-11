@@ -160,6 +160,7 @@ thread_local LLHost LLMessageSystem::sLastSender;
 thread_local LLHost LLMessageSystem::sLastReceivingIF;
 thread_local S32 LLMessageSystem::sIncomingCompressedSize = 0;
 thread_local TPACKETID LLMessageSystem::sCurrentRecvPacketID = 0;
+thread_local F64 LLMessageSystem::sCurrentRecvTimeSecs = 0.0;
 thread_local S32 LLMessageSystem::sTrueReceiveSize = 0;
 thread_local U8 LLMessageSystem::sTrueReceiveBuffer[MAX_BUFFER_SIZE];
 thread_local LLMessageReader* LLMessageReaderPointer::sUdpThreadPtr = nullptr;
@@ -415,6 +416,7 @@ LLMessageSystem::~LLMessageSystem()
 void LLMessageSystem::clearReceiveState()
 {
     sCurrentRecvPacketID = 0;
+    sCurrentRecvTimeSecs = 0.0;
     sIncomingCompressedSize = 0;
     sLastSender.invalidate();
     sLastReceivingIF.invalidate();
@@ -510,6 +512,7 @@ std::unique_ptr<LLDecodedMessage> LLMessageSystem::decodeDataOwned()
     sTrueReceiveSize = pkt.getSize();
     sIncomingCompressedSize = compressed_size;
     sCurrentRecvPacketID = recv_packet_id;
+    sCurrentRecvTimeSecs = 0.0;     // set by dispatchDecoded() for queued messages
     LLHost host = pkt.getHost();
     LLCircuitData* cdp = findCircuit(host, true);
 
@@ -595,6 +598,7 @@ std::unique_ptr<LLDecodedMessage> LLMessageSystem::decodeDataOwned()
     decoded->mTrusted = trusted;
     decoded->mCompressedSize = compressed_size;
     decoded->mReceiveSize = mTemplateMessageReader->getCurrentReceiveSize();
+    decoded->mReceiveTimeSecs = (F64)totalTime() * 1.0e-6;
 
     mPacketsIn++;
     mBytesIn += pkt.getSize();
@@ -898,6 +902,7 @@ bool LLMessageSystem::checkMessages(LockMessageChecker&, S64 frame_count )
             U32 packet_id;
             memcpy(&packet_id, &buffer[1], sizeof(packet_id));
             sCurrentRecvPacketID = ntohl(packet_id);
+            sCurrentRecvTimeSecs = 0.0;     // no queue wait known on this path
             LLHost host = getSender();
 
             const bool resetPacketId = true;
@@ -3631,6 +3636,7 @@ void LLMessageSystem::dispatchDecoded(LLDecodedMessage& msg)
     sLastSender = msg.mSender;
     sLastReceivingIF = msg.mReceivingInterface;
     sCurrentRecvPacketID = msg.mPacketID;
+    sCurrentRecvTimeSecs = msg.mReceiveTimeSecs;
     sIncomingCompressedSize = msg.mCompressedSize;
     const bool had_circuit = mCircuitInfo.findCircuit(msg.mSender) != nullptr;
     if (had_circuit)
@@ -3677,6 +3683,7 @@ bool LLMessageSystem::tryDispatchDecodedOnThread(LLDecodedMessage& msg)
     sLastSender = msg.mSender;
     sLastReceivingIF = msg.mReceivingInterface;
     sCurrentRecvPacketID = msg.mPacketID;
+    sCurrentRecvTimeSecs = 0.0;     // handled right away on this thread: no queue wait
     sIncomingCompressedSize = msg.mCompressedSize;
     return dispatch_decoded_impl<LockMessageReaderFast>(this, msg, mThrdDispatchMessageReader, mMessageReader, true);
 }

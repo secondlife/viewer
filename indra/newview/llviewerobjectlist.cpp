@@ -374,8 +374,15 @@ LLViewerObject* LLViewerObjectList::processObjectUpdateFromCache(LLVOCacheEntry*
         LL_WARNS() << "Dead object " << objectp->mID << " in UUID map 1!" << LL_ENDL;
     }
 
+    cancelDeferredKill(objectp->getID());
     processUpdateCore(objectp, NULL, 0, OUT_FULL_CACHED, cached_dpp, justCreated, true);
     objectp->loadFlags(entry->getUpdateFlags()); //just in case, reload update flags from cache.
+    if (!objectp->flagUsePhysics())
+    {
+        // processUpdateMessage() may have kept the acceleration (PhysicalKeepAccelOnFullUpdate)
+        // using the flags from before this update: a non-physical object must not keep it.
+        objectp->setAcceleration(LLVector3::zero);
+    }
 
     if(entry->getHitCount() > 0)
     {
@@ -601,6 +608,7 @@ void LLViewerObjectList::processObjectUpdate(LLMessageSystem *mesgsys,
                 if (update_type == OUT_TERSE_IMPROVED)
                 {
                     // LL_INFOS() << "terse update for an unknown object (compressed):" << fullid << LL_ENDL;
+                    regionp->requestFullUpdateForUnknown(local_id);
                     recorder.objectUpdateFailure();
                     continue;
                 }
@@ -610,6 +618,10 @@ void LLViewerObjectList::processObjectUpdate(LLMessageSystem *mesgsys,
                 if (update_type != OUT_FULL)
                 {
                     //LL_INFOS() << "terse update for an unknown object:" << fullid << LL_ENDL;
+                    if (update_type == OUT_TERSE_IMPROVED)
+                    {
+                        regionp->requestFullUpdateForUnknown(local_id);
+                    }
                     recorder.objectUpdateFailure();
                     continue;
                 }
@@ -640,12 +652,16 @@ void LLViewerObjectList::processObjectUpdate(LLMessageSystem *mesgsys,
 
             justCreated = true;
             mNumNewObjects++;
+            LL_VEHICLE_LOG() << "created " << fullid << " local " << local_id << " from update type "
+                << (S32)update_type << (compressed ? " (compressed)" : "") << LL_ENDL;
         }
 
         if (objectp->isDead())
         {
             LL_WARNS() << "Dead object " << objectp->mID << " in UUID map 1!" << LL_ENDL;
         }
+
+        cancelDeferredKill(objectp->getID());
 
         //bool bCached = false;
         if (compressed)
@@ -848,11 +864,22 @@ void LLViewerObjectList::update(LLAgent &agent)
         interp_time = 3.0f;
         phase_out_time = 1.0f;
     }
-    LLViewerObject::setPhaseOutUpdateInterpolationTime( interp_time );
-    LLViewerObject::setMaxUpdateInterpolationTime( phase_out_time );
+    // InterpolationTime is the total time we extrapolate; InterpolationPhaseOut is how much of
+    // that time is spent tapering the motion off.  (These were previously swapped, which made
+    // objects run at full speed for the whole interval and then stop abruptly.)
+    LLViewerObject::setMaxUpdateInterpolationTime( interp_time );
+    // phase-out must start after 0 (0 would disable it) and before the maximum time
+    F32 phase_out_start = 0.f;
+    if (interp_time > 0.f)
+    {
+        phase_out_start = llmin(llmax(interp_time - phase_out_time, 0.05f), interp_time * 0.99f);
+    }
+    LLViewerObject::setPhaseOutUpdateInterpolationTime( phase_out_start );
     LLViewerObject::setMaxRegionCrossingInterpolationTime(region_interp_time);
 
     gAnimateTextures = gSavedSettings.getBOOL("AnimateTextures");
+
+    processDeferredKills();
 
     // update global timer
     F32 last_time = gFrameTimeSeconds;
@@ -1357,6 +1384,92 @@ bool LLViewerObjectList::killObject(LLViewerObject *objectp)
     return false;
 }
 
+bool LLViewerObjectList::deferKill(LLViewerObject* objectp, U32 local_id, LLViewerRegion* regionp)
+{
+    static LLCachedControl<F32> kill_delay(gSavedSettings, "VehicleKillDelay", 0.f);
+    const F32 delay = llclamp((F32)kill_delay, 0.f, 1.f);
+    if (delay <= 0.f || !objectp || !regionp || objectp->isDead() || objectp->isAvatar()
+        || objectp->getParent() || objectp->getPCode() != LL_PCODE_VOLUME
+        || !objectp->flagUsePhysics() || objectp->getVelocity().magVecSquared() <= 1.f)
+    {
+        return false;
+    }
+
+    for (const DeferredKill& waiting : mDeferredKills)
+    {
+        if (waiting.mID == objectp->getID())
+        {
+            return true;    // already waiting
+        }
+    }
+
+    DeferredKill dk;
+    dk.mID = objectp->getID();
+    dk.mLocalID = local_id;
+    dk.mRegionHandle = regionp->getHandle();
+    dk.mDueSecs = LLFrameTimer::getElapsedSeconds() + delay;
+    mDeferredKills.push_back(dk);
+    LL_VEHICLE_LOG() << "kill of " << dk.mID << " deferred by " << delay << " s" << LL_ENDL;
+    return true;
+}
+
+void LLViewerObjectList::cancelDeferredKill(const LLUUID& id)
+{
+    for (auto it = mDeferredKills.begin(); it != mDeferredKills.end(); ++it)
+    {
+        if (it->mID == id)
+        {
+            LL_VEHICLE_LOG() << "deferred kill of " << id << " cancelled, the object was announced again" << LL_ENDL;
+            mDeferredKills.erase(it);
+            return;
+        }
+    }
+}
+
+void LLViewerObjectList::processDeferredKills()
+{
+    if (mDeferredKills.empty())
+    {
+        return;
+    }
+
+    const F64 now = LLFrameTimer::getElapsedSeconds();
+    for (size_t i = 0; i < mDeferredKills.size();)
+    {
+        const DeferredKill dk = mDeferredKills[i];
+        LLViewerObject* objectp = findObject(dk.mID);
+        if (!objectp || objectp->isDead())
+        {
+            mDeferredKills.erase(mDeferredKills.begin() + i);   // gone by other means
+            continue;
+        }
+        if (dk.mDueSecs > now)
+        {
+            ++i;
+            continue;
+        }
+        mDeferredKills.erase(mDeferredKills.begin() + i);
+
+        // Same steps as process_kill_object(). The simulator may have reused the local id for
+        // another object in the meantime: then the cache entry is not ours to remove.
+        LLViewerRegion* regionp = LLWorld::getInstance()->getRegionFromHandle(dk.mRegionHandle);
+        bool own_local_id = true;
+        if (regionp)
+        {
+            LLUUID mapped_id;
+            getUUIDFromLocal(mapped_id, dk.mLocalID, regionp->getHost().getAddress(), regionp->getHost().getPort());
+            own_local_id = mapped_id.isNull() || mapped_id == dk.mID;
+        }
+        LL_VEHICLE_LOG() << "deferred kill of " << dk.mID << " executed" << LL_ENDL;
+        killObject(objectp);
+        if (LLViewerRegion::sVOCacheCullingEnabled && regionp && own_local_id)
+        {
+            regionp->killCacheEntry(dk.mLocalID);
+        }
+        LLSelectMgr::getInstance()->removeObjectFromSelections(dk.mID);
+    }
+}
+
 void LLViewerObjectList::killObjects(LLViewerRegion *regionp)
 {
     LL_PROFILE_ZONE_SCOPED;
@@ -1379,6 +1492,7 @@ void LLViewerObjectList::killObjects(LLViewerRegion *regionp)
 
 void LLViewerObjectList::killAllObjects()
 {
+    mDeferredKills.clear();
     LL_PROFILE_ZONE_SCOPED;
     // Used only on global destruction.
 

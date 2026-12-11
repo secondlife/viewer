@@ -2918,6 +2918,41 @@ bool LLViewerRegion::probeCache(U32 local_id, U32 crc, U32 flags, U8 &cache_miss
     return false;
 }
 
+void LLViewerRegion::requestFullUpdateForUnknown(const U32 local_id)
+{
+    static LLCachedControl<bool> enabled(gSavedSettings, "RequestFullUpdateOnUnknownTerse", false);
+    if (!enabled || local_id == 0)
+    {
+        return;
+    }
+
+    const F64 RETRY_INTERVAL = 3.0;
+    const size_t MAX_TRACKED = 512;
+    const F64 now = LLFrameTimer::getElapsedSeconds();
+
+    auto it = mUnknownTerseRequestTime.find(local_id);
+    if (it != mUnknownTerseRequestTime.end() && now - it->second < RETRY_INTERVAL)
+    {
+        return;
+    }
+
+    if (mUnknownTerseRequestTime.size() >= MAX_TRACKED)
+    {
+        for (auto i = mUnknownTerseRequestTime.begin(); i != mUnknownTerseRequestTime.end();)
+        {
+            i = (now - i->second >= RETRY_INTERVAL) ? mUnknownTerseRequestTime.erase(i) : std::next(i);
+        }
+        if (mUnknownTerseRequestTime.size() >= MAX_TRACKED)
+        {
+            return;
+        }
+    }
+
+    mUnknownTerseRequestTime[local_id] = now;
+    LL_VEHICLE_LOG() << "terse update for unknown local id " << local_id << ", requesting full update" << LL_ENDL;
+    addCacheMiss(local_id, CACHE_MISS_TYPE_TOTAL);
+}
+
 void LLViewerRegion::addCacheMissFull(const U32 local_id)
 {
     addCacheMiss(local_id, CACHE_MISS_TYPE_TOTAL);

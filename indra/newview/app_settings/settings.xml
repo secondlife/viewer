@@ -6536,6 +6536,116 @@
       <key>Value</key>
       <real>2.5</real>
     </map>
+    <key>VehicleUpdateLog</key>
+    <map>
+      <key>Comment</key>
+      <string>Write per-vehicle object update diagnostics (tag VehicleSmooth) to SecondLife.log: position error, interval, queue wait, out-of-order packets, creations, kills. Verbose, leave off unless measuring</string>
+      <key>Persist</key>
+      <integer>1</integer>
+      <key>Type</key>
+      <string>Boolean</string>
+      <key>Value</key>
+      <integer>0</integer>
+    </map>
+    <key>ObjectVisualSmoothing</key>
+    <map>
+      <key>Comment</key>
+      <string>Hide corrections of fast moving objects by easing the drawn position back to the simulated one</string>
+      <key>Persist</key>
+      <integer>1</integer>
+      <key>Type</key>
+      <string>Boolean</string>
+      <key>Value</key>
+      <integer>1</integer>
+    </map>
+    <key>ObjectVisualSmoothingTime</key>
+    <map>
+      <key>Comment</key>
+      <string>Seconds over which a visual correction of a fast moving object fades out (0.02 - 0.5)</string>
+      <key>Persist</key>
+      <integer>1</integer>
+      <key>Type</key>
+      <string>F32</string>
+      <key>Value</key>
+      <real>0.1</real>
+    </map>
+    <key>ObjectUpdateQueueCompensation</key>
+    <map>
+      <key>Comment</key>
+      <string>Advance terse object updates by the time they waited between network decode and processing</string>
+      <key>Persist</key>
+      <integer>1</integer>
+      <key>Type</key>
+      <string>Boolean</string>
+      <key>Value</key>
+      <integer>1</integer>
+    </map>
+    <key>PhysicalAccelerationDecay</key>
+    <map>
+      <key>Comment</key>
+      <string>Experimental: fade out horizontal acceleration of physical objects when updates stop arriving</string>
+      <key>Persist</key>
+      <integer>1</integer>
+      <key>Type</key>
+      <string>Boolean</string>
+      <key>Value</key>
+      <integer>0</integer>
+    </map>
+    <key>PhysicalAngularDecay</key>
+    <map>
+      <key>Comment</key>
+      <string>Experimental: fade out the spin of physical objects when updates stop arriving</string>
+      <key>Persist</key>
+      <integer>1</integer>
+      <key>Type</key>
+      <string>Boolean</string>
+      <key>Value</key>
+      <integer>0</integer>
+    </map>
+    <key>VehicleKillDelay</key>
+    <map>
+      <key>Comment</key>
+      <string>Seconds to delay the removal of a fast moving physical object when the simulator kills it, so it is reused if announced again right away (0 = off, try 0.3)</string>
+      <key>Persist</key>
+      <integer>1</integer>
+      <key>Type</key>
+      <string>F32</string>
+      <key>Value</key>
+      <real>0.0</real>
+    </map>
+    <key>VehicleEstimateInitialVelocity</key>
+    <map>
+      <key>Comment</key>
+      <string>Estimate the velocity of a physical object from two full compressed/cached updates when none arrives</string>
+      <key>Persist</key>
+      <integer>1</integer>
+      <key>Type</key>
+      <string>Boolean</string>
+      <key>Value</key>
+      <integer>0</integer>
+    </map>
+    <key>PhysicalKeepAccelOnFullUpdate</key>
+    <map>
+      <key>Comment</key>
+      <string>Keep the last known acceleration of a physical object when a full compressed/cached update (which carries none) arrives</string>
+      <key>Persist</key>
+      <integer>1</integer>
+      <key>Type</key>
+      <string>Boolean</string>
+      <key>Value</key>
+      <integer>0</integer>
+    </map>
+    <key>RequestFullUpdateOnUnknownTerse</key>
+    <map>
+      <key>Comment</key>
+      <string>Ask the simulator for a full update when a terse update arrives for an object we do not have</string>
+      <key>Persist</key>
+      <integer>1</integer>
+      <key>Type</key>
+      <string>Boolean</string>
+      <key>Value</key>
+      <integer>0</integer>
+    </map>
     <key>PingInterpolate</key>
     <map>
       <key>Comment</key>

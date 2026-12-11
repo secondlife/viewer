@@ -384,6 +384,8 @@ public:
     U64 getRegionCacheMissCount() { return mRegionCacheMissCount; }
     void requestCacheMisses();
     void addCacheMissFull(const U32 local_id);
+    // Terse update for an object we know nothing about: ask for its full update (rate limited per id)
+    void requestFullUpdateForUnknown(const U32 local_id);
     //update object cache if the object receives a full-update or terse update
     LLViewerObject* updateCacheEntry(U32 local_id, LLViewerObject* objectp);
     void findOrphans(U32 parent_id);
@@ -601,6 +603,7 @@ public:
         typedef std::list<CacheMissItem> cache_miss_list_t;
     };
     CacheMissItem::cache_miss_list_t   mCacheMissList;
+    std::map<U32, F64>                 mUnknownTerseRequestTime;
     U64 mRegionCacheHitCount;
     U64 mRegionCacheMissCount;
 
