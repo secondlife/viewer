@@ -29,6 +29,7 @@
 
 #include "llfloater.h"
 #include "llstatview.h"
+#include "llviewerjoystick.h" // EJoystickReenableOnConnect
 
 class LLCheckBoxCtrl;
 class LLComboBox;
@@ -60,8 +61,11 @@ private:
     virtual ~LLFloaterJoystick();
 
     void initFromSettings();
+    void initDeviceDefaultsFromSettings();
 
     static void onCommitJoystickEnabled(LLUICtrl*, void*);
+    static void onCommitFlycamEnabled(LLUICtrl*, void*);
+    static void turnOffFlycamIfDisabled(bool joystick_enabled, bool flycam_enabled);
     static void onClickRestoreSNDefaults(void*);
     static void onClickCancel(void*);
     static void onClickOK(void*);
@@ -69,7 +73,12 @@ private:
 private:
     // Device prefs
     bool mJoystickEnabled;
+    EJoystickReenableOnConnect mJoystickReenableOnConnect { JROC_UNKNOWN };
+    // The user picked a device (or "None") in this floater since the settings
+    // above were captured, so cancel() must undo the resulting change.
+    bool mUserChoseDevice { false };
     LLSD mJoystickId;
+    std::string mJoystickInitializedSetting; // JoystickInitialized setting
     S32 mJoystickAxis[7];
     bool m3DCursor;
     bool mAutoLeveling;
