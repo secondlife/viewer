@@ -14,7 +14,8 @@ include(Tut)
 #*****************************************************************************
 #   LL_TEST_MODULE_NAME
 #*****************************************************************************
-# The module a test belongs to, as shown in IDE folders (Tests/Unit Tests/<module>):
+# The module a test belongs to, as shown in IDE folders (Tests/Unit Tests/<module>
+# and Tests/Integration Tests/<module>):
 # the project name, except that the viewer's own tests -- whose project is
 # "viewer", or the viewer binary name -- belong to newview.
 FUNCTION(LL_TEST_MODULE_NAME out_var project)
@@ -232,11 +233,12 @@ FUNCTION(LL_ADD_INTEGRATION_TEST
   endif()
 
   add_executable(INTEGRATION_TEST_${testname} ${source_files})
+  LL_TEST_MODULE_NAME(module_dir "${PROJECT_NAME}")
   set_target_properties(INTEGRATION_TEST_${testname}
           PROPERTIES
           RUNTIME_OUTPUT_DIRECTORY "${EXE_STAGING_DIR}"
           COMPILE_DEFINITIONS "LL_TEST=${testname};LL_TEST_${testname}"
-          FOLDER "Tests/Integration Tests"
+          FOLDER "Tests/Integration Tests/${module_dir}"
           )
 
   # The following was copied to llcorehttp/CMakeLists.txt's texture_load target.

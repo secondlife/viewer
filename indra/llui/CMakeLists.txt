@@ -309,8 +309,27 @@ if(LL_TESTS)
       $<TARGET_PROPERTY:llrender,INTERFACE_INCLUDE_DIRECTORIES>
     )
 
-  # INTEGRATION TESTS (tut)
-  include(LLAddBuildTest)
-  set(test_libs llui llmessage llcorehttp llxml llrender llcommon ll::hunspell )
-  LL_ADD_INTEGRATION_TEST(llurlentry llurlentry.cpp "${test_libs}")
+  # INTEGRATION TESTS
+  #
+  # Against the real llui and the libraries it uses (llurlentry.cpp is also
+  # built in, as it always was).  They link llcommon_gtest_support (see
+  # indra/llcommon/CMakeLists.txt), which sets llcommon up as the old tut
+  # harness did.
+  ll_add_gtest(llui
+    TYPE INTEGRATION
+    SOURCES
+      gtests/integration/llurlentry_test.cpp
+      llurlentry.cpp
+    LIBRARIES
+      llcommon_gtest_support
+      llui
+      llmessage
+      llcorehttp
+      llxml
+      llrender
+      llcommon
+      ll::hunspell
+    INCLUDE_DIRS
+      ${CMAKE_CURRENT_SOURCE_DIR}
+    )
 endif(LL_TESTS)

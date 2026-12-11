@@ -107,47 +107,71 @@ endif ()
 set(LLCOREHTTP_TESTS ON CACHE BOOL
     "Build and run llcorehttp integration tests specifically")
 if (LL_TESTS AND LLCOREHTTP_TESTS)
-  SET(llcorehttp_TEST_SOURCE_FILES
+  include(LLAddGTest)
+
+  # INTEGRATION TESTS
+  #
+  # Against the real llcorehttp, llmessage and llcommon libraries.  All link
+  # llcommon_gtest_support (see indra/llcommon/CMakeLists.txt), which sets
+  # llcommon up as the old tut harness did.  gtests/support has helpers
+  # shared by these tests.
+  set(llcorehttp_test_LIBRARIES
+      llcommon_gtest_support
+      llcorehttp
+      llmessage
+      llcommon
+      )
+  set(llcorehttp_test_INCLUDE_DIRS
+      ${CMAKE_CURRENT_SOURCE_DIR}
+      ${CMAKE_CURRENT_SOURCE_DIR}/gtests
       )
 
-  set(llcorehttp_TEST_HEADER_FILES
-      tests/test_httpstatus.hpp
-      tests/test_refcounted.hpp
-      tests/test_httpoperation.hpp
-      tests/test_httprequest.hpp
-      tests/test_httprequestqueue.hpp
-      tests/test_httpheaders.hpp
-      tests/test_bufferarray.hpp
-      tests/test_bufferstream.hpp
-      tests/test_jsonrpcws.hpp
-      tests/test_websocketmgr.hpp
-      )
+  # The HTTP stack.  The HttpRequest tests talk to a local HTTP server, which
+  # tests/test_llcorehttp_peer.py starts, passing its port in $LL_TEST_PORT,
+  # before running the tests.  If http_proxy is in the current environment
+  # (e.g. to fetch s3-proxy autobuild packages), it's suppressed for these
+  # tests: it screws them up.
+  ll_add_gtest(llcorehttp
+    TYPE INTEGRATION
+    SOURCES
+      gtests/support/llcorehttp_test.cpp
+      gtests/support/llcorehttp_test.h
+      gtests/integration/bufferarray_test.cpp
+      gtests/integration/bufferstream_test.cpp
+      gtests/integration/httpheaders_test.cpp
+      gtests/integration/httpoperation_test.cpp
+      gtests/integration/httprequest_test.cpp
+      gtests/integration/httprequestqueue_test.cpp
+      gtests/integration/httpstatus_test.cpp
+      gtests/integration/refcounted_test.cpp
+    LIBRARIES ${llcorehttp_test_LIBRARIES}
+    INCLUDE_DIRS ${llcorehttp_test_INCLUDE_DIRS}
+    WRAPPER
+      -Dhttp_proxy
+      ${PYTHON_EXECUTABLE}
+      ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_llcorehttp_peer.py
+    )
 
-  list(APPEND llcorehttp_TEST_SOURCE_FILES ${llcorehttp_TEST_HEADER_FILES})
+  # The WebSocket server (LLWebsocketMgr), talking to a real client.
+  ll_add_gtest(llcorehttp_wsserver
+    TYPE INTEGRATION
+    SOURCES
+      gtests/support/testwsclient.h
+      gtests/integration/websocketmgr_test.cpp
+      gtests/integration/wsserver_test.cpp
+    LIBRARIES ${llcorehttp_test_LIBRARIES}
+    INCLUDE_DIRS ${llcorehttp_test_INCLUDE_DIRS}
+    )
 
-  # LL_ADD_PROJECT_UNIT_TESTS(llcorehttp "${llcorehttp_TEST_SOURCE_FILES}")
-
-  #    set(TEST_DEBUG on)
-  set(test_libs
-          llcorehttp
-          llmessage
-          llcommon
-      )
-
-  # If http_proxy is in the current environment (e.g. to fetch s3-proxy
-  # autobuild packages), suppress it for this integration test: it screws up
-  # the tests.
-  LL_ADD_INTEGRATION_TEST(llcorehttp
-                          "${llcorehttp_TEST_SOURCE_FILES}"
-                          "${test_libs}"
-                          "-Dhttp_proxy"
-                          ${PYTHON_EXECUTABLE}
-                          "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_llcorehttp_peer.py"
-                          )
-
-  LL_ADD_INTEGRATION_TEST(wsserver "" "${test_libs}")
-
-  LL_ADD_INTEGRATION_TEST(jsonrpcws "" "${test_libs}")
+  # JSON-RPC over WebSocket (lljsonrpcws).
+  ll_add_gtest(llcorehttp_jsonrpcws
+    TYPE INTEGRATION
+    SOURCES
+      gtests/integration/jsonrpcws_basic_test.cpp
+      gtests/integration/jsonrpcws_test.cpp
+    LIBRARIES ${llcorehttp_test_LIBRARIES}
+    INCLUDE_DIRS ${llcorehttp_test_INCLUDE_DIRS}
+    )
 
   #
   # Example Programs

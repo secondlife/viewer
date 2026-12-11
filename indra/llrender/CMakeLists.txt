@@ -117,6 +117,19 @@ if (USE_PRECOMPILED_HEADERS)
 endif ()
 
 if (LL_TESTS)
-  include(LLAddBuildTest)
-  LL_ADD_INTEGRATION_TEST(llgltexture "" "llrender")
+  include(LLAddGTest)
+
+  # INTEGRATION TESTS
+  #
+  # Against the real llrender library.  They link llcommon_gtest_support (see
+  # indra/llcommon/CMakeLists.txt), which sets llcommon up as the old tut
+  # harness did.
+  ll_add_gtest(llrender
+    TYPE INTEGRATION
+    SOURCES
+      gtests/integration/llgltexture_test.cpp
+    LIBRARIES
+      llcommon_gtest_support
+      llrender
+    )
 endif ()

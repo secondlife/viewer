@@ -300,67 +300,99 @@ endif ()
 add_dependencies(llcommon stage_third_party_libs)
 
 if (LL_TESTS)
-  include(LLAddBuildTest)
-  SET(llcommon_TEST_SOURCE_FILES
-    # unit-testing llcommon is not possible right now as the test-harness *itself* depends upon llcommon, causing a circular dependency.  Add your 'unit' tests as integration tests for now.
-    )
-  LL_ADD_PROJECT_UNIT_TESTS(llcommon "${llcommon_TEST_SOURCE_FILES}")
-
-  #set(TEST_DEBUG on)
-  set(test_libs llcommon)
-  LL_ADD_INTEGRATION_TEST(apply "" "${test_libs}")
-  LL_ADD_INTEGRATION_TEST(bitpack "" "${test_libs}")
-  LL_ADD_INTEGRATION_TEST(classic_callback "" "${test_libs}")
-  LL_ADD_INTEGRATION_TEST(commonmisc "" "${test_libs}")
-  LL_ADD_INTEGRATION_TEST(lazyeventapi "" "${test_libs}")
-  LL_ADD_INTEGRATION_TEST(llapp "" "${test_libs}")
-  LL_ADD_INTEGRATION_TEST(llbase64 "" "${test_libs}")
-  LL_ADD_INTEGRATION_TEST(llcond "" "${test_libs}")
-  LL_ADD_INTEGRATION_TEST(lldate "" "${test_libs}")
-  LL_ADD_INTEGRATION_TEST(lldeadmantimer "" "${test_libs}")
-  LL_ADD_INTEGRATION_TEST(lldependencies "" "${test_libs}")
-  LL_ADD_INTEGRATION_TEST(lldoubledispatch "" "${test_libs}")
-  LL_ADD_INTEGRATION_TEST(llerror "" "${test_libs}")
-  LL_ADD_INTEGRATION_TEST(lleventcoro "" "${test_libs}")
-  LL_ADD_INTEGRATION_TEST(lleventdispatcher "" "${test_libs}")
-  LL_ADD_INTEGRATION_TEST(lleventfilter "" "${test_libs}")
-  LL_ADD_INTEGRATION_TEST(llevents "" "${test_libs}")
-  LL_ADD_INTEGRATION_TEST(llfile "" "${test_libs}")
-  LL_ADD_INTEGRATION_TEST(llframetimer "" "${test_libs}")
-  LL_ADD_INTEGRATION_TEST(llhttpdate "" "${test_libs}")
-  LL_ADD_INTEGRATION_TEST(llheteromap "" "${test_libs}")
-  LL_ADD_INTEGRATION_TEST(llinstancetracker "" "${test_libs}")
-  LL_ADD_INTEGRATION_TEST(llleap "" "${test_libs}")
-  LL_ADD_INTEGRATION_TEST(llmainthreadtask "" "${test_libs}")
-  LL_ADD_INTEGRATION_TEST(llpounceable "" "${test_libs}")
-  #LL_ADD_INTEGRATION_TEST(llprocess "" "${test_libs}")  RIDER: Test is a known failure.  Disabling for the moment.
-  LL_ADD_INTEGRATION_TEST(llprocessor "" "${test_libs}")
-  LL_ADD_INTEGRATION_TEST(llprocinfo "" "${test_libs}")
-  LL_ADD_INTEGRATION_TEST(llrand "" "${test_libs}")
-  LL_ADD_INTEGRATION_TEST(llsd "" "${test_libs}")
-  LL_ADD_INTEGRATION_TEST(llsdserialize "" "${test_libs}")
-  LL_ADD_INTEGRATION_TEST(llsdutil "" "llcommon;llmath")
-  LL_ADD_INTEGRATION_TEST(llsingleton "" "${test_libs}")
-  LL_ADD_INTEGRATION_TEST(llstreamtools "" "${test_libs}")
-  LL_ADD_INTEGRATION_TEST(llstring "" "${test_libs}")
-  LL_ADD_INTEGRATION_TEST(lltrace "" "${test_libs}")
-  LL_ADD_INTEGRATION_TEST(lltreeiterators "" "${test_libs}")
-  LL_ADD_INTEGRATION_TEST(llunits "" "${test_libs}")
-  LL_ADD_INTEGRATION_TEST(lluri "" "${test_libs}")
-  LL_ADD_INTEGRATION_TEST(stringize "" "${test_libs}")
-  LL_ADD_INTEGRATION_TEST(threadsafeschedule "" "${test_libs}")
-  LL_ADD_INTEGRATION_TEST(tuple "" "${test_libs}")
-  LL_ADD_INTEGRATION_TEST(workqueue "" "${test_libs}")
-
-## llexception_test.cpp isn't a regression test, and doesn't need to be run
-## every build. It's to help a developer make implementation choices about
-## throwing and catching exceptions.
-##LL_ADD_INTEGRATION_TEST(llexception "" "${test_libs}")
-
-  # GOOGLETEST TESTS
-  # These link the whole of llcommon, so they are integration tests; unit
-  # tests would build each module alone, as llmath's do.
   include(LLAddGTest)
+
+  # Test support shared by llcommon's tests (and usable by any test that
+  # links llcommon): gtests/support/llcommon_test_environment.cpp sets
+  # llcommon up as the old tut harness did -- APR, LLError with LL_ERRS
+  # failing the test, the master LLTrace recorder, log messages printed only
+  # for failing tests -- and gtests/support has GoogleTest versions of the
+  # tut test helpers.  Include them as "support/<header>".  An OBJECT
+  # library, so the environment's static registration is linked into every
+  # test.
+  add_library(llcommon_gtest_support OBJECT
+    gtests/support/llcommon_test_environment.cpp
+    gtests/support/llcommontest.h
+    gtests/support/listener.h
+    gtests/support/StringVec.h
+    gtests/support/sync.h
+    gtests/support/wrapllerrs.h
+    )
+  target_include_directories(llcommon_gtest_support PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}/gtests
+    ${CMAKE_CURRENT_SOURCE_DIR}/gtests/support
+    ${LIBS_OPEN_DIR}/test # catch_and_store_what_in.h, namedtempfile.h, debug.h
+    )
+  target_link_libraries(llcommon_gtest_support PUBLIC llgtest_main llcommon)
+  set_target_properties(llcommon_gtest_support PROPERTIES FOLDER "Tests")
+
+  # INTEGRATION TESTS
+  #
+  # llcommon can't be unit tested module by module: the test support itself
+  # needs llcommon.  So each test links the whole library, and is an
+  # integration test.  Each gets its own executable,
+  # INTEGRATION_TEST_llcommon_<name>, built from
+  # gtests/integration/<name>_test.cpp, so that tests of process-wide state
+  # (singletons, LLError settings, LLApp) can't affect one another.
+  function(llcommon_integration_test name)
+    cmake_parse_arguments(ARG "" "" "LIBRARIES" ${ARGN})
+    ll_add_gtest(llcommon_${name}
+      TYPE INTEGRATION
+      SOURCES gtests/integration/${name}_test.cpp
+      LIBRARIES llcommon_gtest_support llcommon ${ARG_LIBRARIES}
+      )
+  endfunction ()
+
+  llcommon_integration_test(apply)
+  llcommon_integration_test(bitpack)
+  llcommon_integration_test(classic_callback)
+  llcommon_integration_test(commonmisc)
+  llcommon_integration_test(lazyeventapi)
+  llcommon_integration_test(llapp)
+  llcommon_integration_test(llbase64)
+  llcommon_integration_test(llcond)
+  llcommon_integration_test(lldate)
+  llcommon_integration_test(lldeadmantimer)
+  llcommon_integration_test(lldependencies)
+  llcommon_integration_test(lldoubledispatch)
+  llcommon_integration_test(llerror)
+  llcommon_integration_test(lleventcoro)
+  llcommon_integration_test(lleventdispatcher)
+  llcommon_integration_test(lleventfilter)
+  llcommon_integration_test(llevents)
+  llcommon_integration_test(llfile)
+  llcommon_integration_test(llframetimer)
+  llcommon_integration_test(llhttpdate)
+  llcommon_integration_test(llheteromap)
+  llcommon_integration_test(llinstancetracker)
+  llcommon_integration_test(llleap)
+  llcommon_integration_test(llmainthreadtask)
+  llcommon_integration_test(llpounceable)
+  llcommon_integration_test(llprocessor)
+  llcommon_integration_test(llprocinfo)
+  llcommon_integration_test(llrand)
+  llcommon_integration_test(llsd)
+  llcommon_integration_test(llsdserialize)
+  llcommon_integration_test(llsdutil LIBRARIES llmath)
+  llcommon_integration_test(llsingleton)
+  llcommon_integration_test(llstreamtools)
+  llcommon_integration_test(llstring)
+  llcommon_integration_test(lltrace)
+  llcommon_integration_test(lltreeiterators)
+  llcommon_integration_test(llunits)
+  llcommon_integration_test(lluri)
+  llcommon_integration_test(stringize)
+  llcommon_integration_test(threadsafeschedule)
+  llcommon_integration_test(tuple)
+  llcommon_integration_test(workqueue)
+
+  # Still tut, and not built:
+  # - tests/llprocess_test.cpp is a known failure.
+  # - tests/llexception_test.cpp isn't a regression test, and doesn't need
+  #   to be run every build.  It's to help a developer make implementation
+  #   choices about throwing and catching exceptions.
+
+  # Older GoogleTest tests, in one executable, INTEGRATION_TEST_llcommon.
   ll_add_gtest(llcommon
     TYPE INTEGRATION
     SOURCES
@@ -369,12 +401,4 @@ if (LL_TESTS)
     LIBRARIES
       llcommon
     )
-
-  # Skip precompiled header for tests that need special handling
-  set_source_files_properties(
-    tests/llsd_test.cpp
-    PROPERTIES
-    SKIP_PRECOMPILE_HEADERS TRUE
-  )
-
 endif (LL_TESTS)

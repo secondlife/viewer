@@ -2498,69 +2498,48 @@ if (LL_TESTS)
   viewer_unit_test(llversioninfo)
   viewer_unit_test(llworldmap    SOURCES gtests/stubs/llviewertexture_stub.cpp)
   viewer_unit_test(llworldmipmap SOURCES gtests/stubs/llviewertexture_stub.cpp)
-  # (llmediadataclient and llvocache have tut tests in tests/ that are not
-  # built.)
+  # INTEGRATION TESTS
+  #
+  # Like the unit tests, each builds one viewer module from source, with the
+  # rest of the viewer it calls stubbed out in the test itself; some also
+  # build llxml sources in.  Each gets its own executable,
+  # INTEGRATION_TEST_newview_<name>, from gtests/integration/<name>_test.cpp
+  # plus SOURCES.  They link llcommon_gtest_support (see
+  # indra/llcommon/CMakeLists.txt), which sets llcommon up as the old tut
+  # harness did.
+  function(viewer_integration_test name)
+    cmake_parse_arguments(ARG "" "" "SOURCES" ${ARGN})
+    ll_add_gtest(newview_${name}
+      TYPE INTEGRATION
+      MODULE newview
+      SOURCES
+        gtests/integration/${name}_test.cpp
+        ${ARG_SOURCES}
+      LIBRARIES llcommon_gtest_support ${viewer_unit_test_LIBRARIES}
+      INCLUDE_DIRS ${viewer_unit_test_INCLUDE_DIRS} ${CMAKE_CURRENT_SOURCE_DIR}/gtests
+      )
+  endfunction ()
 
-  #set(TEST_DEBUG on)
-  LL_ADD_INTEGRATION_TEST(cppfeatures
-    ""
-    "${viewer_unit_test_LIBRARIES}"
-  )
-
-  LL_ADD_INTEGRATION_TEST(llsechandler_basic
-    llsechandler_basic.cpp
-    "${viewer_unit_test_LIBRARIES}"
-  )
-
-  LL_ADD_INTEGRATION_TEST(llsecapi
-    llsecapi.cpp
-    "${viewer_unit_test_LIBRARIES}"
-  )
-
-  set(llslurl_test_sources
-    llslurl.cpp
-    llviewernetwork.cpp
-  )
-
-  LL_ADD_INTEGRATION_TEST(llslurl
-    "${llslurl_test_sources}"
-    "${viewer_unit_test_LIBRARIES}"
-  )
-
-  set(llviewercontrollistener_test_sources
-    llviewercontrollistener.cpp
+  set(viewer_integration_test_llcontrol_SOURCES
     ../llxml/llcontrol.cpp
     ../llxml/llxmltree.cpp
     ../llxml/llxmlparser.cpp
     ../llcommon/commoncontrol.cpp
-  )
+    )
 
-  LL_ADD_INTEGRATION_TEST(llviewercontrollistener
-    "${llviewercontrollistener_test_sources}"
-    "${viewer_unit_test_LIBRARIES}"
-  )
+  viewer_integration_test(cppfeatures)
+  viewer_integration_test(llhttpretrypolicy       SOURCES llhttpretrypolicy.cpp)
+  viewer_integration_test(llsecapi                SOURCES llsecapi.cpp)
+  viewer_integration_test(llsechandler_basic      SOURCES llsechandler_basic.cpp)
+  viewer_integration_test(llslurl                 SOURCES llslurl.cpp llviewernetwork.cpp)
+  viewer_integration_test(lltextureinfo           SOURCES lltextureinfo.cpp ${viewer_integration_test_llcontrol_SOURCES})
+  viewer_integration_test(llviewerassetstats      SOURCES llviewerassetstats.cpp)
+  viewer_integration_test(llviewercontrollistener SOURCES llviewercontrollistener.cpp ${viewer_integration_test_llcontrol_SOURCES})
+  viewer_integration_test(llviewernetwork         SOURCES llviewernetwork.cpp)
 
-  LL_ADD_INTEGRATION_TEST(llviewernetwork
-    llviewernetwork.cpp
-    "${viewer_unit_test_LIBRARIES}"
-  )
-
-  LL_ADD_INTEGRATION_TEST(llviewerassetstats
-    llviewerassetstats.cpp
-    "${viewer_unit_test_LIBRARIES}"
-  )
-
-  LL_ADD_INTEGRATION_TEST(llhttpretrypolicy "llhttpretrypolicy.cpp" "${viewer_unit_test_LIBRARIES}")
-
-  set(lltextureinfo_test_sources
-    lltextureinfo.cpp
-    ../llxml/llcontrol.cpp
-    ../llxml/llxmltree.cpp
-    ../llxml/llxmlparser.cpp
-    ../llcommon/commoncontrol.cpp
-  )
-  LL_ADD_INTEGRATION_TEST(lltextureinfo "${lltextureinfo_test_sources}" "${viewer_unit_test_LIBRARIES}")
-  #LL_ADD_INTEGRATION_TEST(lltextureinfodetails "" "${viewer_unit_test_LIBRARIES}") test cases currently empty
+  # Still tut, and not built: tests/llmediadataclient_test.cpp,
+  # llscripteditorws_test.cpp, lltextureinfodetails_test.cpp (no test
+  # cases), llvocache_test.cpp and llxmlrpclistener_test.cpp.
 
   # GoogleTest suites for llvoicewebrtc.cpp.  The file is compiled as is,
   # against stubs for the rest of the viewer (gtests/llvoicewebrtc_stubs.cpp)
