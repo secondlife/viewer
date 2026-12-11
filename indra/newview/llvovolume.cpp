@@ -4539,29 +4539,37 @@ void LLVOVolume::updateReflectionProbePtr()
 {
     if (isReflectionProbe())
     {
-        if (mReflectionProbe.isNull() && !getReflectionProbeIsMirror())
-        {
-            mReflectionProbe = gPipeline.mReflectionMapManager.registerViewerObject(this);
-        }
-        else if (mReflectionProbe.isNull() && getReflectionProbeIsMirror())
+        if (getReflectionProbeIsMirror())
         {
             // Geenz: This is a special case - what we want here is a hero probe.
             // What we want to do here is instantiate a hero probe from the hero probe manager.
+            // A mirror is not also a regular reflection probe, so drop one registered earlier.
+            mReflectionProbe = nullptr;
+            gPipeline.mHeroProbeManager.registerViewerObject(this); // does nothing if already registered
+            mIsHeroProbe = true;
+        }
+        else
+        {
+            if (mIsHeroProbe)
+            {
+                gPipeline.mHeroProbeManager.unregisterViewerObject(this);
+                mIsHeroProbe = false;
+            }
 
-            if (!mIsHeroProbe)
-                mIsHeroProbe = gPipeline.mHeroProbeManager.registerViewerObject(this);
+            if (mReflectionProbe.isNull())
+            {
+                mReflectionProbe = gPipeline.mReflectionMapManager.registerViewerObject(this);
+            }
         }
     }
-    else if (mReflectionProbe.notNull() || getReflectionProbeIsMirror())
+    else
     {
-        if (mReflectionProbe.notNull())
-        {
-            mReflectionProbe = nullptr;
-        }
+        mReflectionProbe = nullptr;
 
-        if (getReflectionProbeIsMirror())
+        if (mIsHeroProbe)
         {
             gPipeline.mHeroProbeManager.unregisterViewerObject(this);
+            mIsHeroProbe = false;
         }
     }
 }
