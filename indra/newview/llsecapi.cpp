@@ -161,9 +161,16 @@ void LLCredential::authenticatorType(std::string &idType)
     }
 }
 
-LLCertException::LLCertException(const LLSD& cert_data, const std::string& msg)
+LLCertException::LLCertException(const LLSD& cert_data, const std::string& msg, bool log_cert_warnings)
   : LLException(msg),
     mCertData(cert_data)
 {
-    LL_WARNS("SECAPI") << "Certificate Error: " << msg << LL_ENDL;
+    if (log_cert_warnings)
+    {
+        LL_WARNS("SECAPI") << "Certificate Error: " << msg << LL_ENDL;
+    }
+    else
+    {
+        LL_DEBUGS("SECAPI") << "Certificate Error: " << msg << LL_ENDL;
+    }
 }
