@@ -38,9 +38,7 @@
 #                     tests how modules work together.  Target
 #                     INTEGRATION_TEST_<name>, ctest labels "gtest" and
 #                     "integration".
-#   Run just one kind with  ctest -L unit  or  ctest -L integration.  The
-#   older tut tests from LLAddBuildTest.cmake carry the same labels (plus
-#   "tut"), so these select every test of that kind.
+#   Run just one kind with  ctest -L unit  or  ctest -L integration.
 #
 # In IDEs that show folders (Visual Studio, Xcode), unit tests go under
 # Tests/Unit Tests/<module> and integration tests under

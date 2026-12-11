@@ -31,8 +31,7 @@
 #include "../lltextureinfodetails.h"
 // Dependencies
 
-// Tut header
-#include "../test/lltut.h"
+#include "llgtest.h"
 
 // -------------------------------------------------------------------------------------------
 // Stubbing: Declarations required to link and run the class being tested
@@ -47,35 +46,19 @@
 // -------------------------------------------------------------------------------------------
 
 // -------------------------------------------------------------------------------------------
-// TUT
+// Tests
 // -------------------------------------------------------------------------------------------
 
-namespace tut
+namespace
 {
-    // Test wrapper declarations
-    struct textureinfodetails_test
+    class LLTextureInfoDetailsTest : public ::testing::Test
     {
-        // Constructor and destructor of the test wrapper
-        textureinfodetails_test()
-        {
-        }
-        ~textureinfodetails_test()
-        {
-        }
     };
-
-    // Tut templating thingamagic: test group, object and test instance
-    typedef test_group<textureinfodetails_test> textureinfodetails_t;
-    typedef textureinfodetails_t::object textureinfodetails_object_t;
-    tut::textureinfodetails_t tut_textureinfodetails("LLTextureInfoDetails");
-
 
     // ---------------------------------------------------------------------------------------
     // Test functions
     // Notes:
     // * Test as many as you possibly can without requiring a full blown simulation of everything
-    // * The tests are executed in sequence so the test instance state may change between calls
-    // * Remember that you cannot test private methods with tut
     // ---------------------------------------------------------------------------------------
 
     // ---------------------------------------------------------------------------------------
@@ -84,9 +67,8 @@ namespace tut
 
 
     // Test instantiation
-    template<> template<>
-    void textureinfodetails_object_t::test<1>()
+    TEST_F(LLTextureInfoDetailsTest, Instantiation)
     {
-        ensure("have we crashed?", true);
+        SUCCEED() << "have we crashed?";
     }
-}
+} // anonymous namespace

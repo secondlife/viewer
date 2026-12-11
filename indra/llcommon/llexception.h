@@ -26,7 +26,7 @@
  * LLException is intended as the common base class from which all
  * viewer-specific exceptions are derived. Rationale for why it's derived from
  * both std::exception and boost::exception is explained in
- * tests/llexception_test.cpp.
+ * gtests/integration/llexception_test.cpp.
  *
  * boost::current_exception_diagnostic_information() is quite wonderful: if
  * all we need to do with an exception is log it, in most places we should

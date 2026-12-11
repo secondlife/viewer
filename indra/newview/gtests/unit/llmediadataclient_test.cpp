@@ -28,7 +28,7 @@
 #include "../llviewerprecompiledheaders.h"
 
 #include <iostream>
-#include "../test/lltut.h"
+#include "llgtest.h"
 
 #include "llsdserialize.h"
 #include "llsdutil.h"
@@ -223,11 +223,13 @@ static void pump_timers()
     LLEventTimer::updateClass();
 }
 
-namespace tut
+namespace
 {
-    struct mediadataclient
+    class LLMediaDataClientTest : public ::testing::Test
     {
-        mediadataclient() {
+    protected:
+        LLMediaDataClientTest()
+        {
             gPostRecords = &mLLSD;
             gMinimumInterestLevel = (F64)0.0;
 
@@ -238,35 +240,28 @@ namespace tut
         LLSD mLLSD;
     };
 
-    typedef test_group<mediadataclient> mediadataclient_t;
-    typedef mediadataclient_t::object mediadataclient_object_t;
-    tut::mediadataclient_t tut_mediadataclient("LLMediaDataClient");
-
-    void ensure(const std::string &msg, int value, int expected)
+    ::testing::AssertionResult matches(int value, int expected)
     {
-        std::string m = msg;
-        m += " value: " + STR(value);
-        m += ", expected: " + STR(expected);
-        ensure(m, value == expected);
+        if (value == expected)
+            return ::testing::AssertionSuccess();
+        return ::testing::AssertionFailure() << "value: " << value << ", expected: " << expected;
     }
 
-    void ensure(const std::string &msg, const std::string & value, const std::string & expected)
+    ::testing::AssertionResult matches(const std::string & value, const std::string & expected)
     {
-        std::string m = msg;
-        m += " value: " + value;
-        m += ", expected: " + expected;
-        ensure(m, value == expected);
+        if (value == expected)
+            return ::testing::AssertionSuccess();
+        return ::testing::AssertionFailure() << "value: " << value << ", expected: " << expected;
     }
 
-    void ensure(const std::string &msg, const LLUUID & value, const LLUUID & expected)
+    ::testing::AssertionResult matches(const LLUUID & value, const LLUUID & expected)
     {
-        std::string m = msg;
-        m += " value: " + value.asString();
-        m += ", expected: " + expected.asString();
-        ensure(m, value == expected);
+        if (value == expected)
+            return ::testing::AssertionSuccess();
+        return ::testing::AssertionFailure() << "value: " << value << ", expected: " << expected;
     }
 
-    void ensure_llsd(const std::string &msg, const LLSD & value, const char *expected)
+    ::testing::AssertionResult llsdMatchesXML(const LLSD & value, const char *expected)
     {
         LLSD expected_llsd;
         std::istringstream e(expected);
@@ -274,16 +269,14 @@ namespace tut
 
         std::string value_str = ll_pretty_print_sd(value);
         std::string expected_str = ll_pretty_print_sd(expected_llsd);
-        std::string m = msg;
-        m += " value: " + value_str;
-        m += ", expected: " + expected_str;
-        ensure(m, value_str == expected_str);
+        if (value_str == expected_str)
+            return ::testing::AssertionSuccess();
+        return ::testing::AssertionFailure() << "value: " << value_str << ", expected: " << expected_str;
     }
 
     //////////////////////////////////////////////////////////////////////////////////////////
 
-    template<> template<>
-    void mediadataclient_object_t::test<1>()
+    TEST_F(LLMediaDataClientTest, FetchMedia)
     {
         //
         // Test fetchMedia()
@@ -297,25 +290,24 @@ namespace tut
             mdc->fetchMedia(o);
 
             // Make sure no posts happened yet...
-            ensure("post records", gPostRecords->size(), 0);
+            ASSERT_TRUE(matches(gPostRecords->size(), 0)) << "post records";
 
             ::pump_timers();
 
-            ensure("post records", gPostRecords->size(), 1);
-            ensure("post url", (*gPostRecords)[0]["url"], FAKE_OBJECT_MEDIA_CAP_URL);
-            ensure("post GET", (*gPostRecords)[0]["body"]["verb"], "GET");
-            ensure("post object id", (*gPostRecords)[0]["body"][LLTextureEntry::OBJECT_ID_KEY].asUUID(), LLUUID(VALID_OBJECT_ID));
-            ensure("queue empty", mdc->isEmpty());
+            ASSERT_TRUE(matches(gPostRecords->size(), 1)) << "post records";
+            ASSERT_TRUE(matches((*gPostRecords)[0]["url"], FAKE_OBJECT_MEDIA_CAP_URL)) << "post url";
+            ASSERT_TRUE(matches((*gPostRecords)[0]["body"]["verb"], "GET")) << "post GET";
+            ASSERT_TRUE(matches((*gPostRecords)[0]["body"][LLTextureEntry::OBJECT_ID_KEY].asUUID(), LLUUID(VALID_OBJECT_ID))) << "post object id";
+            ASSERT_TRUE(mdc->isEmpty()) << "queue empty";
         }
 
         // Make sure everyone's destroyed properly
-        ensure("REF COUNT", o->getNumRefs(), num_refs_start);
+        ASSERT_TRUE(matches(o->getNumRefs(), num_refs_start)) << "REF COUNT";
     }
 
     //////////////////////////////////////////////////////////////////////////////////////////
 
-    template<> template<>
-    void mediadataclient_object_t::test<2>()
+    TEST_F(LLMediaDataClientTest, UpdateMedia)
     {
         //
         // Test updateMedia()
@@ -327,25 +319,23 @@ namespace tut
             // queue time w/ no delay ensures that ::pump_timers() will hit the tick()
             LLPointer<LLObjectMediaDataClient> mdc = new LLObjectMediaDataClient(NO_PERIOD,NO_PERIOD);
             mdc->updateMedia(o);
-            ensure("post records", gPostRecords->size(), 0);
+            ASSERT_TRUE(matches(gPostRecords->size(), 0)) << "post records";
             ::pump_timers();
 
-            ensure("post records", gPostRecords->size(), 1);
-            ensure("post url", (*gPostRecords)[0]["url"], FAKE_OBJECT_MEDIA_CAP_URL);
-            ensure("post UPDATE", (*gPostRecords)[0]["body"]["verb"], "UPDATE");
-            ensure("post object id", (*gPostRecords)[0]["body"][LLTextureEntry::OBJECT_ID_KEY].asUUID(), LLUUID(VALID_OBJECT_ID));
-            ensure_llsd("post data llsd", (*gPostRecords)[0]["body"][LLTextureEntry::OBJECT_MEDIA_DATA_KEY],
-                        "<llsd>" MEDIA_DATA "</llsd>");
-            ensure("queue empty", mdc->isEmpty());
+            ASSERT_TRUE(matches(gPostRecords->size(), 1)) << "post records";
+            ASSERT_TRUE(matches((*gPostRecords)[0]["url"], FAKE_OBJECT_MEDIA_CAP_URL)) << "post url";
+            ASSERT_TRUE(matches((*gPostRecords)[0]["body"]["verb"], "UPDATE")) << "post UPDATE";
+            ASSERT_TRUE(matches((*gPostRecords)[0]["body"][LLTextureEntry::OBJECT_ID_KEY].asUUID(), LLUUID(VALID_OBJECT_ID))) << "post object id";
+            ASSERT_TRUE(llsdMatchesXML((*gPostRecords)[0]["body"][LLTextureEntry::OBJECT_MEDIA_DATA_KEY], "<llsd>" MEDIA_DATA "</llsd>")) << "post data llsd";
+            ASSERT_TRUE(mdc->isEmpty()) << "queue empty";
         }
 
-        ensure("REF COUNT", o->getNumRefs(), 1);
+        ASSERT_TRUE(matches(o->getNumRefs(), 1)) << "REF COUNT";
     }
 
     //////////////////////////////////////////////////////////////////////////////////////////
 
-    template<> template<>
-    void mediadataclient_object_t::test<3>()
+    TEST_F(LLMediaDataClientTest, Navigate)
     {
         //
         // Test navigate()
@@ -357,26 +347,25 @@ namespace tut
             LLPointer<LLObjectMediaNavigateClient> mdc = new LLObjectMediaNavigateClient(NO_PERIOD,NO_PERIOD);
             const char *TEST_URL = "http://example.com";
             mdc->navigate(o, 0, TEST_URL);
-            ensure("post records", gPostRecords->size(), 0);
+            ASSERT_TRUE(matches(gPostRecords->size(), 0)) << "post records";
             ::pump_timers();
 
             // ensure no bounce back
-            ensure("bounce back", dynamic_cast<LLMediaDataClientObjectTest*>(static_cast<LLMediaDataClientObject*>(o))->getNumBounceBacks(), 0);
+            ASSERT_TRUE(matches(dynamic_cast<LLMediaDataClientObjectTest*>(static_cast<LLMediaDataClientObject*>(o))->getNumBounceBacks(), 0)) << "bounce back";
 
-            ensure("post records", gPostRecords->size(), 1);
-            ensure("post url", (*gPostRecords)[0]["url"], FAKE_OBJECT_MEDIA_NAVIGATE_CAP_URL);
-            ensure("post object id", (*gPostRecords)[0]["body"][LLTextureEntry::OBJECT_ID_KEY].asUUID(), LLUUID(VALID_OBJECT_ID));
-            ensure("post data", (*gPostRecords)[0]["body"][LLTextureEntry::TEXTURE_INDEX_KEY], 0);
-            ensure("post data", (*gPostRecords)[0]["body"][LLMediaEntry::CURRENT_URL_KEY], TEST_URL);
-            ensure("queue empty", mdc->isEmpty());
+            ASSERT_TRUE(matches(gPostRecords->size(), 1)) << "post records";
+            ASSERT_TRUE(matches((*gPostRecords)[0]["url"], FAKE_OBJECT_MEDIA_NAVIGATE_CAP_URL)) << "post url";
+            ASSERT_TRUE(matches((*gPostRecords)[0]["body"][LLTextureEntry::OBJECT_ID_KEY].asUUID(), LLUUID(VALID_OBJECT_ID))) << "post object id";
+            ASSERT_TRUE(matches((*gPostRecords)[0]["body"][LLTextureEntry::TEXTURE_INDEX_KEY], 0)) << "post data";
+            ASSERT_TRUE(matches((*gPostRecords)[0]["body"][LLMediaEntry::CURRENT_URL_KEY], TEST_URL)) << "post data";
+            ASSERT_TRUE(mdc->isEmpty()) << "queue empty";
         }
-        ensure("REF COUNT", o->getNumRefs(), 1);
+        ASSERT_TRUE(matches(o->getNumRefs(), 1)) << "REF COUNT";
     }
 
     //////////////////////////////////////////////////////////////////////////////////////////
 
-    template<> template<>
-    void mediadataclient_object_t::test<4>()
+    TEST_F(LLMediaDataClientTest, QueueOrdering)
     {
         //
         // Test queue ordering
@@ -397,35 +386,33 @@ namespace tut
             mdc->fetchMedia(o3);
 
             // Make sure no posts happened yet...
-            ensure("post records", gPostRecords->size(), 0);
+            ASSERT_TRUE(matches(gPostRecords->size(), 0)) << "post records";
 
             // tick 3 times...
             ::pump_timers();
-            ensure("post records", gPostRecords->size(), 1);
+            ASSERT_TRUE(matches(gPostRecords->size(), 1)) << "post records";
             ::pump_timers();
-            ensure("post records", gPostRecords->size(), 2);
+            ASSERT_TRUE(matches(gPostRecords->size(), 2)) << "post records";
             ::pump_timers();
-            ensure("post records", gPostRecords->size(), 3);
+            ASSERT_TRUE(matches(gPostRecords->size(), 3)) << "post records";
 
             for( int i=0; i < 3; i++ )
             {
-                ensure("[" + STR(i) + "] post url", (*gPostRecords)[i]["url"], FAKE_OBJECT_MEDIA_CAP_URL);
-                ensure("[" + STR(i) + "] post GET", (*gPostRecords)[i]["body"]["verb"], "GET");
-                ensure("[" + STR(i) + "] post object id", (*gPostRecords)[i]["body"][LLTextureEntry::OBJECT_ID_KEY].asUUID(),
-                       LLUUID(ORDERED_OBJECT_IDS[i]));
+                ASSERT_TRUE(matches((*gPostRecords)[i]["url"], FAKE_OBJECT_MEDIA_CAP_URL)) << "[" + STR(i) + "] post url";
+                ASSERT_TRUE(matches((*gPostRecords)[i]["body"]["verb"], "GET")) << "[" + STR(i) + "] post GET";
+                ASSERT_TRUE(matches((*gPostRecords)[i]["body"][LLTextureEntry::OBJECT_ID_KEY].asUUID(), LLUUID(ORDERED_OBJECT_IDS[i]))) << "[" + STR(i) + "] post object id";
             }
 
-            ensure("queue empty", mdc->isEmpty());
+            ASSERT_TRUE(mdc->isEmpty()) << "queue empty";
         }
-        ensure("refcount of o1", o1->getNumRefs(), 1);
-        ensure("refcount of o2", o2->getNumRefs(), 1);
-        ensure("refcount of o3", o3->getNumRefs(), 1);
+        ASSERT_TRUE(matches(o1->getNumRefs(), 1)) << "refcount of o1";
+        ASSERT_TRUE(matches(o2->getNumRefs(), 1)) << "refcount of o2";
+        ASSERT_TRUE(matches(o3->getNumRefs(), 1)) << "refcount of o3";
     }
 
     //////////////////////////////////////////////////////////////////////////////////////////
 
-    template<> template<>
-    void mediadataclient_object_t::test<5>()
+    TEST_F(LLMediaDataClientTest, FetchMedia503Error)
     {
         //
         // Test fetchMedia() getting a 503 error
@@ -446,7 +433,7 @@ namespace tut
             mdc->fetchMedia(o);
 
             // Make sure no posts happened yet...
-            ensure("post records before", gPostRecords->size(), 0);
+            ASSERT_TRUE(matches(gPostRecords->size(), 0)) << "post records before";
 
             // Once, causes retry
             // Second, fires retry timer
@@ -455,7 +442,7 @@ namespace tut
             {
                 ::pump_timers();  // Should pump (fire) the queue timer, causing a retry timer to be scheduled
                 // XXX This ensure is not guaranteed, because scheduling a timer might actually get it pumped in the same loop
-                //ensure("post records " + STR(i), gPostRecords->size(), i+1);
+                //ASSERT_TRUE(matches(gPostRecords->size(), i+1)) << "post records " + STR(i);
                 ::pump_timers();  // Should pump (fire) the retry timer, scheduling the queue timer
             }
 
@@ -465,22 +452,21 @@ namespace tut
             ::pump_timers();
 
             // Make sure there were 2 posts
-            ensure("post records after", gPostRecords->size(), NUM_RETRIES);
+            ASSERT_TRUE(matches(gPostRecords->size(), NUM_RETRIES)) << "post records after";
             for (int i=0; i<NUM_RETRIES; ++i)
             {
-                ensure("[" + STR(i) + "] post url", (*gPostRecords)[i]["url"], FAKE_OBJECT_MEDIA_CAP_URL_503);
-                ensure("[" + STR(i) + "] post GET", (*gPostRecords)[i]["body"]["verb"], "GET");
-                ensure("[" + STR(i) + "] post object id", (*gPostRecords)[i]["body"][LLTextureEntry::OBJECT_ID_KEY].asUUID(), LLUUID(VALID_OBJECT_ID));
+                ASSERT_TRUE(matches((*gPostRecords)[i]["url"], FAKE_OBJECT_MEDIA_CAP_URL_503)) << "[" + STR(i) + "] post url";
+                ASSERT_TRUE(matches((*gPostRecords)[i]["body"]["verb"], "GET")) << "[" + STR(i) + "] post GET";
+                ASSERT_TRUE(matches((*gPostRecords)[i]["body"][LLTextureEntry::OBJECT_ID_KEY].asUUID(), LLUUID(VALID_OBJECT_ID))) << "[" + STR(i) + "] post object id";
             }
-            ensure("queue empty", mdc->isEmpty());
+            ASSERT_TRUE(mdc->isEmpty()) << "queue empty";
         }
 
         // Make sure everyone's destroyed properly
-        ensure("REF COUNT", o->getNumRefs(), num_refs_start);
+        ASSERT_TRUE(matches(o->getNumRefs(), num_refs_start)) << "REF COUNT";
     }
 
-    template<> template<>
-    void mediadataclient_object_t::test<6>()
+    TEST_F(LLMediaDataClientTest, NavigateBounceBack)
     {
         //
         // Test navigate() with a bounce back
@@ -496,26 +482,23 @@ namespace tut
             LLPointer<LLObjectMediaNavigateClient> mdc = new LLObjectMediaNavigateClient(NO_PERIOD,NO_PERIOD);
             const char *TEST_URL = "http://example.com";
             mdc->navigate(o, 0, TEST_URL);
-            ensure("post records", gPostRecords->size(), 0);
+            ASSERT_TRUE(matches(gPostRecords->size(), 0)) << "post records";
             ::pump_timers();
 
             // ensure bounce back
-            ensure("bounce back",
-                   dynamic_cast<LLMediaDataClientObjectTest*>(static_cast<LLMediaDataClientObject*>(o))->getNumBounceBacks(),
-                   1);
+            ASSERT_TRUE(matches(dynamic_cast<LLMediaDataClientObjectTest*>(static_cast<LLMediaDataClientObject*>(o))->getNumBounceBacks(), 1)) << "bounce back";
 
-            ensure("post records", gPostRecords->size(), 1);
-            ensure("post url", (*gPostRecords)[0]["url"], FAKE_OBJECT_MEDIA_NAVIGATE_CAP_URL_ERROR);
-            ensure("post object id", (*gPostRecords)[0]["body"][LLTextureEntry::OBJECT_ID_KEY].asUUID(), LLUUID(VALID_OBJECT_ID));
-            ensure("post data", (*gPostRecords)[0]["body"][LLTextureEntry::TEXTURE_INDEX_KEY], 0);
-            ensure("post data", (*gPostRecords)[0]["body"][LLMediaEntry::CURRENT_URL_KEY], TEST_URL);
-            ensure("queue empty", mdc->isEmpty());
+            ASSERT_TRUE(matches(gPostRecords->size(), 1)) << "post records";
+            ASSERT_TRUE(matches((*gPostRecords)[0]["url"], FAKE_OBJECT_MEDIA_NAVIGATE_CAP_URL_ERROR)) << "post url";
+            ASSERT_TRUE(matches((*gPostRecords)[0]["body"][LLTextureEntry::OBJECT_ID_KEY].asUUID(), LLUUID(VALID_OBJECT_ID))) << "post object id";
+            ASSERT_TRUE(matches((*gPostRecords)[0]["body"][LLTextureEntry::TEXTURE_INDEX_KEY], 0)) << "post data";
+            ASSERT_TRUE(matches((*gPostRecords)[0]["body"][LLMediaEntry::CURRENT_URL_KEY], TEST_URL)) << "post data";
+            ASSERT_TRUE(mdc->isEmpty()) << "queue empty";
         }
-        ensure("REF COUNT", o->getNumRefs(), 1);
+        ASSERT_TRUE(matches(o->getNumRefs(), 1)) << "REF COUNT";
     }
 
-    template<> template<>
-    void mediadataclient_object_t::test<7>()
+    TEST_F(LLMediaDataClientTest, IsInQueue)
     {
         // Test LLMediaDataClient::isInQueue()
         LOG_TEST(7);
@@ -528,29 +511,28 @@ namespace tut
         {
             LLPointer<LLObjectMediaDataClient> mdc = new LLObjectMediaDataClient(NO_PERIOD,NO_PERIOD);
 
-            ensure("not in queue yet 1", ! mdc->isInQueue(o1));
-            ensure("not in queue yet 2", ! mdc->isInQueue(o2));
+            ASSERT_FALSE(mdc->isInQueue(o1)) << "not in queue yet 1";
+            ASSERT_FALSE(mdc->isInQueue(o2)) << "not in queue yet 2";
 
             mdc->fetchMedia(o1);
 
-            ensure("is in queue", mdc->isInQueue(o1));
-            ensure("is not in queue", ! mdc->isInQueue(o2));
+            ASSERT_TRUE(mdc->isInQueue(o1)) << "is in queue";
+            ASSERT_FALSE(mdc->isInQueue(o2)) << "is not in queue";
 
             ::pump_timers();
 
-            ensure("not in queue anymore", ! mdc->isInQueue(o1));
-            ensure("still is not in queue", ! mdc->isInQueue(o2));
+            ASSERT_FALSE(mdc->isInQueue(o1)) << "not in queue anymore";
+            ASSERT_FALSE(mdc->isInQueue(o2)) << "still is not in queue";
 
-            ensure("queue empty", mdc->isEmpty());
+            ASSERT_TRUE(mdc->isEmpty()) << "queue empty";
         }
 
         // Make sure everyone's destroyed properly
-        ensure("REF COUNT", o1->getNumRefs(), num_refs_start);
+        ASSERT_TRUE(matches(o1->getNumRefs(), num_refs_start)) << "REF COUNT";
 
     }
 
-    template<> template<>
-    void mediadataclient_object_t::test<8>()
+    TEST_F(LLMediaDataClientTest, DeadObjectsInQueue)
     {
         // Test queue handling of objects that are marked dead.
         LOG_TEST(8);
@@ -568,11 +550,11 @@ namespace tut
             mdc->fetchMedia(o3);
             mdc->fetchMedia(o4);
 
-            ensure("is in queue 1", mdc->isInQueue(o1));
-            ensure("is in queue 2", mdc->isInQueue(o2));
-            ensure("is in queue 3", mdc->isInQueue(o3));
-            ensure("is in queue 4", mdc->isInQueue(o4));
-            ensure("post records", gPostRecords->size(), 0);
+            ASSERT_TRUE(mdc->isInQueue(o1)) << "is in queue 1";
+            ASSERT_TRUE(mdc->isInQueue(o2)) << "is in queue 2";
+            ASSERT_TRUE(mdc->isInQueue(o3)) << "is in queue 3";
+            ASSERT_TRUE(mdc->isInQueue(o4)) << "is in queue 4";
+            ASSERT_TRUE(matches(gPostRecords->size(), 0)) << "post records";
 
             // and mark the second and fourth ones dead.  Call removeFromQueue when marking dead, since this is what LLVOVolume will do.
             dynamic_cast<LLMediaDataClientObjectTest*>(static_cast<LLMediaDataClientObject*>(o2))->markDead();
@@ -581,40 +563,39 @@ namespace tut
             mdc->removeFromQueue(o4);
 
             // The removeFromQueue calls should remove the second and fourth ones
-            ensure("is in queue 1", mdc->isInQueue(o1));
-            ensure("is not in queue 2", !mdc->isInQueue(o2));
-            ensure("is in queue 3", mdc->isInQueue(o3));
-            ensure("is not in queue 4", !mdc->isInQueue(o4));
-            ensure("post records", gPostRecords->size(), 0);
+            ASSERT_TRUE(mdc->isInQueue(o1)) << "is in queue 1";
+            ASSERT_FALSE(mdc->isInQueue(o2)) << "is not in queue 2";
+            ASSERT_TRUE(mdc->isInQueue(o3)) << "is in queue 3";
+            ASSERT_FALSE(mdc->isInQueue(o4)) << "is not in queue 4";
+            ASSERT_TRUE(matches(gPostRecords->size(), 0)) << "post records";
 
             ::pump_timers();
 
             // The first tick should process the first item
-            ensure("is not in queue 1", !mdc->isInQueue(o1));
-            ensure("is not in queue 2", !mdc->isInQueue(o2));
-            ensure("is in queue 3", mdc->isInQueue(o3));
-            ensure("is not in queue 4", !mdc->isInQueue(o4));
-            ensure("post records", gPostRecords->size(), 1);
+            ASSERT_FALSE(mdc->isInQueue(o1)) << "is not in queue 1";
+            ASSERT_FALSE(mdc->isInQueue(o2)) << "is not in queue 2";
+            ASSERT_TRUE(mdc->isInQueue(o3)) << "is in queue 3";
+            ASSERT_FALSE(mdc->isInQueue(o4)) << "is not in queue 4";
+            ASSERT_TRUE(matches(gPostRecords->size(), 1)) << "post records";
 
             ::pump_timers();
 
             // The second tick should process the third, emptying the queue
-            ensure("is not in queue 3", !mdc->isInQueue(o3));
-            ensure("post records", gPostRecords->size(), 2);
+            ASSERT_FALSE(mdc->isInQueue(o3)) << "is not in queue 3";
+            ASSERT_TRUE(matches(gPostRecords->size(), 2)) << "post records";
 
-            ensure("queue empty", mdc->isEmpty());
+            ASSERT_TRUE(mdc->isEmpty()) << "queue empty";
         }
-        ensure("refcount of o1", o1->getNumRefs(), 1);
-        ensure("refcount of o2", o2->getNumRefs(), 1);
-        ensure("refcount of o3", o3->getNumRefs(), 1);
-        ensure("refcount of o4", o4->getNumRefs(), 1);
+        ASSERT_TRUE(matches(o1->getNumRefs(), 1)) << "refcount of o1";
+        ASSERT_TRUE(matches(o2->getNumRefs(), 1)) << "refcount of o2";
+        ASSERT_TRUE(matches(o3->getNumRefs(), 1)) << "refcount of o3";
+        ASSERT_TRUE(matches(o4->getNumRefs(), 1)) << "refcount of o4";
 
     }
 
     //////////////////////////////////////////////////////////////////////////////////////////
 
-    template<> template<>
-    void mediadataclient_object_t::test<9>()
+    TEST_F(LLMediaDataClientTest, QueueReordering)
     {
         //
         // Test queue re-ordering
@@ -638,21 +619,21 @@ namespace tut
 
             int tick_num = 0;
 
-            ensure(STR(tick_num) + ". is in queue 1", mdc->isInQueue(o1));
-            ensure(STR(tick_num) + ". is in queue 2", mdc->isInQueue(o2));
-            ensure(STR(tick_num) + ". is in queue 3", mdc->isInQueue(o3));
-            ensure(STR(tick_num) + ". is in queue 4", mdc->isInQueue(o4));
-            ensure(STR(tick_num) + ". post records", gPostRecords->size(), 0);
+            ASSERT_TRUE(mdc->isInQueue(o1)) << STR(tick_num) + ". is in queue 1";
+            ASSERT_TRUE(mdc->isInQueue(o2)) << STR(tick_num) + ". is in queue 2";
+            ASSERT_TRUE(mdc->isInQueue(o3)) << STR(tick_num) + ". is in queue 3";
+            ASSERT_TRUE(mdc->isInQueue(o4)) << STR(tick_num) + ". is in queue 4";
+            ASSERT_TRUE(matches(gPostRecords->size(), 0)) << STR(tick_num) + ". post records";
 
             ::pump_timers();
             ++tick_num;
 
             // The first tick should remove the first one
-            ensure(STR(tick_num) + ". is not in queue 1", !mdc->isInQueue(o1));
-            ensure(STR(tick_num) + ". is in queue 2", mdc->isInQueue(o2));
-            ensure(STR(tick_num) + ". is in queue 3", mdc->isInQueue(o3));
-            ensure(STR(tick_num) + ". is in queue 4", mdc->isInQueue(o4));
-            ensure(STR(tick_num) + ". post records", gPostRecords->size(), 1);
+            ASSERT_FALSE(mdc->isInQueue(o1)) << STR(tick_num) + ". is not in queue 1";
+            ASSERT_TRUE(mdc->isInQueue(o2)) << STR(tick_num) + ". is in queue 2";
+            ASSERT_TRUE(mdc->isInQueue(o3)) << STR(tick_num) + ". is in queue 3";
+            ASSERT_TRUE(mdc->isInQueue(o4)) << STR(tick_num) + ". is in queue 4";
+            ASSERT_TRUE(matches(gPostRecords->size(), 1)) << STR(tick_num) + ". post records";
 
             // Now, pretend that object 4 moved relative to the avatar such
             // that it is now closest
@@ -663,37 +644,36 @@ namespace tut
 
             // The second tick should still pick off item 2, but then re-sort
             // have picked off object 4
-            ensure(STR(tick_num) + ". is in queue 2", mdc->isInQueue(o2));
-            ensure(STR(tick_num) + ". is in queue 3", mdc->isInQueue(o3));
-            ensure(STR(tick_num) + ". is not in queue 4", !mdc->isInQueue(o4));
-            ensure(STR(tick_num) + ". post records", gPostRecords->size(), 2);
+            ASSERT_TRUE(mdc->isInQueue(o2)) << STR(tick_num) + ". is in queue 2";
+            ASSERT_TRUE(mdc->isInQueue(o3)) << STR(tick_num) + ". is in queue 3";
+            ASSERT_FALSE(mdc->isInQueue(o4)) << STR(tick_num) + ". is not in queue 4";
+            ASSERT_TRUE(matches(gPostRecords->size(), 2)) << STR(tick_num) + ". post records";
 
             ::pump_timers();
             ++tick_num;
 
             // The third tick should pick off object 2
-            ensure(STR(tick_num) + ". is not in queue 2", !mdc->isInQueue(o2));
-            ensure(STR(tick_num) + ". is in queue 3", mdc->isInQueue(o3));
-            ensure(STR(tick_num) + ". post records", gPostRecords->size(), 3);
+            ASSERT_FALSE(mdc->isInQueue(o2)) << STR(tick_num) + ". is not in queue 2";
+            ASSERT_TRUE(mdc->isInQueue(o3)) << STR(tick_num) + ". is in queue 3";
+            ASSERT_TRUE(matches(gPostRecords->size(), 3)) << STR(tick_num) + ". post records";
 
             // The fourth tick should pick off object 3
             ::pump_timers();
             ++tick_num;
 
-            ensure(STR(tick_num) + ". is not in queue 3", !mdc->isInQueue(o3));
-            ensure(STR(tick_num) + ". post records", gPostRecords->size(), 4);
+            ASSERT_FALSE(mdc->isInQueue(o3)) << STR(tick_num) + ". is not in queue 3";
+            ASSERT_TRUE(matches(gPostRecords->size(), 4)) << STR(tick_num) + ". post records";
 
-            ensure("queue empty", mdc->isEmpty());
+            ASSERT_TRUE(mdc->isEmpty()) << "queue empty";
         }
-        ensure("refcount of o1", o1->getNumRefs(), 1);
-        ensure("refcount of o2", o2->getNumRefs(), 1);
-        ensure("refcount of o3", o3->getNumRefs(), 1);
-        ensure("refcount of o4", o4->getNumRefs(), 1);
+        ASSERT_TRUE(matches(o1->getNumRefs(), 1)) << "refcount of o1";
+        ASSERT_TRUE(matches(o2->getNumRefs(), 1)) << "refcount of o2";
+        ASSERT_TRUE(matches(o3->getNumRefs(), 1)) << "refcount of o3";
+        ASSERT_TRUE(matches(o4->getNumRefs(), 1)) << "refcount of o4";
     }
 
 
-    template<> template<>
-    void mediadataclient_object_t::test<10>()
+    TEST_F(LLMediaDataClientTest, RoundRobinQueue)
     {
         //
         // Test using the "round-robin" queue
@@ -719,80 +699,79 @@ namespace tut
             int tick_num = 0;
 
             // 0
-            ensure(STR(tick_num) + ". is in queue 1", mdc->isInQueue(o1));
-            ensure(STR(tick_num) + ". is in queue 2", mdc->isInQueue(o2));
-            ensure(STR(tick_num) + ". is in queue 3", mdc->isInQueue(o3));
-            ensure(STR(tick_num) + ". is in queue 4", mdc->isInQueue(o4));
-            ensure(STR(tick_num) + ". post records", gPostRecords->size(), 0);
+            ASSERT_TRUE(mdc->isInQueue(o1)) << STR(tick_num) + ". is in queue 1";
+            ASSERT_TRUE(mdc->isInQueue(o2)) << STR(tick_num) + ". is in queue 2";
+            ASSERT_TRUE(mdc->isInQueue(o3)) << STR(tick_num) + ". is in queue 3";
+            ASSERT_TRUE(mdc->isInQueue(o4)) << STR(tick_num) + ". is in queue 4";
+            ASSERT_TRUE(matches(gPostRecords->size(), 0)) << STR(tick_num) + ". post records";
 
             ::pump_timers();
             ++tick_num;
 
             // 1 The first tick should remove object 2
-            ensure(STR(tick_num) + ". is in queue 1", mdc->isInQueue(o1));
-            ensure(STR(tick_num) + ". is not in queue 2", !mdc->isInQueue(o2));
-            ensure(STR(tick_num) + ". is in queue 3", mdc->isInQueue(o3));
-            ensure(STR(tick_num) + ". is in queue 4", mdc->isInQueue(o4));
-            ensure(STR(tick_num) + ". post records", gPostRecords->size(), 1);
-            ensure(STR(tick_num) + ". post object id", (*gPostRecords)[0]["body"][LLTextureEntry::OBJECT_ID_KEY].asUUID(), LLUUID(VALID_OBJECT_ID_2));
+            ASSERT_TRUE(mdc->isInQueue(o1)) << STR(tick_num) + ". is in queue 1";
+            ASSERT_FALSE(mdc->isInQueue(o2)) << STR(tick_num) + ". is not in queue 2";
+            ASSERT_TRUE(mdc->isInQueue(o3)) << STR(tick_num) + ". is in queue 3";
+            ASSERT_TRUE(mdc->isInQueue(o4)) << STR(tick_num) + ". is in queue 4";
+            ASSERT_TRUE(matches(gPostRecords->size(), 1)) << STR(tick_num) + ". post records";
+            ASSERT_TRUE(matches((*gPostRecords)[0]["body"][LLTextureEntry::OBJECT_ID_KEY].asUUID(), LLUUID(VALID_OBJECT_ID_2))) << STR(tick_num) + ". post object id";
 
             ::pump_timers();
             ++tick_num;
 
             // 2 The second tick should send object 3
-            ensure(STR(tick_num) + ". is in queue 1", mdc->isInQueue(o1));
-            ensure(STR(tick_num) + ". is not in queue 2", !mdc->isInQueue(o2));
-            ensure(STR(tick_num) + ". is not in queue 3", !mdc->isInQueue(o3));
-            ensure(STR(tick_num) + ". is in queue 4", mdc->isInQueue(o4));
-            ensure(STR(tick_num) + ". post records", gPostRecords->size(), 2);
-            ensure(STR(tick_num) + ". post object id", (*gPostRecords)[1]["body"][LLTextureEntry::OBJECT_ID_KEY].asUUID(), LLUUID(VALID_OBJECT_ID_3));
+            ASSERT_TRUE(mdc->isInQueue(o1)) << STR(tick_num) + ". is in queue 1";
+            ASSERT_FALSE(mdc->isInQueue(o2)) << STR(tick_num) + ". is not in queue 2";
+            ASSERT_FALSE(mdc->isInQueue(o3)) << STR(tick_num) + ". is not in queue 3";
+            ASSERT_TRUE(mdc->isInQueue(o4)) << STR(tick_num) + ". is in queue 4";
+            ASSERT_TRUE(matches(gPostRecords->size(), 2)) << STR(tick_num) + ". post records";
+            ASSERT_TRUE(matches((*gPostRecords)[1]["body"][LLTextureEntry::OBJECT_ID_KEY].asUUID(), LLUUID(VALID_OBJECT_ID_3))) << STR(tick_num) + ". post object id";
 
             ::pump_timers();
             ++tick_num;
 
             // 3 The third tick should remove object 1
-            ensure(STR(tick_num) + ". is not in queue 1", !mdc->isInQueue(o1));
-            ensure(STR(tick_num) + ". is not in queue 2", !mdc->isInQueue(o2));
-            ensure(STR(tick_num) + ". is not in queue 3", !mdc->isInQueue(o3));
-            ensure(STR(tick_num) + ". is in queue 4", mdc->isInQueue(o4));
-            ensure(STR(tick_num) + ". post records", gPostRecords->size(), 3);
-            ensure(STR(tick_num) + ". post object id", (*gPostRecords)[2]["body"][LLTextureEntry::OBJECT_ID_KEY].asUUID(), LLUUID(VALID_OBJECT_ID_1));
+            ASSERT_FALSE(mdc->isInQueue(o1)) << STR(tick_num) + ". is not in queue 1";
+            ASSERT_FALSE(mdc->isInQueue(o2)) << STR(tick_num) + ". is not in queue 2";
+            ASSERT_FALSE(mdc->isInQueue(o3)) << STR(tick_num) + ". is not in queue 3";
+            ASSERT_TRUE(mdc->isInQueue(o4)) << STR(tick_num) + ". is in queue 4";
+            ASSERT_TRUE(matches(gPostRecords->size(), 3)) << STR(tick_num) + ". post records";
+            ASSERT_TRUE(matches((*gPostRecords)[2]["body"][LLTextureEntry::OBJECT_ID_KEY].asUUID(), LLUUID(VALID_OBJECT_ID_1))) << STR(tick_num) + ". post object id";
 
             ::pump_timers();
             ++tick_num;
 
             // 4 The fourth tick should send object 4
-            ensure(STR(tick_num) + ". is not in queue 1", !mdc->isInQueue(o1));
-            ensure(STR(tick_num) + ". is not in queue 2", !mdc->isInQueue(o2));
-            ensure(STR(tick_num) + ". is not in queue 3", !mdc->isInQueue(o3));
-            ensure(STR(tick_num) + ". is not in queue 4", !mdc->isInQueue(o4));
-            ensure(STR(tick_num) + ". post records", gPostRecords->size(), 4);
-            ensure(STR(tick_num) + ". post object id", (*gPostRecords)[3]["body"][LLTextureEntry::OBJECT_ID_KEY].asUUID(), LLUUID(VALID_OBJECT_ID_4));
+            ASSERT_FALSE(mdc->isInQueue(o1)) << STR(tick_num) + ". is not in queue 1";
+            ASSERT_FALSE(mdc->isInQueue(o2)) << STR(tick_num) + ". is not in queue 2";
+            ASSERT_FALSE(mdc->isInQueue(o3)) << STR(tick_num) + ". is not in queue 3";
+            ASSERT_FALSE(mdc->isInQueue(o4)) << STR(tick_num) + ". is not in queue 4";
+            ASSERT_TRUE(matches(gPostRecords->size(), 4)) << STR(tick_num) + ". post records";
+            ASSERT_TRUE(matches((*gPostRecords)[3]["body"][LLTextureEntry::OBJECT_ID_KEY].asUUID(), LLUUID(VALID_OBJECT_ID_4))) << STR(tick_num) + ". post object id";
 
             ::pump_timers();
             ++tick_num;
 
             // 5 The fifth tick should not change the state of anything.
-            ensure(STR(tick_num) + ". is not in queue 1", !mdc->isInQueue(o1));
-            ensure(STR(tick_num) + ". is not in queue 2", !mdc->isInQueue(o2));
-            ensure(STR(tick_num) + ". is not in queue 3", !mdc->isInQueue(o3));
-            ensure(STR(tick_num) + ". is not in queue 4", !mdc->isInQueue(o4));
-            ensure(STR(tick_num) + ". post records", gPostRecords->size(), 4);
+            ASSERT_FALSE(mdc->isInQueue(o1)) << STR(tick_num) + ". is not in queue 1";
+            ASSERT_FALSE(mdc->isInQueue(o2)) << STR(tick_num) + ". is not in queue 2";
+            ASSERT_FALSE(mdc->isInQueue(o3)) << STR(tick_num) + ". is not in queue 3";
+            ASSERT_FALSE(mdc->isInQueue(o4)) << STR(tick_num) + ". is not in queue 4";
+            ASSERT_TRUE(matches(gPostRecords->size(), 4)) << STR(tick_num) + ". post records";
 
             ::pump_timers();
 
             // Whew....better be empty
-            ensure("queue empty", mdc->isEmpty());
+            ASSERT_TRUE(mdc->isEmpty()) << "queue empty";
         }
-        ensure("refcount of o1", o1->getNumRefs(), 1);
-        ensure("refcount of o2", o2->getNumRefs(), 1);
-        ensure("refcount of o3", o3->getNumRefs(), 1);
-        ensure("refcount of o4", o4->getNumRefs(), 1);
+        ASSERT_TRUE(matches(o1->getNumRefs(), 1)) << "refcount of o1";
+        ASSERT_TRUE(matches(o2->getNumRefs(), 1)) << "refcount of o2";
+        ASSERT_TRUE(matches(o3->getNumRefs(), 1)) << "refcount of o3";
+        ASSERT_TRUE(matches(o4->getNumRefs(), 1)) << "refcount of o4";
     }
 
 
-    template<> template<>
-    void mediadataclient_object_t::test<11>()
+    TEST_F(LLMediaDataClientTest, Destructor)
     {
         //
         // Test LLMediaDataClient's destructor
@@ -808,11 +787,10 @@ namespace tut
             ::pump_timers();
         }
         // Make sure everyone's destroyed properly
-        ensure("REF COUNT", o->getNumRefs(), num_refs_start);
+        ASSERT_TRUE(matches(o->getNumRefs(), num_refs_start)) << "REF COUNT";
     }
 
-    template<> template<>
-    void mediadataclient_object_t::test<12>()
+    TEST_F(LLMediaDataClientTest, NotInterestingEnough)
     {
         //
         // Test the "not interesting enough" call
@@ -841,53 +819,53 @@ namespace tut
             int tick_num = 0;
 
             // 0
-            ensure(STR(tick_num) + ". is in queue 1", mdc->isInQueue(o1));
-            ensure(STR(tick_num) + ". is in queue 2", mdc->isInQueue(o2));
-            ensure(STR(tick_num) + ". is in queue 3", mdc->isInQueue(o3));
-            ensure(STR(tick_num) + ". is in queue 4", mdc->isInQueue(o4));
-            ensure(STR(tick_num) + ". post records", gPostRecords->size(), 0);
+            ASSERT_TRUE(mdc->isInQueue(o1)) << STR(tick_num) + ". is in queue 1";
+            ASSERT_TRUE(mdc->isInQueue(o2)) << STR(tick_num) + ". is in queue 2";
+            ASSERT_TRUE(mdc->isInQueue(o3)) << STR(tick_num) + ". is in queue 3";
+            ASSERT_TRUE(mdc->isInQueue(o4)) << STR(tick_num) + ". is in queue 4";
+            ASSERT_TRUE(matches(gPostRecords->size(), 0)) << STR(tick_num) + ". post records";
 
             ::pump_timers();
             ++tick_num;
 
             // 1 The first tick should remove object 4
-            ensure(STR(tick_num) + ". is in queue 1", mdc->isInQueue(o1));
-            ensure(STR(tick_num) + ". is in queue 2", mdc->isInQueue(o2));
-            ensure(STR(tick_num) + ". is in queue 3", mdc->isInQueue(o3));
-            ensure(STR(tick_num) + ". is not in queue 4", !mdc->isInQueue(o4));
-            ensure(STR(tick_num) + ". post records", gPostRecords->size(), 1);
-            ensure(STR(tick_num) + ". post object id", (*gPostRecords)[0]["body"][LLTextureEntry::OBJECT_ID_KEY].asUUID(), LLUUID(VALID_OBJECT_ID_4));
+            ASSERT_TRUE(mdc->isInQueue(o1)) << STR(tick_num) + ". is in queue 1";
+            ASSERT_TRUE(mdc->isInQueue(o2)) << STR(tick_num) + ". is in queue 2";
+            ASSERT_TRUE(mdc->isInQueue(o3)) << STR(tick_num) + ". is in queue 3";
+            ASSERT_FALSE(mdc->isInQueue(o4)) << STR(tick_num) + ". is not in queue 4";
+            ASSERT_TRUE(matches(gPostRecords->size(), 1)) << STR(tick_num) + ". post records";
+            ASSERT_TRUE(matches((*gPostRecords)[0]["body"][LLTextureEntry::OBJECT_ID_KEY].asUUID(), LLUUID(VALID_OBJECT_ID_4))) << STR(tick_num) + ". post object id";
 
             ::pump_timers();
             ++tick_num;
 
             // 2 The second tick should send object 3
-            ensure(STR(tick_num) + ". is in queue 1", mdc->isInQueue(o1));
-            ensure(STR(tick_num) + ". is in queue 2", mdc->isInQueue(o2));
-            ensure(STR(tick_num) + ". is not in queue 3", !mdc->isInQueue(o3));
-            ensure(STR(tick_num) + ". is not in queue 4", !mdc->isInQueue(o4));
-            ensure(STR(tick_num) + ". post records", gPostRecords->size(), 2);
-            ensure(STR(tick_num) + ". post object id", (*gPostRecords)[1]["body"][LLTextureEntry::OBJECT_ID_KEY].asUUID(), LLUUID(VALID_OBJECT_ID_3));
+            ASSERT_TRUE(mdc->isInQueue(o1)) << STR(tick_num) + ". is in queue 1";
+            ASSERT_TRUE(mdc->isInQueue(o2)) << STR(tick_num) + ". is in queue 2";
+            ASSERT_FALSE(mdc->isInQueue(o3)) << STR(tick_num) + ". is not in queue 3";
+            ASSERT_FALSE(mdc->isInQueue(o4)) << STR(tick_num) + ". is not in queue 4";
+            ASSERT_TRUE(matches(gPostRecords->size(), 2)) << STR(tick_num) + ". post records";
+            ASSERT_TRUE(matches((*gPostRecords)[1]["body"][LLTextureEntry::OBJECT_ID_KEY].asUUID(), LLUUID(VALID_OBJECT_ID_3))) << STR(tick_num) + ". post object id";
 
             ::pump_timers();
             ++tick_num;
 
             // 3 The third tick should not pull off anything
-            ensure(STR(tick_num) + ". is in queue 1", mdc->isInQueue(o1));
-            ensure(STR(tick_num) + ". is in queue 2", mdc->isInQueue(o2));
-            ensure(STR(tick_num) + ". is not in queue 3", !mdc->isInQueue(o3));
-            ensure(STR(tick_num) + ". is not in queue 4", !mdc->isInQueue(o4));
-            ensure(STR(tick_num) + ". post records", gPostRecords->size(), 2);
+            ASSERT_TRUE(mdc->isInQueue(o1)) << STR(tick_num) + ". is in queue 1";
+            ASSERT_TRUE(mdc->isInQueue(o2)) << STR(tick_num) + ". is in queue 2";
+            ASSERT_FALSE(mdc->isInQueue(o3)) << STR(tick_num) + ". is not in queue 3";
+            ASSERT_FALSE(mdc->isInQueue(o4)) << STR(tick_num) + ". is not in queue 4";
+            ASSERT_TRUE(matches(gPostRecords->size(), 2)) << STR(tick_num) + ". post records";
 
             ::pump_timers();
             ++tick_num;
 
             // 4 The fourth tick (for good measure) should not pull off anything
-            ensure(STR(tick_num) + ". is in queue 1", mdc->isInQueue(o1));
-            ensure(STR(tick_num) + ". is in queue 2", mdc->isInQueue(o2));
-            ensure(STR(tick_num) + ". is not in queue 3", !mdc->isInQueue(o3));
-            ensure(STR(tick_num) + ". is not in queue 4", !mdc->isInQueue(o4));
-            ensure(STR(tick_num) + ". post records", gPostRecords->size(), 2);
+            ASSERT_TRUE(mdc->isInQueue(o1)) << STR(tick_num) + ". is in queue 1";
+            ASSERT_TRUE(mdc->isInQueue(o2)) << STR(tick_num) + ". is in queue 2";
+            ASSERT_FALSE(mdc->isInQueue(o3)) << STR(tick_num) + ". is not in queue 3";
+            ASSERT_FALSE(mdc->isInQueue(o4)) << STR(tick_num) + ". is not in queue 4";
+            ASSERT_TRUE(matches(gPostRecords->size(), 2)) << STR(tick_num) + ". post records";
 
             // Okay, now futz with object 1's interest, such that it is now
             // "interesting enough"
@@ -899,28 +877,28 @@ namespace tut
 
             // 5 The fifth tick should now identify objects 3 and 4 as no longer
             // needing "updating", and remove them from the queue
-            ensure(STR(tick_num) + ". is not in queue 1", !mdc->isInQueue(o1));
-            ensure(STR(tick_num) + ". is in queue 2", mdc->isInQueue(o2));
-            ensure(STR(tick_num) + ". is not in queue 3", !mdc->isInQueue(o3));
-            ensure(STR(tick_num) + ". is not in queue 4", !mdc->isInQueue(o4));
-            ensure(STR(tick_num) + ". post records", gPostRecords->size(), 3);
-            ensure(STR(tick_num) + ". post object id", (*gPostRecords)[2]["body"][LLTextureEntry::OBJECT_ID_KEY].asUUID(), LLUUID(VALID_OBJECT_ID_1));
+            ASSERT_FALSE(mdc->isInQueue(o1)) << STR(tick_num) + ". is not in queue 1";
+            ASSERT_TRUE(mdc->isInQueue(o2)) << STR(tick_num) + ". is in queue 2";
+            ASSERT_FALSE(mdc->isInQueue(o3)) << STR(tick_num) + ". is not in queue 3";
+            ASSERT_FALSE(mdc->isInQueue(o4)) << STR(tick_num) + ". is not in queue 4";
+            ASSERT_TRUE(matches(gPostRecords->size(), 3)) << STR(tick_num) + ". post records";
+            ASSERT_TRUE(matches((*gPostRecords)[2]["body"][LLTextureEntry::OBJECT_ID_KEY].asUUID(), LLUUID(VALID_OBJECT_ID_1))) << STR(tick_num) + ". post object id";
 
             ::pump_timers();
             ++tick_num;
 
             // 6 The sixth tick should not pull off anything
-            ensure(STR(tick_num) + ". is not in queue 1", !mdc->isInQueue(o1));
-            ensure(STR(tick_num) + ". is in queue 2", mdc->isInQueue(o2));
-            ensure(STR(tick_num) + ". is not in queue 3", !mdc->isInQueue(o3));
-            ensure(STR(tick_num) + ". is not in queue 4", !mdc->isInQueue(o4));
-            ensure(STR(tick_num) + ". post records", gPostRecords->size(), 3);
+            ASSERT_FALSE(mdc->isInQueue(o1)) << STR(tick_num) + ". is not in queue 1";
+            ASSERT_TRUE(mdc->isInQueue(o2)) << STR(tick_num) + ". is in queue 2";
+            ASSERT_FALSE(mdc->isInQueue(o3)) << STR(tick_num) + ". is not in queue 3";
+            ASSERT_FALSE(mdc->isInQueue(o4)) << STR(tick_num) + ". is not in queue 4";
+            ASSERT_TRUE(matches(gPostRecords->size(), 3)) << STR(tick_num) + ". post records";
 
             ::pump_timers();
             ++tick_num;
 
             // Whew....better NOT be empty ... o2 should still be there
-            ensure("queue not empty", !mdc->isEmpty());
+            ASSERT_FALSE(mdc->isEmpty()) << "queue not empty";
 
             // But, we need to clear the queue, or else we won't destroy MDC...
             // this is a strange interplay between the queue timer and the MDC
@@ -928,14 +906,13 @@ namespace tut
             // tick
             ::pump_timers();
         }
-        ensure("refcount of o1", o1->getNumRefs(), 1);
-        ensure("refcount of o2", o2->getNumRefs(), 1);
-        ensure("refcount of o3", o3->getNumRefs(), 1);
-        ensure("refcount of o4", o4->getNumRefs(), 1);
+        ASSERT_TRUE(matches(o1->getNumRefs(), 1)) << "refcount of o1";
+        ASSERT_TRUE(matches(o2->getNumRefs(), 1)) << "refcount of o2";
+        ASSERT_TRUE(matches(o3->getNumRefs(), 1)) << "refcount of o3";
+        ASSERT_TRUE(matches(o4->getNumRefs(), 1)) << "refcount of o4";
     }
 
-    template<> template<>
-    void mediadataclient_object_t::test<13>()
+    TEST_F(LLMediaDataClientTest, RedundantNavigateSuppression)
     {
         //
         // Test supression of redundant navigates.
@@ -954,20 +931,20 @@ namespace tut
 
             // This should add two requests to the queue, one for face 0 of the object and one for face 1.
 
-            ensure("before pump: 1 is in queue", mdc->isInQueue(o1));
+            ASSERT_TRUE(mdc->isInQueue(o1)) << "before pump: 1 is in queue";
 
             ::pump_timers();
 
-            ensure("after first pump: 1 is in queue", mdc->isInQueue(o1));
+            ASSERT_TRUE(mdc->isInQueue(o1)) << "after first pump: 1 is in queue";
 
             ::pump_timers();
 
-            ensure("after second pump: 1 is not in queue", !mdc->isInQueue(o1));
+            ASSERT_FALSE(mdc->isInQueue(o1)) << "after second pump: 1 is not in queue";
 
-            ensure("first post has correct url", (*gPostRecords)[0]["body"][LLMediaEntry::CURRENT_URL_KEY].asString(), std::string(TEST_URL_2));
-            ensure("second post has correct url", (*gPostRecords)[1]["body"][LLMediaEntry::CURRENT_URL_KEY].asString(), std::string(TEST_URL_2));
+            ASSERT_TRUE(matches((*gPostRecords)[0]["body"][LLMediaEntry::CURRENT_URL_KEY].asString(), std::string(TEST_URL_2))) << "first post has correct url";
+            ASSERT_TRUE(matches((*gPostRecords)[1]["body"][LLMediaEntry::CURRENT_URL_KEY].asString(), std::string(TEST_URL_2))) << "second post has correct url";
 
         }
     }
 
-}
+} // anonymous namespace

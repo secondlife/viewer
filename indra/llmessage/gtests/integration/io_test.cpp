@@ -796,32 +796,6 @@ TEST_F(LLPumpIOChainTest, FlushToStringExtractor)
     EXPECT_EQ(extractor->string(), "") << "string was empty";
 }
 
-/*
-namespace tut
-{
-    struct double_construct
-    {
-    public:
-        double_construct()
-        {
-            LL_INFOS() << "constructed" << LL_ENDL;
-        }
-        ~double_construct()
-        {
-            LL_INFOS() << "destroyed" << LL_ENDL;
-        }
-    };
-    typedef test_group<double_construct> double_construct_test_group;
-    typedef double_construct_test_group::object dc_test_object;
-    double_construct_test_group dctest("double construct");
-    template<> template<>
-    void dc_test_object::test<1>()
-    {
-        ensure("test 1", true);
-    }
-}
-*/
-
 /**
  * @brief we want to test the pipes & pumps under bad conditions.
  */

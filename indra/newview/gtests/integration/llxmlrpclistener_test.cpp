@@ -35,26 +35,27 @@
 // std headers
 // external library headers
 // other Linden headers
-#include "../test/lltut.h"
+#include "support/llcommontest.h"
 #include "../llxmlrpctransaction.h"
 #include "llevents.h"
 #include "lleventfilter.h"
 #include "llsd.h"
 #include "llhost.h"
 #include "llcontrol.h"
-#include "tests/wrapllerrs.h"
+#include "support/wrapllerrs.h"
 #include "tests/commtest.h"
 
 LLControlGroup gSavedSettings("Global");
 
 /*****************************************************************************
-*   TUT
+*   Tests
 *****************************************************************************/
-namespace tut
+namespace
 {
-    struct data
+    class LLXMLRPCListenerTest : public ::testing::Test
     {
-        data():
+    protected:
+        LLXMLRPCListenerTest():
             pumps(LLEventPumps::instance()),
             uri(std::string("http://") +
                 LLHost("127.0.0.1", commtest_data::getport("PORT")).getString())
@@ -66,40 +67,34 @@ namespace tut
             gSavedSettings.declareBOOL("NoVerifySSLCert", true, "", LLControlVariable::PERSIST_NO); // don't persist
         }
 
-        // LLEventPump listener signature
+    public:
+        // LLEventPump listener signature (public so tests can bind it)
         bool captureReply(const LLSD& r)
         {
             reply = r;
             return false;
         }
 
+    protected:
         LLSD reply;
         LLEventPumps& pumps;
         std::string uri;
     };
-    typedef test_group<data> llxmlrpclistener_group;
-    typedef llxmlrpclistener_group::object object;
-    llxmlrpclistener_group llxmlrpclistenergrp("llxmlrpclistener");
-
-    template<> template<>
-    void object::test<1>()
+    TEST_F(LLXMLRPCListenerTest, RequestValidation)
     {
-        set_test_name("request validation");
         WrapLLErrs capture;
         LLSD request;
         request["uri"] = uri;
-        std::string threw = capture.catch_llerrs([&pumps, &request](){
+        std::string threw = capture.catch_llerrs([this, &request](){
                 pumps.obtain("LLXMLRPCTransaction").post(request);
             });
-        ensure_contains("threw exception", threw, "missing params");
-        ensure_contains("identified missing", threw, "method");
-        ensure_contains("identified missing", threw, "reply");
+        ASSERT_THAT(threw, ::testing::HasSubstr("missing params")) << "threw exception";
+        ASSERT_THAT(threw, ::testing::HasSubstr("method")) << "identified missing";
+        ASSERT_THAT(threw, ::testing::HasSubstr("reply")) << "identified missing";
     }
 
-    template<> template<>
-    void object::test<2>()
+    TEST_F(LLXMLRPCListenerTest, ParamTypesValidation)
     {
-        set_test_name("param types validation");
         WrapLLErrs capture;
         LLSD request;
         request["uri"] = uri;
@@ -107,16 +102,14 @@ namespace tut
         request["reply"] = "reply";
         LLSD& params(request["params"]);
         params["who"]["specifically"] = "world"; // LLXMLRPCListener only handles scalar params
-        std::string threw = capture.catch_llerrs([&pumps, &request](){
+        std::string threw = capture.catch_llerrs([this, &request](){
                 pumps.obtain("LLXMLRPCTransaction").post(request);
             });
-        ensure_contains("threw exception", threw, "unknown type");
+        ASSERT_THAT(threw, ::testing::HasSubstr("unknown type")) << "threw exception";
     }
 
-    template<> template<>
-    void object::test<3>()
+    TEST_F(LLXMLRPCListenerTest, SuccessCase)
     {
-        set_test_name("success case");
         LLSD request;
         request["uri"] = uri;
         request["method"] = "hello";
@@ -130,7 +123,7 @@ namespace tut
             pumps.obtain("reply").
             listen("watchdog", boost::bind(&LLEventTimeout::post, boost::ref(watchdog), _1)));
         // Now connect our target listener to the timeout filter.
-        watchdog.listen("captureReply", boost::bind(&data::captureReply, this, _1));
+        watchdog.listen("captureReply", boost::bind(&LLXMLRPCListenerTest::captureReply, this, _1));
         // Kick off the request...
         reply.clear();
         pumps.obtain("LLXMLRPCTransaction").post(request);
@@ -146,14 +139,12 @@ namespace tut
         {
             mainloop.post(LLSD());
         }
-        ensure("timeout works", (timer.getElapsedTimeF32() - start) < (timeout + 1));
-        ensure_equals(reply["responses"]["hi_there"].asString(), "Hello, world!");
+        ASSERT_TRUE((timer.getElapsedTimeF32() - start) < (timeout + 1)) << "timeout works";
+        ASSERT_EQ(reply["responses"]["hi_there"].asString(), "Hello, world!");
     }
 
-    template<> template<>
-    void object::test<4>()
+    TEST_F(LLXMLRPCListenerTest, BogusMethod)
     {
-        set_test_name("bogus method");
         LLSD request;
         request["uri"] = uri;
         request["method"] = "goodbye";
@@ -167,7 +158,7 @@ namespace tut
             pumps.obtain("reply").
             listen("watchdog", boost::bind(&LLEventTimeout::post, boost::ref(watchdog), _1)));
         // Now connect our target listener to the timeout filter.
-        watchdog.listen("captureReply", boost::bind(&data::captureReply, this, _1));
+        watchdog.listen("captureReply", boost::bind(&LLXMLRPCListenerTest::captureReply, this, _1));
         // Kick off the request...
         reply.clear();
         pumps.obtain("LLXMLRPCTransaction").post(request);
@@ -183,14 +174,12 @@ namespace tut
         {
             mainloop.post(LLSD());
         }
-        ensure("timeout works", (timer.getElapsedTimeF32() - start) < (timeout + 1));
-        ensure_equals("XMLRPC error", reply["status"].asString(), "XMLRPCError");
+        ASSERT_TRUE((timer.getElapsedTimeF32() - start) < (timeout + 1)) << "timeout works";
+        ASSERT_EQ(reply["status"].asString(), "XMLRPCError") << "XMLRPC error";
     }
 
-    template<> template<>
-    void object::test<5>()
+    TEST_F(LLXMLRPCListenerTest, BadType)
     {
-        set_test_name("bad type");
         LLSD request;
         request["uri"] = uri;
         request["method"] = "getdict";
@@ -203,7 +192,7 @@ namespace tut
             pumps.obtain("reply").
             listen("watchdog", boost::bind(&LLEventTimeout::post, boost::ref(watchdog), _1)));
         // Now connect our target listener to the timeout filter.
-        watchdog.listen("captureReply", boost::bind(&data::captureReply, this, _1));
+        watchdog.listen("captureReply", boost::bind(&LLXMLRPCListenerTest::captureReply, this, _1));
         // Kick off the request...
         reply.clear();
         pumps.obtain("LLXMLRPCTransaction").post(request);
@@ -219,11 +208,11 @@ namespace tut
         {
             mainloop.post(LLSD());
         }
-        ensure("timeout works", (timer.getElapsedTimeF32() - start) < (timeout + 1));
-        ensure_equals(reply["status"].asString(), "BadType");
-        ensure_contains("bad type", reply["responses"]["nested_dict"].asString(), "bad XMLRPC type");
+        ASSERT_TRUE((timer.getElapsedTimeF32() - start) < (timeout + 1)) << "timeout works";
+        ASSERT_EQ(reply["status"].asString(), "BadType");
+        ASSERT_THAT(reply["responses"]["nested_dict"].asString(), ::testing::HasSubstr("bad XMLRPC type")) << "bad type";
     }
-} // namespace tut
+} // anonymous namespace
 
 /*****************************************************************************
 *   Resolve link errors: use real machinery here, since we intend to exchange

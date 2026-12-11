@@ -386,11 +386,12 @@ if (LL_TESTS)
   llcommon_integration_test(tuple)
   llcommon_integration_test(workqueue)
 
-  # Still tut, and not built:
-  # - tests/llprocess_test.cpp is a known failure.
-  # - tests/llexception_test.cpp isn't a regression test, and doesn't need
-  #   to be run every build.  It's to help a developer make implementation
-  #   choices about throwing and catching exceptions.
+  # Not built:
+  # - gtests/integration/llprocess_test.cpp is a known failure.
+  # - gtests/integration/llexception_test.cpp isn't a regression test, and
+  #   doesn't need to be run every build.  It's to help a developer make
+  #   implementation choices about throwing and catching exceptions.
+  # Either can be built with llcommon_integration_test(<name>).
 
   # Older GoogleTest tests, in one executable, INTEGRATION_TEST_llcommon.
   ll_add_gtest(llcommon

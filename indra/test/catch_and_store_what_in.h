@@ -19,7 +19,7 @@
  * @code
  * std::string threw = catch_what<std::runtime_error>(
  *     [](){ throw std::runtime_error("badness"); });
- * ensure_equals(threw, "badness");
+ * EXPECT_EQ(threw, "badness");
  * @endcode
  */
 template <typename EXCEPTION, typename FUNC>
@@ -41,11 +41,11 @@ std::string catch_what(FUNC func)
  * what() string in a specified std::string variable. From there the caller
  * can do things like:
  * @code
- * ensure("expected exception not thrown", ! string.empty());
+ * EXPECT_FALSE(string.empty()) << "expected exception not thrown";
  * @endcode
  * or
  * @code
- * ensure_contains("exception doesn't mention blah", string, "blah");
+ * EXPECT_THAT(string, ::testing::HasSubstr("blah")) << "exception doesn't mention blah";
  * @endcode
  * etc.
  *
@@ -61,7 +61,7 @@ std::string catch_what(FUNC func)
  *     some_call_that_should_throw_Foo();
  * }
  * CATCH_AND_STORE_WHAT_IN(threw, Foo)
- * ensure("some_call_that_should_throw_Foo() didn't throw", ! threw.empty());
+ * EXPECT_FALSE(threw.empty()) << "some_call_that_should_throw_Foo() didn't throw";
  * @endcode
  */
 #define CATCH_AND_STORE_WHAT_IN(THREW, EXCEPTION)   \
@@ -93,7 +93,7 @@ catch (const std::runtime_error& ex)                                    \
     else                                                                \
     {                                                                   \
         /* We don't even recognize this exception. Let it propagate */  \
-        /* out to TUT to fail the test.                             */  \
+        /* out to GoogleTest to fail the test.                      */  \
         throw;                                                          \
     }                                                                   \
 }                                                                       \

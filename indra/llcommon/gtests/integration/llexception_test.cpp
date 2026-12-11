@@ -10,7 +10,7 @@
  * can collect from various combinations of exception base classes, type of
  * throw verb and sequences of catch clauses.
  *
- * This "test" makes no ensure() calls: its output goes to stdout for human
+ * This "test" makes no assertions: its output goes to stdout for human
  * examination.
  *
  * As of 2016-08-12 with Boost 1.57, we come to the following conclusions.
@@ -71,9 +71,10 @@
 // std headers
 #include <typeinfo>
 // external library headers
+#include <boost/exception/diagnostic_information.hpp>
 #include <boost/throw_exception.hpp>
 // other Linden headers
-#include "../test/lltut.h"
+#include "support/llcommontest.h"
 
 // helper for display output
 // usage: std::cout << center(some string value, fill char, width) << std::endl;
@@ -263,61 +264,45 @@ void catch_both_several(const std::string& what)
 }
 
 /*****************************************************************************
-*   TUT
+*   Tests
 *****************************************************************************/
-namespace tut
+TEST(LLExceptionTest, ThrowingExceptions)
 {
-    struct llexception_data
+    // For each kind of exception, try both kinds of throw against all
+    // three catch sequences
+    std::size_t margin = 72;
+    std::cout << center("FromStd", '=', margin) << std::endl;
+    catch_both_several<FromStd>("FromStd");
+
+    std::cout << center("FromBoth", '=', margin) << std::endl;
+    catch_both_several<FromBoth>("FromBoth");
+
+    std::cout << center("FromBoost", '=', margin) << std::endl;
+    // can't throw with BOOST_THROW_EXCEPTION(), just use catch_several()
+    catch_several(plain_throw<FromBoost>, "plain_throw<FromBoost>");
+
+    std::cout << center("FromNeither", '=', margin) << std::endl;
+    // can't throw this with BOOST_THROW_EXCEPTION() either
+    catch_several(plain_throw<FromNeither>, "plain_throw<FromNeither>");
+
+    std::cout << center("const char*", '=', margin) << std::endl;
+    // We don't expect BOOST_THROW_EXCEPTION() to throw anything so daft
+    // as a const char* or an int, so don't bother with
+    // catch_both_several() -- just catch_several().
+    catch_several(throw_char_ptr, "throw_char_ptr");
+
+    std::cout << center("int", '=', margin) << std::endl;
+    catch_several(throw_int, "throw_int");
+}
+
+TEST(LLExceptionTest, ReportingExceptions)
+{
+    try
     {
-    };
-    typedef test_group<llexception_data> llexception_group;
-    typedef llexception_group::object object;
-    llexception_group llexceptiongrp("llexception");
-
-    template<> template<>
-    void object::test<1>()
-    {
-        set_test_name("throwing exceptions");
-
-        // For each kind of exception, try both kinds of throw against all
-        // three catch sequences
-        std::size_t margin = 72;
-        std::cout << center("FromStd", '=', margin) << std::endl;
-        catch_both_several<FromStd>("FromStd");
-
-        std::cout << center("FromBoth", '=', margin) << std::endl;
-        catch_both_several<FromBoth>("FromBoth");
-
-        std::cout << center("FromBoost", '=', margin) << std::endl;
-        // can't throw with BOOST_THROW_EXCEPTION(), just use catch_several()
-        catch_several(plain_throw<FromBoost>, "plain_throw<FromBoost>");
-
-        std::cout << center("FromNeither", '=', margin) << std::endl;
-        // can't throw this with BOOST_THROW_EXCEPTION() either
-        catch_several(plain_throw<FromNeither>, "plain_throw<FromNeither>");
-
-        std::cout << center("const char*", '=', margin) << std::endl;
-        // We don't expect BOOST_THROW_EXCEPTION() to throw anything so daft
-        // as a const char* or an int, so don't bother with
-        // catch_both_several() -- just catch_several().
-        catch_several(throw_char_ptr, "throw_char_ptr");
-
-        std::cout << center("int", '=', margin) << std::endl;
-        catch_several(throw_int, "throw_int");
+        LLTHROW(LLException("badness"));
     }
-
-    template<> template<>
-    void object::test<2>()
+    catch (...)
     {
-        set_test_name("reporting exceptions");
-
-        try
-        {
-            LLTHROW(LLException("badness"));
-        }
-        catch (...)
-        {
-            LOG_UNHANDLED_EXCEPTION("llexception test<2>()");
-        }
+        LOG_UNHANDLED_EXCEPTION("LLExceptionTest.ReportingExceptions");
     }
-} // namespace tut
+}

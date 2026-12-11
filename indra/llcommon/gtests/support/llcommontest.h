@@ -3,8 +3,7 @@
  * @brief  GoogleTest helpers for tests that use llcommon.
  *
  * Tests linking llcommon_gtest_support get llcommon_test_environment.cpp,
- * which sets llcommon up the way the old tut harness (indra/test/test.cpp)
- * did: APR, LLError (LL_ERRS fails the test), the master LLTrace recorder,
+ * which sets llcommon up the way the old tut harness did: APR, LLError (LL_ERRS fails the test), the master LLTrace recorder,
  * and log messages captured per test and printed only if the test fails.
  *
  * $LicenseInfo:firstyear=2026&license=viewerlgpl$

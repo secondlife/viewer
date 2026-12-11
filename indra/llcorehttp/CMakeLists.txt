@@ -10,7 +10,6 @@ include(ZLIBNG)
 include(LLCoreHttp)
 include(LLAddBuildTest)
 include(LLCommon)
-include(Tut)
 include(bugsplat)
 include(websocketpp)
 
@@ -196,7 +195,7 @@ if (LL_TESTS AND LLCOREHTTP_TESTS)
                         )
 
   if (WINDOWS)
-    # The following come from LLAddBuildTest.cmake's INTEGRATION_TEST_xxxx target.
+    # Console-program link settings, as the test executables once used.
     set_target_properties(http_texture_load
                           PROPERTIES
                           LINK_FLAGS "/debug /NODEFAULTLIB:LIBCMT /SUBSYSTEM:CONSOLE"

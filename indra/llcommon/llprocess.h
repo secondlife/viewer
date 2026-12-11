@@ -70,7 +70,7 @@ typedef std::shared_ptr<LLProcess> LLProcessPtr;
  * LLProcess object's Status won't update until the next "mainloop" tick. For
  * instance, the Second Life viewer's main loop already posts to an
  * LLEventPump by that name once per iteration. See
- * indra/llcommon/tests/llprocess_test.cpp for an example of waiting for
+ * indra/llcommon/gtests/integration/llprocess_test.cpp for an example of waiting for
  * child-process termination in a standalone test context.
  */
 

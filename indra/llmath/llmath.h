@@ -35,9 +35,8 @@
 #include "lldefs.h"
 //#include "llstl.h" // *TODO: Remove when LLString is gone
 //#include "llstring.h" // *TODO: Remove when LLString is gone
-// lltut.h uses is_approx_equal_fraction(). This was moved to its own header
-// file in llcommon so we can use lltut.h for llcommon tests without making
-// llcommon depend on llmath.
+// is_approx_equal_fraction() lives in its own header file in llcommon so that
+// llcommon tests can use it without making llcommon depend on llmath.
 #include "is_approx_equal_fraction.h"
 
 #define llisnan(val)  std::isnan(val)

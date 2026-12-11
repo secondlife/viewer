@@ -2537,9 +2537,11 @@ if (LL_TESTS)
   viewer_integration_test(llviewercontrollistener SOURCES llviewercontrollistener.cpp ${viewer_integration_test_llcontrol_SOURCES})
   viewer_integration_test(llviewernetwork         SOURCES llviewernetwork.cpp)
 
-  # Still tut, and not built: tests/llmediadataclient_test.cpp,
-  # llscripteditorws_test.cpp, lltextureinfodetails_test.cpp (no test
-  # cases), llvocache_test.cpp and llxmlrpclistener_test.cpp.
+  # Not built: gtests/unit/llmediadataclient_test.cpp and
+  # gtests/unit/llvocache_test.cpp (which use the stubs in gtests/stubs),
+  # and gtests/integration/llscripteditorws_test.cpp,
+  # lltextureinfodetails_test.cpp (no real test cases) and
+  # llxmlrpclistener_test.cpp (which needs tests/test_llxmlrpc_peer.py).
 
   # GoogleTest suites for llvoicewebrtc.cpp.  The file is compiled as is,
   # against stubs for the rest of the viewer (gtests/llvoicewebrtc_stubs.cpp)

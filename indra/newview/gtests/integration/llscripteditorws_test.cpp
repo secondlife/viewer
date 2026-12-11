@@ -26,7 +26,7 @@
 
 #include "../llviewerprecompiledheaders.h"
 #include "../llscripteditorws.h"
-#include "../test/lltut.h"
+#include "llgtest.h"
 
 namespace
 {
@@ -53,14 +53,15 @@ public:
 };
 }
 
-namespace tut
+namespace
 {
-    struct script_editor_ws_test_data
+    class LLScriptEditorWSServerTest : public ::testing::Test
     {
+    protected:
         std::shared_ptr<HeadlessScriptEditorWSServer> mServer;
         std::shared_ptr<FakeScriptEditorWSConnection> mConnection;
 
-        script_editor_ws_test_data()
+        LLScriptEditorWSServerTest()
         {
             mServer = std::make_shared<HeadlessScriptEditorWSServer>();
             mConnection = std::make_shared<FakeScriptEditorWSConnection>(mServer);
@@ -68,32 +69,23 @@ namespace tut
         }
     };
 
-    typedef test_group<script_editor_ws_test_data> script_editor_ws_test_group;
-    typedef script_editor_ws_test_group::object script_editor_ws_test_object;
-    script_editor_ws_test_group script_editor_ws_tests("LLScriptEditorWSServer");
-
-    template<> template<>
-    void script_editor_ws_test_object::test<1>()
+    TEST_F(LLScriptEditorWSServerTest, FixtureConstructsServerAndFakeConnection)
     {
-        set_test_name("headless fixture constructs server and fake connection");
-        ensure("server should be created", mServer != nullptr);
-        ensure("fake connection should be created", mConnection != nullptr);
+        ASSERT_TRUE(mServer != nullptr) << "server should be created";
+        ASSERT_TRUE(mConnection != nullptr) << "fake connection should be created";
     }
 
-    template<> template<>
-    void script_editor_ws_test_object::test<2>()
+    TEST_F(LLScriptEditorWSServerTest, FakeConnectionDrivesNotificationDispatch)
     {
-        set_test_name("fake connection can drive JSON-RPC notification dispatch");
-
         bool called = false;
         mConnection->registerMethod(
             "fixture.echo",
             [&](const std::string& method, const LLSD& id, const LLSD& params) -> LLSD
             {
                 called = true;
-                ensure_equals("method should match", method, "fixture.echo");
-                ensure("notification id should be undefined", id.isUndefined());
-                ensure_equals("payload should be forwarded", params["value"].asString(), "ok");
+                EXPECT_EQ(method, "fixture.echo") << "method should match";
+                EXPECT_TRUE(id.isUndefined()) << "notification id should be undefined";
+                EXPECT_EQ(params["value"].asString(), "ok") << "payload should be forwarded";
                 return LLSD();
             });
 
@@ -107,14 +99,11 @@ namespace tut
             LLSD());
 
         mConnection->processMessage(notification);
-        ensure("fixture handler should be invoked", called);
+        ASSERT_TRUE(called) << "fixture handler should be invoked";
     }
 
-    template<> template<>
-    void script_editor_ws_test_object::test<3>()
+    TEST_F(LLScriptEditorWSServerTest, DefaultSessionPingHandler)
     {
-        set_test_name("fixture includes default session.ping handler");
-
         LLSD params;
         params["timestamp"] = 123;
         LLSD notification = LLJSONRPCConnection::makeEnvelope(
@@ -125,6 +114,6 @@ namespace tut
             LLSD());
 
         mConnection->processMessage(notification);
-        ensure("session.ping dispatch should complete in headless mode", true);
+        SUCCEED() << "session.ping dispatch should complete in headless mode";
     }
-}
+} // anonymous namespace
