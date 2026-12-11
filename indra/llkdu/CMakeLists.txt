@@ -35,22 +35,27 @@ if (USE_KDU)
 
   # Add tests
   if (LL_TESTS)
-    include(LLAddBuildTest)
-    include(Tut)
-    SET(llkdu_TEST_SOURCE_FILES
-      llimagej2ckdu.cpp
-      )
-    SET(llkdu_test_additional_HEADER_FILES
-      llimagej2ckdu.h
-      llkdumem.h
-      lltut.h
-      )
+    include(LLAddGTest)
 
+    # UNIT_TEST_llkdu_llimagej2ckdu is built from llimagej2ckdu.cpp alone:
+    # llkdu and llimage are not linked.  The llimage classes and the Kakadu
+    # calls it makes are stubbed in the test itself.
     get_property( llimage_include_dir TARGET llimage PROPERTY INTERFACE_INCLUDE_DIRECTORIES )
-    set_property( SOURCE ${llkdu_TEST_SOURCE_FILES} PROPERTY LL_TEST_ADDITIONAL_LIBRARIES  ll::kdu llcommon)
-    set_property( SOURCE ${llkdu_TEST_SOURCE_FILES} PROPERTY LL_TEST_ADDITIONAL_INCLUDE_DIRS ${llimage_include_dir})
-
-    LL_ADD_PROJECT_UNIT_TESTS(llkdu "${llkdu_TEST_SOURCE_FILES}")
+    ll_add_gtest(llkdu_llimagej2ckdu
+      TYPE UNIT
+      SOURCES
+        gtests/unit/llimagej2ckdu_test.cpp
+        llimagej2ckdu.cpp
+        llimagej2ckdu.h
+        llkdumem.h
+      LIBRARIES
+        ll::kdu
+        llmath
+        llcommon
+      INCLUDE_DIRS
+        ${CMAKE_CURRENT_SOURCE_DIR}
+        ${llimage_include_dir}
+      )
   endif (LL_TESTS)
 
 endif (USE_KDU)

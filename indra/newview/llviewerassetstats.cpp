@@ -76,7 +76,7 @@
  *   <TBD>
  *
  * Unit Tests:
- *   indra/newview/tests/llviewerassetstats_test.cpp
+ *   indra/newview/gtests/integration/llviewerassetstats_test.cpp
  *
  */
 

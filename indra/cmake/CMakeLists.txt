@@ -61,7 +61,6 @@ set(cmake_SOURCE_FILES
         TinyEXR.cmake
         TinyGLTF.cmake
         Tracy.cmake
-        Tut.cmake
         UI.cmake
         UnixInstall.cmake
         Variables.cmake

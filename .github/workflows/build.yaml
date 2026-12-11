@@ -99,7 +99,8 @@ jobs:
       BUILDSCRIPTS_SUPPORT_FUNCTIONS: ${{ github.workspace }}/buildscripts_support_functions
       GIT_REF: ${{ github.head_ref || github.ref }}
       LL_SKIP_REQUIRE_SYSROOT: 1
-      # Setting this variable directs Linden's TUT test driver code to capture
+      # Setting this variable directs the test support code (see
+      # indra/llcommon/gtests/support/llcommon_test_environment.cpp) to capture
       # test-program log output at the specified level, but to display it only if
       # the individual test fails.
       LOGFAIL: DEBUG

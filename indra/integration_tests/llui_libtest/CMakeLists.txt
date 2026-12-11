@@ -20,7 +20,6 @@ include(LLFileSystem)
 include(LLXML)
 include(Hunspell)
 include(Linking)
-# include(Tut)
 
 set(llui_libtest_SOURCE_FILES
     llui_libtest.cpp
