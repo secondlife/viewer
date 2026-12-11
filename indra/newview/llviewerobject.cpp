@@ -2415,9 +2415,11 @@ U32 LLViewerObject::processUpdateMessage(LLMessageSystem *mesgsys,
     // mVisualRotOffset); the vehicle we are seated on is left untouched.
     // Terse updates and (re)sent full compressed/cached updates of a live physical object (these
     // carry no velocity, the last known one is kept) are eased; other updates are not.
+    // Compressed updates straight from the network have the message system, cached ones do not,
+    // so the full update branch decides by update type only.
     const bool smoothable_type =
         (mesgsys != NULL && update_type == OUT_TERSE_IMPROVED)
-        || (mesgsys == NULL && (update_type == OUT_FULL_COMPRESSED || update_type == OUT_FULL_CACHED)
+        || ((update_type == OUT_FULL_COMPRESSED || update_type == OUT_FULL_CACHED)
             && flagUsePhysics());
     const bool smoothable_update =
         smoothable_type && !cur_parentp
