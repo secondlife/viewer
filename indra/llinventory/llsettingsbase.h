@@ -484,7 +484,7 @@ public:
     virtual void            switchTrack(S32 trackno, const LLSettingsBase::TrackPosition& position) { /*NoOp*/ }
 
 protected:
-    void                    triggerComplete();
+    ptr_t                   triggerComplete();
 
     finish_signal_t         mOnFinished;
 

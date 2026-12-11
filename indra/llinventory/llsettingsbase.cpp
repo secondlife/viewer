@@ -750,6 +750,7 @@ bool LLSettingsBase::Validator::verifyStringLength(LLSD &value, U32, S32 length)
 void LLSettingsBlender::update(const LLSettingsBase::BlendFactor& blendf)
 {
     LL_PROFILE_ZONE_SCOPED_CATEGORY_ENVIRONMENT;
+    LLSettingsBlender::ptr_t hold = shared_from_this(); //setBlendFactor can drop last external ref
     F64 res = setBlendFactor(blendf);
     llassert(res >= 0.0 && res <= 1.0);
     (void)res;
@@ -758,11 +759,16 @@ void LLSettingsBlender::update(const LLSettingsBase::BlendFactor& blendf)
 
 F64 LLSettingsBlender::setBlendFactor(const LLSettingsBase::BlendFactor& blendf_in)
 {
+    LLSettingsBlender::ptr_t hold; //triggerComplete can drop last external ref
+
     LLSettingsBase::TrackPosition blendf = (F32)blendf_in;
     llassert(!std::isnan(blendf));
     if (blendf >= 1.0)
     {
-        triggerComplete();
+        // WARNING: setBlendFactor gets called from constructor, but triggerComplete
+        // calls shared_from_this(), under normal circumstances blendf is < 1.0, so
+        // this will not crash, but this is fragile.
+        hold = triggerComplete();
     }
     blendf = llclamp(blendf, 0.0f, 1.0f);
 
@@ -779,7 +785,7 @@ F64 LLSettingsBlender::setBlendFactor(const LLSettingsBase::BlendFactor& blendf_
     return blendf;
 }
 
-void LLSettingsBlender::triggerComplete()
+LLSettingsBlender::ptr_t LLSettingsBlender::triggerComplete()
 {
     LL_PROFILE_ZONE_SCOPED_CATEGORY_ENVIRONMENT;
     if (mTarget)
@@ -787,6 +793,7 @@ void LLSettingsBlender::triggerComplete()
     LLSettingsBlender::ptr_t hold = shared_from_this();   // prevents this from deleting too soon
     mTarget->update();
     mOnFinished(shared_from_this());
+    return hold;
 }
 
 //-------------------------------------------------------------------------
@@ -805,6 +812,7 @@ bool LLSettingsBlenderTimeDelta::applyTimeDelta(const LLSettingsBase::Seconds& t
 
     if (mTimeSpent > mBlendSpan)
     {
+        // potentially self-destructing, don't use anything after triggerComplete.
         triggerComplete();
         return false;
     }
