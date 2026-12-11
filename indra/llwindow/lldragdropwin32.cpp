@@ -174,8 +174,6 @@ class LLDragDropWin32Target:
 
                     ReleaseStgMedium( &stgmed );
                 };
-
-                SetFocus( mAppWindowHandle );
             }
             else
             {
@@ -218,13 +216,9 @@ class LLDragDropWin32Target:
         {
             if ( mAllowDrop )
             {
-                // accept only what the viewer agreed to while tracking
-                DWORD effect = mState->effect() & *pdwEffect;
-                if ( effect != DROPEFFECT_NONE )
-                {
-                    postRequest( pt, LLWindowCallbacks::DNDA_DROPPED );
-                }
-                *pdwEffect = effect;
+                // the viewer decides; the cached effect is only the reply to the source
+                postRequest( pt, LLWindowCallbacks::DNDA_DROPPED );
+                *pdwEffect = mState->effect() & *pdwEffect;
             }
             else
             {
