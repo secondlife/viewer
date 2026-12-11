@@ -739,4 +739,29 @@ namespace tut
         ensure_equals("reconnected with the new code", gLoginCreds["params"]["token"].asString(), "111222");
         ensure("agreed to TOS", gLoginCreds["params"]["agree_to_tos"].asBoolean());
     }
+
+    template<> template<>
+    void lllogininstance_object::test<10>()
+    {
+        set_test_name("Email MFA send-throttle prompt fills in the wait from message_args");
+
+        // login says how long to wait before a new code can be requested, as MINUTES
+        gKnownStrings["MFAEmailCodeSendThrottled"] = "Wait [MINUTES] minutes without requesting another code";
+
+        LLSD wait_args;
+        wait_args["MINUTES"] = "20";
+
+        logininstance->connect(agentCredential);
+        postMFAChallenge("email", "MFAEmailCodeSendThrottled", "server text", wait_args);
+
+        ensure_equals("email prompt", gNotifyName, "PromptMFATokenEmail");
+        ensure_equals("wait filled in from message_args", gNotifyArgs["MESSAGE"].asString(),
+                      "Wait 20 minutes without requesting another code");
+
+        // an id this viewer lacks (an older viewer talking to a newer login) shows login's own text
+        gKnownStrings.erase("MFAEmailCodeSendThrottled");
+        logininstance->connect(agentCredential);
+        postMFAChallenge("email", "MFAEmailCodeSendThrottled", "Login's text, wait 20 minutes", wait_args);
+        ensure_equals("login's message", gNotifyArgs["MESSAGE"].asString(), "Login's text, wait 20 minutes");
+    }
 }

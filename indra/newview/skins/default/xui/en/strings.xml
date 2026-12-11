@@ -205,8 +205,11 @@ If you feel this is an error, please contact support@secondlife.com</string>
     <string name="MFAEmailCodeSent">We've sent a verification code to the email address on your account.
 To continue logging in, enter that code.</string>
     <string name="MFAEmailCodeSendThrottled">Too many verification codes have been requested for your account.
-Check your email for the most recent code and enter it to continue logging in,
-or choose Resend code in a few minutes to be sent a new one.</string>
+Check your email for the most recent code and enter it to continue logging in.
+To be sent a new one, wait [MINUTES] minutes without requesting another.</string>
+    <string name="MFAEmailCodeSendUncertain">We could not confirm that a verification code was emailed to the address on your account.
+If one arrives, enter it to continue logging in.
+If nothing arrives after a few minutes, choose Resend code to be sent a new one.</string>
     <string name="MFAEmailCodeWrong">That code was not recognized or has expired.
 To continue logging in, enter the most recent verification code we emailed you,
 or choose Resend code to be sent a new one.</string>
