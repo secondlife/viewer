@@ -2798,8 +2798,10 @@ void LLWindowMacOSX::handleDragNDrop(std::string url, LLWindowCallbacks::DragNDr
                     break;
                 case UI_CURSOR_NO:
                     setNotAllowedCursor();
+                    break;
                 case UI_CURSOR_ARROWCOPY:
                     setCopyCursor();
+                    break;
                 default:
                     break;
             };
