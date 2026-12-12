@@ -122,6 +122,8 @@ float calcLegacySpecular(float nh, float nl, float nv, float vh, float lightfunc
 // Both are measured from the frustum's apex, which sits ld.w along the spot
 // direction from the light position (see LLPipeline::setupSpotLight); like
 // the projector, nothing closer than its near clip plane is lit.
+// The dark (outer) angle is the wider one, so its cosine is the smaller:
+// cone.x < cone.y, as smoothstep() requires.
 //   ld  spot direction, apex offset; lv  unnormalized surface to light vector
 //   near_clip  near clip plane distance along the spot direction
 float calcForwardSpotAttenuation(vec4 ld, vec3 lv, float is_pointlight, vec2 cone, float near_clip)

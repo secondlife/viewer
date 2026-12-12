@@ -907,8 +907,10 @@ void LLRender::syncLightState()
 
             position[i]  = light->mPosition;
             direction[i].set(light->mSpotDirection, light->mSpotApexOffset);
-            // linear, quadratic, is omni, projector near clip (the projector
-            // ambiance in specular.w has no forward-lit use)
+            // linear, quadratic, is omni, projector near clip. specular.w holds
+            // the projector ambiance, which forward-lit (alpha) shaders don't
+            // apply: it was disabled there for blowing out (SL-10969). Restoring
+            // it would need a slot of its own.
             attenuation[i].set(light->mLinearAtten, light->mQuadraticAtten, light->mSpecular.mV[2], light->mSpotNearClip);
             diffuse[i].set(light->mDiffuse.mV);
             diffuse_b[i].set(light->mDiffuseB.mV);

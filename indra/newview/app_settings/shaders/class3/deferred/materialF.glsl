@@ -127,8 +127,9 @@ vec3 calcPointLightOrSpotLight(vec3 light_col, vec3 npos, vec3 diffuse, vec4 spe
         float nh, nl, nv, vh, unused_light_dist;
         calcHalfVectors(lv, n, npos, h, l, nh, nl, nv, vh, unused_light_dist);
 
-        // the spot weight scales the completed surface response; it must not
-        // enter NdotL or the specular geometry denominator
+        // spotlight beam and cone weight (1 for point lights), applied to the
+        // final diffuse and specular as a separate factor; nl stays the plain
+        // N.L, since calcLegacySpecular() also divides by it
         float spot_atten = calcForwardSpotAttenuation(ld, lv, is_pointlight, atten.zw, near_clip);
 
         col = spot_atten * nl * dist_atten * light_col * diffuse;

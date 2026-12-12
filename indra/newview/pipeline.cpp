@@ -1902,8 +1902,7 @@ void LLPipeline::unlinkDrawable(LLDrawable *drawable)
         }
     }
 
-    // the recorded slot assignments must not hold the last reference: they are
-    // only released by setupHWLights(), mid-render
+    // forget the light's recorded slot assignments too
     mHWLightPicks.erase(std::remove_if(mHWLightPicks.begin(), mHWLightPicks.end(),
                                        [drawablep](const LocalLight& pick) { return pick.drawable == drawablep; }),
                         mHWLightPicks.end());
@@ -5793,6 +5792,7 @@ bool LLPipeline::resolveLocalLight(LLDrawable* drawable, F32 light_scale, LocalL
     light.cone_cos_inner = 1.f;
     light.apex_offset = 0.f;
     light.near_clip = 0.f;
+    light.axis.clear();
 
     if (light.spot)
     {
@@ -5804,17 +5804,25 @@ bool LLPipeline::resolveLocalLight(LLDrawable* drawable, F32 light_scale, LocalL
         // inside its inscribed cone and dark beyond its corners.
         LLVector3 params = volume->getSpotLightParams(); // fov, focus, ambiance
         LLVector3 scale = volume->getScale();
-        F32 tan_y = tanf(llclamp(params.mV[0] * 0.5f, 0.f, 1.56f));
+        F32 tan_y = tanf(llclamp(params.mV[0] * 0.5f, 0.f, 0.99f * F_PI_BY_TWO));
         F32 tan_x = scale.mV[VY] > 0.f ? tan_y * scale.mV[VX] / scale.mV[VY] : tan_y;
         F32 tan_inner = llmin(tan_x, tan_y);
         F32 tan_outer = sqrtf(tan_x * tan_x + tan_y * tan_y);
 
+        // cosines, so the wider outer angle has the smaller one; kept strictly
+        // below the inner so the shaders' smoothstep(outer, inner, ...) is
+        // well defined
         light.cone_cos_inner = 1.f / sqrtf(1.f + tan_inner * tan_inner);
         light.cone_cos_outer = llmin(1.f / sqrtf(1.f + tan_outer * tan_outer), light.cone_cos_inner - 0.001f);
 
-        // the frustum's apex is not the prim center: setupSpotLight() places
-        // it so the frustum passes through the prim's front face edges, and
-        // clips everything before that face
+        // The frustum's apex (where its pyramid narrows to a point) is not the
+        // prim center. setupSpotLight() puts its near clip plane on the prim's
+        // front face, half the depth along the axis, and backs the apex off
+        // that plane by (scale.y / 2) / tan(fov / 2); with its x/y aspect taken
+        // from the prim's, the frustum's cross-section at that plane is
+        // exactly the front face. The apex lands on the center only when that
+        // distance happens to equal half the depth. Nothing before the near
+        // clip plane is lit.
         light.near_clip = scale.mV[VZ] * 0.5f;
         if (tan_y > F_APPROXIMATELY_ZERO)
         {
@@ -5882,6 +5890,8 @@ void LLPipeline::clearHWLightSlot(S32 cur_light)
 // surface behind it agree on local lighting.
 bool LLPipeline::beginAlphaLocalLights()
 {
+    LL_PROFILE_ZONE_SCOPED_CATEGORY_DRAWPOOL;
+
     mAlphaLightCandidates.resize(0);
     mAlphaLightSet.resize(0);
     mAlphaLightSetValid = false;
@@ -5968,9 +5978,11 @@ void LLPipeline::selectAlphaLocalLights(const LLVector4a* extents)
     const F32* lo = extents[0].getF32ptr();
     const F32* hi = extents[1].getF32ptr();
 
-    // group bounding sphere, for the spotlight cone estimate below
+    // the group's box as center and half extent, and the sphere around it
+    // (radius = half the box's diagonal), for the spotlight estimates below
     LLVector3 center((lo[0] + hi[0]) * 0.5f, (lo[1] + hi[1]) * 0.5f, (lo[2] + hi[2]) * 0.5f);
-    F32 group_radius = LLVector3(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]).length() * 0.5f;
+    LLVector3 half_extent((hi[0] - lo[0]) * 0.5f, (hi[1] - lo[1]) * 0.5f, (hi[2] - lo[2]) * 0.5f);
+    F32 group_radius = half_extent.length();
 
     for (const AlphaLightCandidate& c : mAlphaLightCandidates)
     {
@@ -5986,22 +5998,30 @@ void LLPipeline::selectAlphaLocalLights(const LLVector4a* extents)
             F32 weight = c.luma * atten * atten;
             if (l.spot)
             {
-                // the shader weights spotlights by cos^2 of the angle off the
-                // beam axis, masked to the projector cone (see
-                // calcForwardSpotAttenuation), both measured from the frustum
-                // apex; estimate that at the angle between the axis and the
-                // group's bounding sphere's nearest silhouette point --
-                // cos(theta - alpha) -- so a beam merely clipping the group's
-                // edge never drops the light, while one aimed away stops
-                // displacing lights that actually reach the group. An apex
-                // inside the sphere, or a center within the angular widening,
-                // reaches part of the group head-on. A group wholly before
-                // the near clip plane gets nothing.
+                // The shader weights a spotlight by cos^2 of a fragment's angle
+                // off the beam axis, masked to the projector cone (see
+                // calcForwardSpotAttenuation), both measured from the frustum's
+                // apex. Estimate that for the group's most favorable point: the
+                // smallest angle off the axis that any point of the bounding
+                // sphere makes, seen from the apex. A beam merely grazing the
+                // group then never loses the light, while one aimed away stops
+                // displacing lights that do reach it.
+                //
+                // Seen from the apex at distance dist from the sphere's center,
+                // the sphere covers a cone of half-angle alpha around the
+                // direction to its center: a tangent line from the apex meets
+                // the radius at a right angle, so sin(alpha) = radius / dist.
+                // With theta the angle between the axis and that direction, the
+                // nearest point is theta - alpha off the axis (0 once theta <=
+                // alpha, or when the apex is inside the sphere).
+                //
+                // A group wholly before the near clip plane gets nothing: reach
+                // is how far along the axis, from the light, its box extends.
                 F32 spot = 1.f;
                 F32 reach = l.axis * (center - l.pos)
-                          + 0.5f * (fabsf(l.axis.mV[0]) * (hi[0] - lo[0])
-                                  + fabsf(l.axis.mV[1]) * (hi[1] - lo[1])
-                                  + fabsf(l.axis.mV[2]) * (hi[2] - lo[2]));
+                          + fabsf(l.axis.mV[0]) * half_extent.mV[0]
+                          + fabsf(l.axis.mV[1]) * half_extent.mV[1]
+                          + fabsf(l.axis.mV[2]) * half_extent.mV[2];
                 LLVector3 to_group = center - (l.pos + l.axis * l.apex_offset);
                 F32 dist = to_group.normVec();
                 if (reach < l.near_clip)
@@ -6013,8 +6033,9 @@ void LLPipeline::selectAlphaLocalLights(const LLVector4a* extents)
                     F32 cos_theta = l.axis * to_group;
                     F32 sin_alpha = group_radius / dist;
                     F32 cos_alpha = sqrtf(1.f - sin_alpha * sin_alpha);
-                    if (cos_theta < cos_alpha) // center lies beyond the angular widening
+                    if (cos_theta < cos_alpha) // theta > alpha: the axis misses the sphere
                     {
+                        // cos(theta - alpha)
                         F32 sin_theta = sqrtf(llmax(1.f - cos_theta * cos_theta, 0.f));
                         spot = llmax(cos_theta * cos_alpha + sin_theta * sin_alpha, 0.f);
                     }
@@ -6025,7 +6046,10 @@ void LLPipeline::selectAlphaLocalLights(const LLVector4a* extents)
             picks.push_back({ weight, &c });
         }
         else if (fit_all)
-        { // out of this group's reach, but kept for the groups that follow
+        { // out of this group's reach, but still given a slot: with every
+          // candidate in the set, the set is fit once for the whole pass (see
+          // fit_all above) and later groups, which this light may reach,
+          // reuse the set
             picks.push_back({ 0.f, &c });
         }
     }

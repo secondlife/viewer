@@ -114,8 +114,9 @@ vec3 calcPointLightOrSpotLight(vec3 light_col, vec3 diffuse, vec3 v, vec3 n, vec
         {
             float dist_atten = calcLegacyDistanceAttenuation(dist, atten.y);
 
-            // the spot weight scales the completed surface response; folding
-            // it into NdotL would diverge from the deferred path
+            // spotlight beam and cone weight (1 for point lights), applied
+            // to the final color as a separate factor, matching the deferred
+            // projector's own weighting
             float spot_atten = calcForwardSpotAttenuation(ld, lv, is_pointlight, atten.zw, near_clip);
 
             col = spot_atten * nl * dist_atten * light_col * diffuse;
