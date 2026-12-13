@@ -2613,7 +2613,7 @@ Départ de l'avatar [NAME] entièrement chargé.</notification>
 Texture figée de [RESOLUTION] chargée pour [BODYREGION] au bout de [TIME] secondes.</notification>
 	<notification name="AvatarRezSelfBakedTextureUpdateNotification">([EXISTENCE] secondes d'existence)
 Texture figée de [RESOLUTION] mise à jour localement pour [BODYREGION] au bout de [TIME] secondes.</notification>
-	<notification name="CannotUploadTexture">Chargement de la texture impossible : « [NAME] »
+	<notification name="CannotUploadTexture">Chargement de la texture impossible.
 [REASON]</notification>
 	<notification name="LivePreviewUnavailable">
 		Impossible d'afficher un aperçu de cette texture car il s'agit d'une texture sans copie et/ou transfert.
