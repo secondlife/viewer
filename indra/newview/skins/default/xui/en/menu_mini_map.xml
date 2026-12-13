@@ -20,7 +20,7 @@
     </menu_item_check>
     <menu_item_check
      label="Zoom close"
-     name="Zoom close">
+     name="Zoom Close">
         <menu_item_check.on_check
          function="Minimap.Zoom.Check"
          parameter="close" />
@@ -30,7 +30,7 @@
     </menu_item_check>
     <menu_item_check
      label="Zoom medium"
-     name="Zoom medium">
+     name="Zoom Medium">
         <menu_item_check.on_check
          function="Minimap.Zoom.Check"
          parameter="medium" />
@@ -40,7 +40,7 @@
     </menu_item_check>
     <menu_item_check
      label="Zoom far"
-     name="Zoom far">
+     name="Zoom Far">
         <menu_item_check.on_check
          function="Minimap.Zoom.Check"
          parameter="far" />
@@ -82,7 +82,7 @@
     <menu_item_separator />
     <menu_item_check
      label="Auto-center map"
-     name="Auto-center map">
+     name="Auto Center">
         <menu_item_check.on_check
          control="MiniMapAutoCenter" />
         <menu_item_check.on_click
