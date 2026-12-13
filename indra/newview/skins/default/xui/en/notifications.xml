@@ -5220,7 +5220,7 @@ Proceed?
    type="alert">
 You are about to change the access list for a Linden owned estate (mainland, teen grid, orientation, etc.).
 
-This is DANGEROUS and should only be done to invoke the hack allowing objects/L$ to be transfered in/out of a grid.
+This is DANGEROUS and should only be done to invoke the hack allowing objects/L$ to be transferred in/out of a grid.
 It will change thousands of regions and make the spaceserver hiccup.
     <tag>confirm</tag>
     <usetemplate
@@ -6369,7 +6369,7 @@ Go to your [http://secondlife.com/account/ Dashboard] to see your account histor
 When you add a person to an existing conversation, a new conversation will be created.  All participants will receive new conversation notifications.
     <tag>confirm</tag>
     <usetemplate
-     ignoretext="Confirm adding chat paticipants"
+     ignoretext="Confirm adding chat participants"
      name="okcancelignore"
      notext="Cancel"
      yestext="Ok"/>
@@ -9404,7 +9404,7 @@ See SecondLife.log for details
     name="MeshUploadPermError"
     icon="alert.tga"
     type="alert">
-    Error while requesting mesh upload permissons.
+    Error while requesting mesh upload permissions.
   </notification>
   
   <notification
@@ -10808,7 +10808,7 @@ You cannot copy your selection because you do not have permission to copy the ob
    name="NoTransNoSelCopy"
    type="notify">
    <tag>fail</tag>
-You cannot copy your selection because the object &lt;nolink&gt;'[OBJ_NAME]'&lt;/nolink&gt; is not transferrable.
+You cannot copy your selection because the object &lt;nolink&gt;'[OBJ_NAME]'&lt;/nolink&gt; is not transferable.
   </notification>
 
   <notification
@@ -10816,7 +10816,7 @@ You cannot copy your selection because the object &lt;nolink&gt;'[OBJ_NAME]'&lt;
    name="NoTransNoCopy"
    type="notify">
    <tag>fail</tag>
-You cannot copy your selection because the object &lt;nolink&gt;'[OBJ_NAME]'&lt;/nolink&gt; is not transferrable.
+You cannot copy your selection because the object &lt;nolink&gt;'[OBJ_NAME]'&lt;/nolink&gt; is not transferable.
   </notification>
 
   <notification
@@ -12089,7 +12089,7 @@ The system is unable to process your request.
    name="AddPrimitiveFailure"
    type="notify">
    <tag>fail</tag>
-Insufficient funds to create primitve.
+Insufficient funds to create primitive.
   </notification>
 
   <notification
@@ -12544,7 +12544,7 @@ Are you sure you want to continue?
    name="NoEditFromLibrary"
    persist="true"
    type="alertmodal">
-You may not edit settings directly from the libary.  
+You may not edit settings directly from the library.  
 Please copy to your own inventory and try again.
   <tag>fail</tag>
   </notification>

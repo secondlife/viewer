@@ -13,7 +13,7 @@
     <string name="str_label_use_region">Use Region Settings</string>
     <string name="str_altitude_desription">Sky [INDEX]([ALTITUDE]m)</string>
     <string name="str_no_parcel">No parcel is selected. Environmental settings are disabled.</string>
-    <string name="str_cross_region">Environmental settings are not available across region boundries.</string>
+    <string name="str_cross_region">Environmental settings are not available across region boundaries.</string>
     <string name="str_legacy">Environmental settings are not available on this region.</string>
     <string name="str_disallowed">The estate manager does not allow changing parcel environments in this region.</string>
     <string name="str_too_small">The parcel must be at least 128 square meters to support an environment.</string>
@@ -637,7 +637,7 @@
                             follows="top|left"
                             layout="topleft"
                             name="sdt_drop_target"
-                            tool_tip="Drag a setting from Inventory onto this target box to select it as current evironment."
+                            tool_tip="Drag a setting from Inventory onto this target box to select it as current environment."
                             width="200" />
                     <button
                             name="btn_select_inventory"

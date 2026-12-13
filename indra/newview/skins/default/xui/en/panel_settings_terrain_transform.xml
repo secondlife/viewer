@@ -2,7 +2,7 @@
 <panel
   border="true"
   follows="all"
-  label="Samping"
+  label="Sampling"
   layout="topleft"
   left="0"
   name="panel_settings_terrain_transform"
