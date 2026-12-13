@@ -843,6 +843,8 @@ bool LLNetMap::handleToolTip(S32 x, S32 y, MASK mask)
     args["[PARCEL_OWNER_MSG]"]      = parcel_owner_msg.empty() ? "" : parcel_owner_msg + '\n';
     args["[REGION_NAME_MSG]"]       = region_name_msg.empty() ? "" : region_name_msg + '\n';
     args["[TOOL_TIP_HINT_MSG]"]     = tool_tip_hint_msg.empty() ? "" : tool_tip_hint_msg + '\n';
+    // Legacy token still used by the People > Nearby mini-map tooltip (panel_people.xml)
+    args["[REGION]"]                = (region && !region->getName().empty()) ? region->getName() + '\n' : "";
 
     std::string msg                 = mToolTipMsg;
     LLStringUtil::format(msg, args);
