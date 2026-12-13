@@ -1089,7 +1089,7 @@ bool LLNetMap::handleRightMouseDown(S32 x, S32 y, MASK mask)
         mPopupWorldPos = viewPosToGlobal(x, y);
         menu->buildDrawLabels();
         menu->updateParent(LLMenuGL::sMenuContainer);
-        menu->setItemEnabled("Stop tracking", LLTracker::isTracking(0));
+        menu->setItemEnabled("Stop Tracking", LLTracker::isTracking(0));
         LLMenuGL::showPopup(this, menu, x, y);
     }
     return true;
@@ -1226,7 +1226,7 @@ void LLNetMap::handleStopTracking (const LLSD& userdata)
     auto menu = static_cast<LLMenuGL*>(mPopupMenuHandle.get());
     if (menu)
     {
-        menu->setItemEnabled ("Stop tracking", false);
+        menu->setItemEnabled ("Stop Tracking", false);
         LLTracker::stopTracking (LLTracker::isTracking(NULL));
     }
 }

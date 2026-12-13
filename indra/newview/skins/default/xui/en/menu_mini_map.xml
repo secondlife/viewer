@@ -98,7 +98,7 @@
     </menu_item_call>
     <menu_item_call
      label="Stop tracking"
-     name="Stop tracking">
+     name="Stop Tracking">
         <menu_item_call.on_click
          function="Minimap.Tracker"
          parameter="task_properties" />
