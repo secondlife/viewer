@@ -1065,7 +1065,7 @@ http://secondlife.com/support pour vous aider à résoudre ce problème.
 		Hors ligne
 	</string>
 	<string name="worldmap_item_tooltip_format">
-		[AREA] m² [PRICE] L$
+		[AREA] m² [PRICE] L$ ([SQMPRICE] L$/m²)
 	</string>
 	<string name="worldmap_results_none_found">
 		Aucun résultat.

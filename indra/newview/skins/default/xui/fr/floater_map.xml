@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8" standalone="yes"?>
 <floater name="Map" title="Mini-carte">
 	<floater.string name="ToolTipMsg">
-		[REGION](Carte : double-clic ; Panoramique : Maj + faire glisser)
+		[PARCEL_NAME_MSG][PARCEL_SALE_PRICE_MSG][PARCEL_SALE_AREA_MSG][PARCEL_OWNER_MSG][REGION_NAME_MSG][TOOL_TIP_HINT_MSG]
 	</floater.string>
 	<floater.string name="AltToolTipMsg">
 		[REGION](Téléportation : double-clic ; Panoramique : Maj + faire glisser)

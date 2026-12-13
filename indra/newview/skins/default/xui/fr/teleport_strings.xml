@@ -2,8 +2,7 @@
 <teleport_messages>
 	<message_set name="errors">
 		<message name="invalid_tport">
-			Nous avons rencontré des problèmes en essayant de vous téléporter. Vous devrez peut-être vous reconnecter avant de pouvoir vous téléporter.
-Si ce message persiste, veuillez consulter la page [SUPPORT_SITE].
+			Les tentatives de téléportation sont limitées à 6 par minute. En cas de problème, attendez une minute et réessayez de vous téléporter. Si le problème persiste, déconnectez-vous puis reconnectez-vous.
 		</message>
 		<message name="invalid_region_handoff">
 			Nous avons rencontré des problèmes en essayant de vous téléporter. Vous devrez peut-être vous reconnecter avant de pouvoir traverser des régions.

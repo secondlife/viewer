@@ -4,7 +4,7 @@
 		ID d&apos;application Bing non vérifié. Veuillez réessayer.
 	</string>
 	<string name="google_api_key_not_verified">
-		Clé d&apos;API Google non vérifiée. Veuillez réessayer.
+		Clé d&apos;API Google non vérifiée. État : [STATUS]. Veuillez vérifier votre clé et réessayer.
 	</string>
 	<string name="bing_api_key_verified">
 		ID d&apos;application Bing vérifié.

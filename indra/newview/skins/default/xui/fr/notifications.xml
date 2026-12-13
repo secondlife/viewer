@@ -741,8 +741,7 @@ Recherche effectuée : [FINALQUERY]</notification>
 	<notification name="SeachFilteredOnShortWordsEmpty">Vos termes de recherche étaient trop courts et aucune recherche n'a été effectuée.</notification>
 	<notification name="CouldNotTeleportReason">Échec de la téléportation.
 [REASON]</notification>
-	<notification name="invalid_tport">Nous avons rencontré des problèmes en essayant de vous téléporter. Vous devrez peut-être vous reconnecter avant de pouvoir vous téléporter.
-Si ce message persiste, veuillez consulter la page [SUPPORT_SITE].</notification>
+	<notification name="invalid_tport">Les tentatives de téléportation sont limitées à 6 par minute. En cas de problème, attendez une minute et réessayez de vous téléporter. Si le problème persiste, déconnectez-vous puis reconnectez-vous.</notification>
 	<notification name="invalid_region_handoff">Nous avons rencontré des problèmes en essayant de vous téléporter. Vous devrez peut-être vous reconnecter avant de pouvoir traverser des régions.
 Si ce message persiste, veuillez consulter la page [SUPPORT_SITE].</notification>
 	<notification name="blocked_tport">Désolé, la téléportation est bloquée actuellement. Veuillez réessayer dans un moment.
@@ -1225,17 +1224,23 @@ Veuillez télécharger la dernière version sur https://secondlife.com/support/d
 		<usetemplate name="okbutton" yestext="OK"/>
 	</notification>
 	<notification name="PauseForUpdate">
-		La version [VERSION] est nécessaire pour vous connecter. 
+		La version [VERSION] est nécessaire pour vous connecter.
+Notes de version : [URL]
+
 Cliquez sur OK pour télécharger et installer.
 		<usetemplate name="okbutton" yestext="OK"/>
 	</notification>
 	<notification name="OptionalUpdateReady">
-		La version [VERSION] a été téléchargée et est prête à être installée. 
+		La version [VERSION] a été téléchargée et est prête à être installée.
+Notes de version : [URL]
+
 Cliquez sur OK pour installer.
 		<usetemplate name="okbutton" yestext="OK"/>
 	</notification>
 	<notification name="PromptOptionalUpdate">
-		La version [VERSION] a été téléchargée et est prête à être installée. 
+		La version [VERSION] a été téléchargée et est prête à être installée.
+Notes de version : [URL]
+
 Continuer ?
 		<usetemplate canceltext="Pas maintenant" name="yesnocancelbuttons" notext="Ignorer" yestext="Installer"/>
 	</notification>
@@ -1287,9 +1292,9 @@ Continuer ?
 		<usetemplate ignoretext="Confirmer avant de rendre les objets à leurs propriétaires" name="okcancelignore" notext="Annuler" yestext="OK"/>
 	</notification>
 	<notification name="GroupLeaveConfirmMember">
-		Vous êtes actuellement membre du groupe &lt;nolink&gt;[GROUP]&lt;/nolink&gt;.
-Quitter le groupe ?
-		<usetemplate name="okcancelbuttons" notext="Annuler" yestext="OK"/>
+		Quitter le groupe « &lt;nolink&gt;[GROUP]&lt;/nolink&gt; » ?
+Actuellement, les frais d'inscription à ce groupe s'élèvent à [COST] L$.
+		<usetemplate name="okcancelbuttons" notext="Annuler" yestext="Quitter"/>
 	</notification>
 	<notification name="GroupDepart">Vous avez quitté le groupe '&lt;nolink&gt;[group_name]&lt;/nolink&gt;'.</notification>
 	<notification name="OwnerCannotLeaveGroup">
@@ -1537,7 +1542,7 @@ Cette action modifiera des milliers de régions et sera difficile à digérer po
 		<usetemplate name="okbutton" yestext="OK"/>
 	</notification>
 	<notification name="EstateParcelEnvironmentOverride">
-		Si vous décochez cette option, tous les environnements personnalisés que les propriétaires de parcelles ont ajoutés à leurs parcelles seront supprimés. Veuillez discuter avec les propriétaires de votre parcelle si nécessaire. 
+		(Modification sur tout le domaine : [ESTATENAME]) Si vous décochez cette option, tous les environnements personnalisés que les propriétaires de parcelles ont ajoutés à leurs parcelles seront supprimés. Veuillez discuter avec les propriétaires de votre parcelle si nécessaire. 
 Souhaitez-vous continuer ?
 		<usetemplate name="okcancelbuttons" notext="Annuler" yestext="OK"/>
 	</notification>
@@ -2279,9 +2284,9 @@ Un signet sera ajouté dans votre inventaire afin que vous puissiez envoyer rapi
 			<button name="Decline" text="Refuser"/>
 		</form>
 	</notification>
-	<notification name="RegionRestartMinutes">La région va redémarrer dans [MINUTES] minutes.
+	<notification name="RegionRestartMinutes">La région « [NAME] » va redémarrer dans [MINUTES] minutes.
 Si vous restez dans cette région, vous serez déconnecté(e).</notification>
-	<notification name="RegionRestartSeconds">La région va redémarrer dans [SECONDS] secondes.
+	<notification name="RegionRestartSeconds">La région « [NAME] » va redémarrer dans [SECONDS] secondes.
 Si vous restez dans cette région, vous serez déconnecté(e).</notification>
 	<notification name="LoadWebPage">
 		Charger la page Web [URL] ?
@@ -2359,8 +2364,9 @@ Les scripts associés à cette expérience pourront effectuer les actions suivan
 		</form>
 	</notification>
 	<notification name="ScriptQuestionCaution">
-		Avertissement : l'objet &lt;nolink&gt;[OBJECTNAME]&lt;/nolink&gt; souhaite un accès total à votre compte en Linden dollars. Si vous autorisez cet accès, il pourra supprimer des fonds de votre compte à tout moment ou le vider entièrement de façon continue sans avis préalable.
-  
+		Avertissement :
+[WARNINGS]
+
 N'autorisez pas cet accès si vous ne comprenez pas entièrement pourquoi l'objet souhaite accéder à votre compte.
 		<form name="form">
 			<button name="Grant" text="Permettre un accès total"/>
@@ -2607,7 +2613,7 @@ Départ de l'avatar [NAME] entièrement chargé.</notification>
 Texture figée de [RESOLUTION] chargée pour [BODYREGION] au bout de [TIME] secondes.</notification>
 	<notification name="AvatarRezSelfBakedTextureUpdateNotification">([EXISTENCE] secondes d'existence)
 Texture figée de [RESOLUTION] mise à jour localement pour [BODYREGION] au bout de [TIME] secondes.</notification>
-	<notification name="CannotUploadTexture">Chargement de la texture impossible.
+	<notification name="CannotUploadTexture">Chargement de la texture impossible : « [NAME] »
 [REASON]</notification>
 	<notification name="LivePreviewUnavailable">
 		Impossible d'afficher un aperçu de cette texture car il s'agit d'une texture sans copie et/ou transfert.
@@ -3074,7 +3080,7 @@ Veuillez sélectionner un terrain plus petit.</notification>
 		<usetemplate ignoretext="Confirmer avant de supprimer le journal des conversations précédentes" name="okcancelignore" notext="Annuler" yestext="OK"/>
 	</notification>
 	<notification name="PreferenceChatDeleteTranscripts">
-		Cela supprimera les transcriptions de toutes les conversations précédentes. La liste des conversations passées ne sera pas affectée. Tous les fichiers avec les suffixes .txt et txt.backup dans le dossier [FOLDER] seront supprimés.
+		Cela supprime les fichiers de transcription locaux et l'historique Chat Service téléchargé. Les enregistrements distants sont conservés, mais les lignes du service situées avant la limite de suppression enregistrée restent masquées localement. La liste des conversations passées n'est pas affectée.
 		<usetemplate ignoretext="Confirmer avant la suppression des transcriptions" name="okcancelignore" notext="Annuler" yestext="OK"/>
 	</notification>
 	<notification name="PreferenceChatPathChanged">
