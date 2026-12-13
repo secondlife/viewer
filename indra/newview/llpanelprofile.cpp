@@ -1401,6 +1401,7 @@ void LLProfileImagePicker::notify(const std::vector<std::string>& filenames)
     {
         LLSD notif_args;
         notif_args["REASON"] = LLImage::getLastThreadError().c_str();
+        notif_args["NAME"] = gDirUtilp->getBaseFileName(file_path);
         LLNotificationsUtil::add("CannotUploadTexture", notif_args);
         LL_WARNS("AvatarProperties") << "Failed to upload profile image of type " << (S32)mType << ", " << notif_args["REASON"].asString() << LL_ENDL;
         return;

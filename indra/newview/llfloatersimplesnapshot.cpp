@@ -484,6 +484,7 @@ void LLFloaterSimpleSnapshot::uploadThumbnail(const std::string &file_path,
     {
         LLSD notif_args;
         notif_args["REASON"] = LLImage::getLastThreadError().c_str();
+        notif_args["NAME"] = gDirUtilp->getBaseFileName(file_path);
         LLNotificationsUtil::add("CannotUploadTexture", notif_args);
         LL_WARNS("Thumbnail") << "Failed to upload thumbnail for " << inventory_id << " " << task_id << ", reason: " << notif_args["REASON"].asString() << LL_ENDL;
         return;
