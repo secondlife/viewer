@@ -1158,7 +1158,7 @@ Cela n'est vraiment utile que pour faire du débugage.
 (En production, attendez 5 minutes. Les cartes seront mises à jour après reconnexion.)
 		<usetemplate name="okcancelbuttons" notext="Annuler" yestext="OK"/>
 	</notification>
-	<notification name="BuyOneObjectOnly">Impossible d'acheter plus d'un objet à  la fois.  Veuillez ne sélectionner qu'un seul objet.</notification>
+	<notification name="BuyOneObjectOnly">Impossible d'acheter plus d'un objet à la fois. Veuillez ne sélectionner qu'un seul objet.</notification>
 	<notification name="OnlyCopyContentsOfSingleItem">
 		Impossible de copier les contenus de plus d'un objet à la fois.
 Veuillez ne sélectionner qu'un seul objet.
@@ -1712,7 +1712,7 @@ Veuillez ne sélectionner qu'un seul objet.</notification>
 	<notification label="Impossible d'acheter des contenus" name="BuyContentsOneOwner">Impossible d'acheter simultanément des objets de propriétaires différents.
 Veuillez ne sélectionner qu'un seul objet.</notification>
 	<notification name="BuyOriginal">
-		Acheter l'objet original pour [PRICE] L$ à [PRICE] ?
+		Acheter l'objet original à [OWNER] pour [PRICE] L$ ?
 Vous deviendrez le propriétaire de cet objet.
 Vous pourrez :
  Modifier : [MODIFYPERM]
@@ -3093,7 +3093,7 @@ Veuillez sélectionner un terrain plus petit.</notification>
 		[REASON]
 		<usetemplate name="okbutton" yestext="OK"/>
 	</notification>
-	<notification name="FailedToFindSettings">Impossible de charger les paramètres de [NOM] à partir de la base de données.</notification>
+	<notification name="FailedToFindSettings">Impossible de charger les paramètres de [NAME] à partir de la base de données.</notification>
 	<notification name="FailedToLoadSettingsApply">Impossible d'appliquer ces paramètres à l'environnement.</notification>
 	<notification name="FailedToBuildSettingsDay">Impossible d'appliquer ces paramètres à l'environnement.</notification>
 	<notification name="NoEnvironmentSettings">Cette région ne prend pas en charge les paramètres environnementaux.</notification>
@@ -3131,7 +3131,7 @@ Voulez-vous vraiment continuer ?
 	<notification name="SettingsMakeNoTrans">
 		Vous êtes sur le point d'importer des paramètres non transférables dans ce cycle de jour. Si vous continuez, les paramètres que vous modifiez deviennent également non transférables. 
 
-Cette modification ne peut être être annulée. 
+Cette modification ne peut pas être annulée. 
 
 Voulez-vous vraiment continuer ?
 		<usetemplate ignoretext="Voulez-vous vraiment que ces paramètres soient non transférables ?" name="okcancelignore" notext="Non" yestext="Oui"/>

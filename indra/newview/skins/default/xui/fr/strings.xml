@@ -4683,7 +4683,7 @@ En savoir plus sur https://second.life/scripted-agents.
 		[NAME] vous a payé [AMOUNT] L$.
 	</string>
 	<string name="you_paid_ldollars">
-		Vous avez payé à [AMOUNT] L$ [REASON].
+		Vous avez payé à [NAME] [AMOUNT] L$ [REASON].
 	</string>
 	<string name="you_paid_ldollars_gift">
 		Vous avez payé à [NAME] [AMOUNT] L$ : [REASON]
@@ -4695,7 +4695,7 @@ En savoir plus sur https://second.life/scripted-agents.
 		Vous avez payé à [NAME] [AMOUNT] L$.
 	</string>
 	<string name="you_paid_ldollars_no_name">
-		Vous avez payé à [AMOUNT] L$ [REASON].
+		Vous avez payé [AMOUNT] L$ [REASON].
 	</string>
 	<string name="you_paid_failure_ldollars">
 		Votre paiement de [AMOUNT] L$ à [NAME] [REASON] a échoué.
