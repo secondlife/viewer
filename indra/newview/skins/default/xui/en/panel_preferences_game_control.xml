@@ -100,7 +100,7 @@
                 increment="0.05"
                 decimal_digits="2"
                 show_text="false"
-                tool_tip="FlyCam: camera move speed. Mouselook: turn/look speed. Avatar: turn speed. Only shown while editing FlyCam, Mouselook, or Avatar mappings."/>
+                tool_tip="FlyCam: camera move and turn speed. Mouselook: turn/look speed. Avatar: turn speed. Only shown while editing FlyCam, Mouselook, or Avatar mappings."/>
             <text
                 type="string"
                 name="speed_fast_label"
@@ -145,11 +145,36 @@
                 type="string"
                 name="current_mode_indicator"
                 layout="topleft"
-                follows="top|left|right"
+                follows="top|left"
                 top="68"
                 left="6"
-                right="-1"
+                width="205"
                 height="16">Active mode: </text>
+            <text
+                type="string"
+                name="turn_speed_label"
+                layout="topleft"
+                follows="top|left"
+                halign="right"
+                top="68"
+                left="217"
+                height="16"
+                width="75">Turn speed</text>
+            <slider
+                name="turn_speed_factor"
+                layout="topleft"
+                follows="top|left"
+                top="67"
+                left_pad="4"
+                height="16"
+                width="120"
+                min_val="0.5"
+                max_val="4.0"
+                initial_value="1.0"
+                increment="0.1"
+                decimal_digits="2"
+                show_text="false"
+                tool_tip="FlyCam: extra multiplier for Pan/Tilt/Roll turn speed, applied on top of the Slow..Fast speed slider (0.5x to 4x). Only shown while editing FlyCam mappings."/>
             <panel
                 name="action_mappings_panel"
                 layout="topleft"

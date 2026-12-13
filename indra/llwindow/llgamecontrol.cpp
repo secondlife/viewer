@@ -653,13 +653,25 @@ namespace
     // false, so std::clamp(NaN, lo, hi) returns NaN unchanged, and a corrupt/hand-
     // edited setting (or any Inf) would otherwise flow live into the FlyCam/agent
     // speed consumers. Check finiteness first, then clamp.
-    F32 sanitizeSpeedFactor(F32 value)
+    F32 sanitizeFactor(F32 value, F32 min_value, F32 max_value)
     {
         if (!std::isfinite(value))
         {
             return 1.0f;
         }
-        return std::clamp(value, SPEED_FACTOR_MIN, SPEED_FACTOR_MAX);
+        return std::clamp(value, min_value, max_value);
+    }
+    F32 sanitizeSpeedFactor(F32 value)
+    {
+        return sanitizeFactor(value, SPEED_FACTOR_MIN, SPEED_FACTOR_MAX);
+    }
+    // FlyCam-only extra multiplier for Pan/Tilt/Roll (see getFlycamTurnSpeedFactor()).
+    const std::string GC_TURN_SPEED_FACTOR("TurnSpeedFactor");
+    constexpr F32 TURN_SPEED_FACTOR_MIN = 0.5f;
+    constexpr F32 TURN_SPEED_FACTOR_MAX = 4.0f;
+    F32 sanitizeTurnSpeedFactor(F32 value)
+    {
+        return sanitizeFactor(value, TURN_SPEED_FACTOR_MIN, TURN_SPEED_FACTOR_MAX);
     }
     // FlyCam-only flag gating whether a centered crosshair is drawn over the
     // 3D view while flycam is engaged (see LLViewerWindow::draw()).
@@ -3991,6 +4003,26 @@ void LLGameControl::setSpeedFactor(const std::string& mode, F32 speed_factor)
     g_gameControlSettings[GC_MODEMAPPINGS][mode][GC_SPEED_FACTOR] = sanitizeSpeedFactor(speed_factor);
     // The runtime reads this value live each frame (LLAgentCamera::updateFlycam(),
     // LLAgent::applyExternalActions()), so no action-lookup rebuild is needed here.
+}
+
+// static
+F32 LLGameControl::getFlycamTurnSpeedFactor()
+{
+    ensureGameControlSettings();
+    const LLSD& mode_map = g_gameControlSettings[GC_MODEMAPPINGS][GC_MODE_FLYCAM];
+    if (mode_map.isMap() && mode_map.has(GC_TURN_SPEED_FACTOR))
+    {
+        return sanitizeTurnSpeedFactor((F32)mode_map[GC_TURN_SPEED_FACTOR].asReal());
+    }
+    return 1.0f;
+}
+
+// static
+void LLGameControl::setFlycamTurnSpeedFactor(F32 turn_speed_factor)
+{
+    ensureGameControlSettings();
+    g_gameControlSettings[GC_MODEMAPPINGS][GC_MODE_FLYCAM][GC_TURN_SPEED_FACTOR] = sanitizeTurnSpeedFactor(turn_speed_factor);
+    // Read live each frame by LLAgentCamera::updateFlycam(); no rebuild needed.
 }
 
 // static

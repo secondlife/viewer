@@ -803,6 +803,12 @@ bool LLPanelPreferenceGameControl::postBuild()
     mSpeedSlowLabel = getChild<LLTextBox>("speed_slow_label");
     mSpeedFastLabel = getChild<LLTextBox>("speed_fast_label");
 
+    // FlyCam-only: extra multiplier for Pan/Tilt/Roll on top of the slider above.
+    mSliderTurnSpeed = getChild<LLSliderCtrl>("turn_speed_factor");
+    mSliderTurnSpeed->setCommitCallback([this](LLUICtrl*, const LLSD&)
+        { LLGameControl::setFlycamTurnSpeedFactor((F32)mSliderTurnSpeed->getValue().asReal()); });
+    mTurnSpeedLabel = getChild<LLTextBox>("turn_speed_label");
+
     mCheckFlycamCrosshair = getChild<LLCheckBoxCtrl>("flycam_crosshair");
     mCheckFlycamCrosshair->setCommitCallback([this](LLUICtrl*, const LLSD&)
         { LLGameControl::setFlycamCrosshairEnabled(mCheckFlycamCrosshair->getValue()); });
@@ -1355,8 +1361,12 @@ void LLPanelPreferenceGameControl::updateActionModeEnabledUI()
     mSliderSpeedFactor->setVisible(has_speed_factor);
     mSpeedSlowLabel->setVisible(has_speed_factor);
     mSpeedFastLabel->setVisible(has_speed_factor);
+    mSliderTurnSpeed->setVisible(is_flycam);
+    mTurnSpeedLabel->setVisible(is_flycam);
     if (is_flycam)
     {
+        mSliderTurnSpeed->setValue(LLGameControl::getFlycamTurnSpeedFactor());
+        mSliderTurnSpeed->setEnabled(enabled);
         mCheckFlycamAllowRoll->set(LLGameControl::isFlycamRollAllowed());
         mCheckFlycamAllowRoll->setEnabled(enabled);
         mCheckFlycamCrosshair->set(LLGameControl::isFlycamCrosshairEnabled());
@@ -2099,6 +2109,7 @@ void LLPanelPreferenceGameControl::onResetActionsToDefaults()
         LLGameControl::setFlycamRollAllowed(false);
         LLGameControl::setFlycamCrosshairEnabled(false);
         LLGameControl::setFlycamHideCursorEnabled(true);
+        LLGameControl::setFlycamTurnSpeedFactor(1.0f);
     }
     if (mode == "FlyCam" || mode == "Mouselook" || mode == "Avatar")
     {
