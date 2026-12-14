@@ -1963,7 +1963,7 @@ Inseriscilo in una pagina web per dare ad altri un accesso facile a questa ubica
 	<notification name="WLNoEditDefault">Non puoi modificare o cancellare una preimpostazione di fabbrica.</notification>
 	<notification name="WLMissingSky">Questo file di ciclo giornaliero fa riferimento ad un file di cielo mancante: [SKY].</notification>
 	<notification name="WLRegionApplyFail">Siamo spiacenti, queste impostazioni non possono essere applicate alla regione. Motivo: [FAIL_REASON]</notification>
-	<notification name="WLLocalTextureDayBlock">Una texture Locale è in uso nel percorso [TRACK], fotogramma #[FRAMENO] ([FRAME%]) nel campo [FIELD]. 
+	<notification name="WLLocalTextureDayBlock">Una texture Locale è in uso nel percorso [TRACK], fotogramma #[FRAMENO] ([FRAME]%) nel campo [FIELD]. 
 Utilizzando texture locali potrebbero non venire salvate le impostazioni.</notification>
 	<notification name="WLLocalTextureFixedBlock">Una texture Locale è in uso nel campo [FIELD]. 
 Utilizzando texture locali potrebbero non venire salvate le impostazioni.</notification>
@@ -2275,7 +2275,7 @@ Questa regione include però contenuti accessibili solo agli adulti.</notificati
 	<notification name="FriendshipAcceptedByMe">Offerta di amicizia accettata.</notification>
 	<notification name="FriendshipDeclinedByMe">Offerta di amicizia rifiutata.</notification>
 	<notification name="OfferCallingCard">
-		[NOME] ti offre il suo biglietto da visita.
+		[NAME] ti offre il suo biglietto da visita.
 Questo sarà aggiunto nel tuo inventario come segnalibro per consentirti di inviare rapidamente messaggi IM a questo residente.
 		<form name="form">
 			<button name="Accept" text="Accetta"/>

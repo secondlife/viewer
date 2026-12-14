@@ -353,7 +353,7 @@ Veuillez inviter des membres d'ici 48 heures.
 		<usetemplate name="okbutton" yestext="OK"/>
 	</notification>
 	<notification name="JoinGroupErrorReason">
-		Impossible de se joindre au groupe : [motif]
+		Impossible de se joindre au groupe : [reason]
 		<usetemplate name="okbutton" yestext="OK"/>
 	</notification>
 	<notification name="JoinGroupTrialUser">
