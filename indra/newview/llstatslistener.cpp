@@ -30,6 +30,11 @@
 #include "llinventorymodelbackgroundfetch.h"
 #include "llimagegl.h"
 #include "llviewerstats.h"
+#include "llappviewer.h"
+#include "llmeshrepository.h"
+#include "lltexturefetch.h"
+#include "llviewerobjectlist.h"
+#include "llviewertexturelist.h"
 
 namespace
 {
@@ -76,6 +81,72 @@ LLStatsListener::LLStatsListener()
         "Reply contains [\"stats\"] with nested group maps.",
         &LLStatsListener::getPerfData,
         llsd::map("reply", LLSD()));
+    add("getLoadingCounts",
+        "Get the number of things that the viewer is still loading:\n"
+        "[\"textures_loading\"]: the textures that it downloads, reads from the cache or decodes.\n"
+        "[\"textures_pending\"]: the textures that have a lower resolution than they need, or no\n"
+        "data yet. This includes the textures that the viewer hasn't started to load yet.\n"
+        "[\"meshes\"]: the meshes that objects wait for. Each level of detail counts separately.\n"
+        "[\"skins\"]: the rigged meshes that wait for their skin info.\n"
+        "[\"objects\"]: the number of objects that the viewer has. This number keeps rising for a\n"
+        "while as the region sends more objects.\n"
+        "[\"frame\"]: the current frame's number.\n"
+        "To know when the scene has loaded, for example before a snapshot, wait until\n"
+        "textures_pending, meshes and skins are zero, and objects stops growing. Wait for all\n"
+        "of these to be true for a few seconds. This delay is needed because the viewer can\n"
+        "reach 0 for a moment before it discovers new things it needs to load, at which point\n"
+        "the count rises again.",
+        &LLStatsListener::getLoadingCounts,
+        llsd::map("reply", LLSD()));
+}
+
+void LLStatsListener::getLoadingCounts(LLSD const & evt)
+{
+    LLEventAPI::Response response(LLSD(), evt);
+
+    // An object waits for a mesh's LOD until the mesh repository says that the LOD has loaded, or
+    // that it's unavailable. So these counts include every step: the header, the download, and
+    // the decoding.
+    S32 meshes = 0;
+    S32 skins = 0;
+    {
+        LLMutexLock lock(gMeshRepo.mMeshMutex);
+        for (const auto& lod : gMeshRepo.mLoadingMeshes)
+        {
+            meshes += (S32)lod.size();
+        }
+        skins = (S32)gMeshRepo.mLoadingSkins.size();
+    }
+
+    // A texture that needs a higher resolution might not have a request yet, because the viewer
+    // updates its textures in turns, a few in each frame. So count these textures too.
+    S32 textures_pending = 0;
+    for (const LLPointer<LLViewerFetchedTexture>& image_ptr : gTextureList)
+    {
+        // Skip the textures that the viewer gave up on, and the ones that nothing in the scene
+        // uses, such as the UI's images. Also skip the map's tiles: the viewer keeps asking for
+        // the tile of a region without a map image for about 20 seconds.
+        LLViewerFetchedTexture* image = image_ptr.get();
+        if (image->isMissingAsset() || image->getMaxVirtualSize() <= 0.f ||
+            image->getFTType() == FTT_MAP_TILE)
+        {
+            continue;
+        }
+        // A texture without any data has discard level -1
+        S32 desired = image->getDesiredDiscardLevel();
+        S32 current = image->getDiscardLevel();
+        if (desired <= MAX_DISCARD_LEVEL && (current < 0 || current > desired))
+        {
+            textures_pending++;
+        }
+    }
+
+    response["textures_loading"] = LLAppViewer::getTextureFetch()->getNumRequests();
+    response["textures_pending"] = textures_pending;
+    response["meshes"] = meshes;
+    response["skins"] = skins;
+    response["objects"] = gObjectList.getNumObjects();
+    response["frame"] = (LLSD::Integer)gFrameCount;
 }
 
 void LLStatsListener::getPerfData(LLSD const & evt)
