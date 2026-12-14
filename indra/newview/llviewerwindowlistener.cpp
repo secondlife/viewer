@@ -35,6 +35,7 @@
 // std headers
 // external library headers
 // other Linden headers
+#include "lldir.h"
 #include "llviewerwindow.h"
 
 LLViewerWindowListener::LLViewerWindowListener(LLViewerWindow* llviewerwindow):
@@ -58,6 +59,8 @@ LLViewerWindowListener::LLViewerWindowListener(LLViewerWindow* llviewerwindow):
         "type: \"COLOR\", \"DEPTH\"\n"
         "In a DEPTH image, a pixel's value is its distance from the camera: 0 is the near plane,\n"
         "and 255 is the draw distance (the setting RenderFarClip).\n"
+        "The file name's extension sets the format: .png, .jpg or .jpeg. Any other name saves a BMP.\n"
+        "Don't save a depth image as a JPEG, because JPEG changes the values.\n"
         "Post on [\"reply\"] an event containing [\"ok\"]. If [\"type\"] isn't recognized,\n"
         "then [\"ok\"] is false, and the event also contains [\"error\"]",
         &LLViewerWindowListener::saveSnapshot,
@@ -106,7 +109,17 @@ void LLViewerWindowListener::saveSnapshot(const LLSD& event) const
         }
         type = found->second;
     }
-    bool ok = mViewerWindow->saveSnapshot(event["filename"], width, height, showui, showhud, rebuild, true /*L$ Balance*/, type);
+    LLSnapshotModel::ESnapshotFormat format(LLSnapshotModel::SNAPSHOT_FORMAT_BMP);
+    std::string extension = gDirUtilp->getExtension(event["filename"]);
+    if (extension == "png")
+    {
+        format = LLSnapshotModel::SNAPSHOT_FORMAT_PNG;
+    }
+    else if (extension == "jpg" || extension == "jpeg")
+    {
+        format = LLSnapshotModel::SNAPSHOT_FORMAT_JPEG;
+    }
+    bool ok = mViewerWindow->saveSnapshot(event["filename"], width, height, showui, showhud, rebuild, true /*L$ Balance*/, type, format);
     sendReply(LLSDMap("ok", ok), event);
 }
 
