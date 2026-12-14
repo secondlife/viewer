@@ -257,7 +257,7 @@ protected:
 TEST_F(LLVoiceWebRTCTest, InitStartsWebRTCAndAsksForDevices)
 {
     EXPECT_EQ(webrtc().mInitCalls, 1);
-    EXPECT_EQ(webrtc().mLogCallback, static_cast<llwebrtc::LLWebRTCLogCallback*>(mClient));
+    EXPECT_EQ(webrtc().mLogCallback, static_cast<llwebrtc::LLWebRTCLogCallback*>(&LLWebRTCLogAdapter::instance()));
     ASSERT_TRUE(webrtc().mDevices);
     EXPECT_EQ(webrtc().mDevices->mObserver, static_cast<llwebrtc::LLWebRTCDevicesObserver*>(mClient));
     EXPECT_GE(webrtc().mDevices->mRefreshes, 1);

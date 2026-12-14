@@ -800,6 +800,24 @@ class LLVoiceWebRTCAdHocConnection : public LLVoiceWebRTCConnection
     std::string mCredentials;
 };
 
+// Stateless adapter that forwards llwebrtc's log callback into the viewer's
+// LL_DEBUGS/LL_INFOS/LL_WARNS logging.  This has no member data and no
+// non-trivial destructor, so it can safely remain registered with
+// llwebrtc for the entire process lifetime.
+class LLWebRTCLogAdapter : public llwebrtc::LLWebRTCLogCallback
+{
+public:
+    ~LLWebRTCLogAdapter() {};
+
+    void LogMessage(llwebrtc::LLWebRTCLogCallback::LogLevel level, const std::string& message) override;
+
+    // Returns a reference to a function-local static instance.  Constructed
+    // on first use and never destroyed (no atexit destructor runs for it,
+    // since nothing here needs cleanup), so it remains valid for the
+    // lifetime of the process, independent of LLWebRTCVoiceClient's lifetime.
+    static LLWebRTCLogAdapter& instance();
+};
+
 #define VOICE_ELAPSED LLVoiceTimer(__FUNCTION__);
 
 #endif //LL_WebRTC_VOICE_CLIENT_H
