@@ -94,7 +94,7 @@ bool LLFloaterLagMeter::postBuild()
     config_string = getString("server_frame_rate_warning_fps", mStringArgs);
     mServerFrameTimeWarning = F32Seconds(1.0f / (float)atof( config_string.c_str() ));
     config_string = getString("server_single_process_max_time_ms", mStringArgs);
-    mServerSingleProcessMaxTime = F32Seconds((float)atof( config_string.c_str() ));
+    mServerSingleProcessMaxTime = F32Milliseconds((float)atof( config_string.c_str() ));
 
 //  mShrunk = false;
     config_string = getString("max_width_px", mStringArgs);
