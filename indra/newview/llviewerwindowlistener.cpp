@@ -36,6 +36,7 @@
 // external library headers
 // other Linden headers
 #include "lldir.h"
+#include "llviewercamera.h"
 #include "llviewerwindow.h"
 
 LLViewerWindowListener::LLViewerWindowListener(LLViewerWindow* llviewerwindow):
@@ -62,7 +63,9 @@ LLViewerWindowListener::LLViewerWindowListener(LLViewerWindow* llviewerwindow):
         "The file name's extension sets the format: .png, .jpg or .jpeg. Any other name saves a BMP.\n"
         "Don't save a depth image as a JPEG, because JPEG changes the values.\n"
         "Post on [\"reply\"] an event containing [\"ok\"]. If [\"type\"] isn't recognized,\n"
-        "then [\"ok\"] is false, and the event also contains [\"error\"]",
+        "then [\"ok\"] is false, and the event also contains [\"error\"].\n"
+        "If [\"showui\"] is false, then the event also contains [\"fov\"]: the image's vertical field\n"
+        "of view, in radians",
         &LLViewerWindowListener::saveSnapshot,
         saveSnapshotArgs);
     add("requestReshape",
@@ -120,7 +123,25 @@ void LLViewerWindowListener::saveSnapshot(const LLSD& event) const
         format = LLSnapshotModel::SNAPSHOT_FORMAT_JPEG;
     }
     bool ok = mViewerWindow->saveSnapshot(event["filename"], width, height, showui, showhud, rebuild, true /*L$ Balance*/, type, format);
-    sendReply(LLSDMap("ok", ok), event);
+
+    // Report the image's vertical field of view. Without the UI, the image shows the middle of
+    // the window's view, cropped to the image's aspect ratio. So an image with a wider aspect
+    // ratio than the window shows less of the view's height. With the UI, the camera's view
+    // covers only the world's part of the window, and not the whole image. So we report the
+    // field of view only for an image without the UI.
+    LLSD reply = llsd::map("ok", ok);
+    if (ok && !showui && width > 0 && height > 0)
+    {
+        F32 fov = LLViewerCamera::getInstance()->getView();
+        F32 window_aspect = (F32)mViewerWindow->getWindowWidthRaw() / (F32)mViewerWindow->getWindowHeightRaw();
+        F32 image_aspect = (F32)width / (F32)height;
+        if (image_aspect > window_aspect)
+        {
+            fov = 2.f * atanf(tanf(fov * 0.5f) * window_aspect / image_aspect);
+        }
+        reply["fov"] = fov;
+    }
+    sendReply(reply, event);
 }
 
 void LLViewerWindowListener::requestReshape(LLSD const & event_data) const
