@@ -295,8 +295,8 @@ std::string LLDir_Linux::getCurPath()
     // Lives in its own SLCefProducer/ directory (see viewer_manifest.py),
     // alongside libcef.so and its other CEF runtime files, not next to the
     // main executable and not in llplugin/ (the legacy media plugins' own
-    // directory, no longer built by default -- see ENABLE_MEDIA_PLUGINS) --
-    // same reasoning as LLDir_Win32::getSLCefProducerLauncher(): a
+    // directory -- that engine is gone entirely now) -- same reasoning as
+    // LLDir_Win32::getSLCefProducerLauncher(): a
     // standalone executable only searches its own directory for shared
     // libraries by default, so it needs to actually live where those files
     // are. No ".exe"/bundle suffix, matching this platform's own plain

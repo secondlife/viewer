@@ -113,12 +113,11 @@ from this same internal CEF distribution -- it no longer depends on
 removed from this Viewer's own `autobuild.xml` entirely (not just unused):
 as long as it stayed declared there, autobuild's own dependency resolver
 refused to configure at all once `llcefbrowser` and `dullahan` pinned two
-different CEF versions of the shared `cef-bin` installable. One practical
-consequence: `media_plugins/cef` (the legacy plugin, already off by default
-via `ENABLE_MEDIA_PLUGINS`) can no longer be configured at all if that flag
-is ever turned back on, since its own `ll::cef` dependency no longer
-resolves -- accepted, matching this project's stated intent that the legacy
-plugin will not be resurrected (see "Known limitations" below).
+different CEF versions of the shared `cef-bin` installable. The legacy
+`media_plugins/cef` plugin and the `ENABLE_MEDIA_PLUGINS` build option it
+depended on have since been removed from the codebase entirely (see "Known
+limitations" below) -- this historical dependency conflict was one of the
+reasons it was no longer worth keeping around.
 
 For a quick local build, `llcefbrowser`'s `tools/build.bat` points at this
 same internal URL by default. A public Spotify CEF package will also build
@@ -1309,20 +1308,19 @@ to exercise the producer half again without the Viewer.
   extra `llcefbrowser` release cycle for a purely cosmetic gap, once it was
   clear the underlying drag-and-drop mechanism itself was the real, now-fixed
   bug rather than the synthesized mouse events. Pull requests welcome.
-- **The legacy media plugin has not been removed, but can no longer actually
-  be built.** `media_plugins/cef`, `llplugin/slplugin`, and the
-  `ENABLE_MEDIA_PLUGINS` build option (off by default) remain in the
-  codebase alongside the embedded-browser system. Removing them now would
-  not be a clean, isolated deletion (that plugin framework also backs
-  non-CEF streaming-audio plugins, and a few files have CEF-specific calls
-  not yet ported to the new backend), so the legacy code stays in place
-  until the embedded-browser system is closer to feature-complete. As of
-  the CEF 151 update, the `dullahan` package this plugin's own CEF wrapper
-  depended on has been removed from this Viewer's `autobuild.xml` entirely
-  (see "CEF version used" above) -- flipping `ENABLE_MEDIA_PLUGINS` back on
-  will now fail to configure rather than silently produce a working legacy
-  plugin, which is fine given this code is not expected to build again
-  before it is fully removed.
+- **RESOLVED 2026-12-08, worth knowing the history:** the legacy LLPlugin
+  media engine (`media_plugins/{cef,libvlc,gstreamer10,base,example}`,
+  `llplugin/slplugin`, the `ENABLE_MEDIA_PLUGINS` build option, and the
+  IPC/process-hosting core underneath `LLPluginClassMedia` itself) has now
+  been removed entirely. An earlier pass (2026-10-27) audited this for
+  removal and concluded the `indra/llplugin/` core classes needed a
+  decoupling refactor first and weren't safe to delete outright; a closer,
+  call-site-by-call-site trace (2026-12-08) found that conclusion was too
+  conservative -- the only thing actually load-bearing was a small, fully
+  extractable sliver (the shared `EMediaEvent`/`EPriority` vocabulary, now
+  in `llpluginclassmediaowner.h`/`llmediapriority.h`), not the engine
+  itself. Every other call site was confirmed unreachable before deletion,
+  not assumed safe.
 - **RESOLVED 2026-11-10, worth knowing the history:** clicking/hovering
   interactive content on a WebGL `<canvas>` (confirmed repro: Google Maps POI
   markers) briefly did not register at all, between 2026-08-14 and

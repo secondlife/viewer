@@ -82,7 +82,7 @@ bool LLFloaterEvent::postBuild()
     return true;
 }
 
-void LLFloaterEvent::handleMediaEvent(LLPluginClassMedia *self, EMediaEvent event)
+void LLFloaterEvent::handleMediaEvent(EMediaEvent event)
 {
     switch (event)
     {

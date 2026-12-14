@@ -1969,13 +1969,12 @@ void LLPanelProfileWeb::onCommitLoad(LLUICtrl* ctrl)
     }
 }
 
-void LLPanelProfileWeb::handleMediaEvent(LLPluginClassMedia* self, EMediaEvent event)
+void LLPanelProfileWeb::handleMediaEvent(EMediaEvent event)
 {
     switch(event)
     {
         case MEDIA_EVENT_STATUS_TEXT_CHANGED:
-            // self is nullptr for an embedded-browser-originated event.
-            childSetValue("status_text", LLSD( self ? self->getStatusText() : mWebBrowser->getStatusText() ) );
+            childSetValue("status_text", LLSD( mWebBrowser->getStatusText() ) );
         break;
 
         case MEDIA_EVENT_NAVIGATE_BEGIN:

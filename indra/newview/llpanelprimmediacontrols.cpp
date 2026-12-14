@@ -47,7 +47,6 @@
 #include "llviewercamera.h"
 #include "llviewerobjectlist.h"
 #include "llpanelprimmediacontrols.h"
-#include "llpluginclassmedia.h"
 #include "llprogressbar.h"
 #include "llsliderctrl.h"
 #include "llstring.h"
@@ -278,17 +277,6 @@ LLViewerObject* LLPanelPrimMediaControls::getTargetObject()
     return gObjectList.findObject(mTargetObjectID);
 }
 
-LLPluginClassMedia* LLPanelPrimMediaControls::getTargetMediaPlugin()
-{
-    LLViewerMediaImpl* impl = getTargetMediaImpl();
-    if(impl && impl->hasMedia())
-    {
-        return impl->getMediaPlugin();
-    }
-
-    return NULL;
-}
-
 void LLPanelPrimMediaControls::updateShape()
 {
     LLViewerMediaImpl* media_impl = getTargetMediaImpl();
@@ -298,12 +286,6 @@ void LLPanelPrimMediaControls::updateShape()
     {
         setVisible(false);
         return;
-    }
-
-    LLPluginClassMedia* media_plugin = NULL;
-    if(media_impl->hasMedia())
-    {
-        media_plugin = media_impl->getMediaPlugin();
     }
 
     LLParcel *parcel = LLViewerParcelMgr::getInstance()->getAgentParcel();
@@ -361,22 +343,23 @@ void LLPanelPrimMediaControls::updateShape()
         mFwdCtrl->setEnabled((media_impl != NULL) && media_impl->canNavigateForward() && can_navigate);
         mStopCtrl->setEnabled(has_focus && can_navigate);
         mHomeCtrl->setEnabled(has_focus && can_navigate);
-        LLPluginClassMediaOwner::EMediaStatus result = ((media_impl != NULL) && media_impl->hasMedia()) ? media_plugin->getStatus() : LLPluginClassMediaOwner::MEDIA_NONE;
+        // Always MEDIA_NONE: this depended on hasMedia(), which is always false now that
+        // the legacy LLPlugin media engine is gone (see LLViewerMediaImpl::hasMedia()'s
+        // own comment).
+        LLPluginClassMediaOwner::EMediaStatus result = LLPluginClassMediaOwner::MEDIA_NONE;
 
         mVolumeCtrl->setVisible(has_focus);
         mVolumeCtrl->setEnabled(has_focus);
         mVolumeSliderCtrl->setEnabled(has_focus && shouldVolumeSliderBeVisible());
         mVolumeSliderCtrl->setVisible(has_focus && shouldVolumeSliderBeVisible());
 
-        // media_plugin is always NULL for embedded-browser media (hasMedia() -- see its
-        // own comment in llviewermedia.h -- deliberately stays plugin-only), so a
-        // LibVLC-backed slot needs its own, separate route into the "time based" control
-        // set (stop/pause/play + duration slider) the legacy media_plugin_libvlc.cpp used
-        // to get via pluginSupportsMediaTime(). A CEF-backed slot has no equivalent --
-        // it always falls to the "web based" branch below, same as before this fix.
-        const bool media_time_based = (media_plugin && media_plugin->pluginSupportsMediaTime())
-            || (media_impl->isUsingEmbeddedBrowser()
-                && media_impl->getEmbeddedBrowserBackend() == LLEmbeddedBrowserBackend::LibVlc);
+        // The legacy LLPlugin media engine is gone, so a LibVLC-backed slot needs its own,
+        // separate route into the "time based" control set (stop/pause/play + duration
+        // slider) the legacy media_plugin_libvlc.cpp used to get via
+        // pluginSupportsMediaTime(). A CEF-backed slot has no equivalent -- it always
+        // falls to the "web based" branch below, same as before this fix.
+        const bool media_time_based = media_impl->isUsingEmbeddedBrowser()
+            && media_impl->getEmbeddedBrowserBackend() == LLEmbeddedBrowserBackend::LibVlc;
         if(media_time_based)
         {
             mReloadCtrl->setEnabled(false);
@@ -413,37 +396,25 @@ void LLPanelPrimMediaControls::updateShape()
             F32 volume = media_impl->getVolume();
             // movie's url changed
             //
-            // media_plugin is NULL for a LibVLC-backed embedded-browser slot (see this
-            // branch's own comment above) -- duration/current-time have no wire-protocol
-            // equivalent there yet, so they stay 0, which is also the practically correct
-            // answer today: every current LibVLC use case (RTSP/RTMP) is a live,
-            // non-seekable stream, exactly the case the block below already disables the
-            // slider for. Matches the legacy Viewer's own behavior against the same
-            // content (a real, non-seekable stream reports duration 0 there too).
+            // Always 0: the legacy LLPlugin media engine's own getDuration() this used to
+            // call is gone, and a LibVLC-backed embedded-browser slot's duration/
+            // current-time have no wire-protocol equivalent yet -- which is also the
+            // practically correct answer today: every current LibVLC use case (RTSP/RTMP)
+            // is a live, non-seekable stream, exactly the case the block below already
+            // disables the slider for. Matches the legacy Viewer's own behavior against
+            // the same content (a real, non-seekable stream reports duration 0 there too).
             if(mCurrentURL!=mPreviousURL)
             {
-                mMovieDuration = media_plugin ? media_plugin->getDuration() : 0.0;
+                mMovieDuration = 0.0;
                 mPreviousURL = mCurrentURL;
             }
 
             if(mMovieDuration == 0)
             {
-                mMovieDuration = media_plugin ? media_plugin->getDuration() : 0.0;
                 mMediaPlaySliderCtrl->setValue(0);
                 mMediaPlaySliderCtrl->setEnabled(false);
             }
             // TODO: What if it's not fully loaded
-
-            if(mUpdateSlider && mMovieDuration!= 0)
-            {
-                // media_plugin is guaranteed non-NULL here: mMovieDuration can only be
-                // non-zero via media_plugin->getDuration() just above, never for the
-                // LibVLC branch (which always leaves it 0 -- see this block's own comment).
-                F64 current_time =  media_plugin->getCurrentTime();
-                F32 percent = (F32)(current_time / mMovieDuration);
-                mMediaPlaySliderCtrl->setValue(percent);
-                mMediaPlaySliderCtrl->setEnabled(true);
-            }
 
             // video volume
             if(volume <= 0.0)
@@ -459,15 +430,13 @@ void LLPanelPrimMediaControls::updateShape()
                 mMuteBtn->setToggleState(false);
             }
 
-            // result (media_plugin->getStatus()) is always MEDIA_NONE for embedded-browser
-            // media -- see its own comment above -- so a LibVLC-backed slot needs its own
-            // route to the real playing/paused state, fed back from the producer (see
-            // isEmbeddedBrowserPlaying()'s own comment on why this can't just be inferred
-            // from the last button clicked: click-to-pause-on-the-media-itself changes it
-            // independently of this panel's own buttons).
-            const bool media_is_playing = media_plugin
-                ? (result == LLPluginClassMediaOwner::MEDIA_PLAYING)
-                : media_impl->isEmbeddedBrowserPlaying();
+            // result is always MEDIA_NONE now (see its own comment above) -- so a
+            // LibVLC-backed slot needs its own route to the real playing/paused state,
+            // fed back from the producer (see isEmbeddedBrowserPlaying()'s own comment on
+            // why this can't just be inferred from the last button clicked:
+            // click-to-pause-on-the-media-itself changes it independently of this panel's
+            // own buttons).
+            const bool media_is_playing = media_impl->isEmbeddedBrowserPlaying();
 
             if (media_is_playing)
             {
@@ -486,14 +455,9 @@ void LLPanelPrimMediaControls::updateShape()
         }
         else   // web based
         {
-            if(media_plugin)
-            {
-                mCurrentURL = media_plugin->getLocation();
-            }
-            // else: mCurrentURL already holds the right value -- set above, at the top of
-            // updateShape(), to media_impl->getCurrentMediaURL() -- for embedded-browser
-            // CEF media (media_plugin is always NULL there, see this branch's own
-            // comment above). Previously this unconditionally cleared it to empty,
+            // mCurrentURL already holds the right value -- set above, at the top of
+            // updateShape(), to media_impl->getCurrentMediaURL(). Previously this
+            // unconditionally cleared it to empty,
             // discarding the real per-object URL. Since this panel is a single shared
             // "hover controls" instance reused across whichever prim is targeted, and
             // mCurrentURL/mPreviousURL below persist across target switches, that made
@@ -563,21 +527,11 @@ void LLPanelPrimMediaControls::updateShape()
         }
 
 
-        if(media_plugin)
-        {
-            //
-            // Handle progress bar
-            //
-            if(LLPluginClassMediaOwner::MEDIA_LOADING == media_plugin->getStatus())
-            {
-                mMediaProgressPanel->setVisible(true);
-                mMediaProgressBar->setValue(media_plugin->getProgressPercent());
-            }
-            else
-            {
-                mMediaProgressPanel->setVisible(false);
-            }
-        }
+        // Progress-bar handling used to live here, driven by the legacy LLPlugin media
+        // engine's own getStatus()/getProgressPercent() -- that engine is gone, and the
+        // embedded-browser backend has no equivalent progress callback wired to this
+        // panel, so this was already dead code before this cleanup (media_plugin was
+        // already always null).
 
         if(media_impl)
         {
@@ -612,7 +566,9 @@ void LLPanelPrimMediaControls::updateShape()
         // Note: It might be beneficial to keep panel visible for all plugins to make behavior consistent, but
         // for now limiting change to cases that need events.
 
-        if (!is_hud && (!media_plugin || media_plugin->pluginSupportsMediaTime()))
+        // Always true (second half of the OR): media_plugin is always null now that the
+        // legacy LLPlugin media engine is gone.
+        if (!is_hud)
         {
             setVisible(enabled);
         }

@@ -5250,39 +5250,6 @@
       <key>Value</key>
       <real>60.0</real>
     </map>
-  <key>MediaPluginDebugging</key>
-  <map>
-    <key>Comment</key>
-    <string>Turn on debugging messages that may help diagnosing media issues (WARNING: May reduce performance).</string>
-    <key>Persist</key>
-    <integer>1</integer>
-    <key>Type</key>
-    <string>Boolean</string>
-    <key>Value</key>
-    <integer>0</integer>
-  </map>
-  <key>MediaPluginPipeWireVolumeCatcher</key>
-  <map>
-    <key>Comment</key>
-    <string>Use PipeWire instead of PulseAudio for controlling web media volume.</string>
-    <key>Persist</key>
-    <integer>1</integer>
-    <key>Type</key>
-    <string>Boolean</string>
-    <key>Value</key>
-    <integer>1</integer>
-  </map>
-  <key>MediaPluginForceVLC</key>
-  <map>
-    <key>Comment</key>
-    <string>Force use of VLC based media plugin. (Linux Only)</string>
-    <key>Persist</key>
-    <integer>1</integer>
-    <key>Type</key>
-    <string>Boolean</string>
-    <key>Value</key>
-    <integer>0</integer>
-  </map>
   <key>MediaControlFadeTime</key>
   <map>
     <key>Comment</key>
@@ -5331,6 +5298,17 @@
   <map>
     <key>Comment</key>
     <string>Whether to show debug data for the media performance manager in the nearby media list.</string>
+    <key>Persist</key>
+    <integer>1</integer>
+    <key>Type</key>
+    <string>Boolean</string>
+    <key>Value</key>
+    <integer>0</integer>
+  </map>
+  <key>MediaPluginDebugging</key>
+  <map>
+    <key>Comment</key>
+    <string>Turn on debugging messages that may help diagnosing media issues (WARNING: May reduce performance).</string>
     <key>Persist</key>
     <integer>1</integer>
     <key>Type</key>
@@ -6701,17 +6679,6 @@
       <key>Value</key>
       <integer>0</integer>
     </map>
-    <key>PluginAttachDebuggerToPlugins</key>
-    <map>
-      <key>Comment</key>
-      <string>If true, attach a debugger session to each plugin process as it's launched.</string>
-      <key>Persist</key>
-      <integer>1</integer>
-      <key>Type</key>
-      <string>Boolean</string>
-      <key>Value</key>
-      <integer>0</integer>
-    </map>
     <key>PluginInstancesCPULimit</key>
     <map>
       <key>Comment</key>
@@ -6770,17 +6737,6 @@
       <integer>12</integer>
     </map>
 
-   <key>PluginUseReadThread</key>
-    <map>
-      <key>Comment</key>
-      <string>Use a separate thread to read incoming messages from plugins</string>
-      <key>Persist</key>
-      <integer>1</integer>
-      <key>Type</key>
-      <string>Boolean</string>
-      <key>Value</key>
-      <integer>0</integer>
-    </map>
    <key>PostFirstLoginIntroURL</key>
    <map>
      <key>Comment</key>

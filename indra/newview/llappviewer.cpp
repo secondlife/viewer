@@ -1880,9 +1880,6 @@ bool LLAppViewer::cleanup()
     LLImageGLThread::deleteSingleton();
     gMainloopWork.runPending();
 
-    // Give any remaining SLPlugin instances a chance to exit cleanly.
-    LLPluginProcessParent::shutdown();
-
     if (LLWatchdog::instanceExists())
     {
         // Signal a stop early, so that it will be out
@@ -2128,9 +2125,6 @@ bool LLAppViewer::cleanup()
     LLLocationHistory::getInstance()->save();
 
     LLAvatarIconIDCache::getInstance()->save();
-
-    // Stop the plugin read thread if it's running.
-    LLPluginProcessParent::setUseReadThread(false);
 
     LL_INFOS() << "Shutting down Threads" << LL_ENDL;
 
@@ -3775,7 +3769,8 @@ LLSD LLAppViewer::getViewerInfo() const
     }
 
     // The llshmframe/cefshm_producer embedded browser path, which is this Viewer's
-    // default media path now (see ENABLE_MEDIA_PLUGINS). llshmframe's own version is a
+    // only media path now (the legacy LLPlugin media engine is gone entirely).
+    // llshmframe's own version is a
     // build-time constant; the llCefBrowser/CEF/Chromium version is reported live by
     // whatever producer last connected, since the Viewer itself doesn't link CEF for
     // this path.

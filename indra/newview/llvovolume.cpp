@@ -45,7 +45,6 @@
 #include "llvolumemessage.h"
 #include "material_codes.h"
 #include "message.h"
-#include "llpluginclassmedia.h" // for code in the mediaEvent handler
 #include "object_flags.h"
 #include "lldrawable.h"
 #include "lldrawpoolavatar.h"
@@ -2842,7 +2841,7 @@ bool LLVOVolume::hasMediaPermission(const LLMediaEntry* media_entry, MediaPermTy
 
 }
 
-void LLVOVolume::mediaNavigated(LLViewerMediaImpl *impl, LLPluginClassMedia* plugin, std::string new_location)
+void LLVOVolume::mediaNavigated(LLViewerMediaImpl *impl, std::string new_location)
 {
     bool block_navigation = false;
     // FIXME: if/when we allow the same media impl to be used by multiple faces, the logic here will need to be fixed
@@ -2889,7 +2888,7 @@ void LLVOVolume::mediaNavigated(LLViewerMediaImpl *impl, LLPluginClassMedia* plu
     }
 }
 
-void LLVOVolume::mediaEvent(LLViewerMediaImpl *impl, LLPluginClassMedia* plugin, LLViewerMediaObserver::EMediaEvent event)
+void LLVOVolume::mediaEvent(LLViewerMediaImpl *impl, LLViewerMediaObserver::EMediaEvent event)
 {
     switch(event)
     {
@@ -2901,7 +2900,7 @@ void LLVOVolume::mediaEvent(LLViewerMediaImpl *impl, LLPluginClassMedia* plugin,
                 case LLViewerMediaImpl::MEDIANAVSTATE_FIRST_LOCATION_CHANGED:
                 {
                     // This is the first location changed event after the start of a non-server-directed nav.  It may need to be broadcast or bounced back.
-                    mediaNavigated(impl, plugin, plugin->getLocation());
+                    mediaNavigated(impl, impl->getCurrentMediaURL());
                 }
                 break;
 
@@ -2930,7 +2929,7 @@ void LLVOVolume::mediaEvent(LLViewerMediaImpl *impl, LLPluginClassMedia* plugin,
                 case LLViewerMediaImpl::MEDIANAVSTATE_COMPLETE_BEFORE_LOCATION_CHANGED:
                 {
                     // This is the first location changed event after the start of a non-server-directed nav.  It may need to be broadcast or bounced back.
-                    mediaNavigated(impl, plugin, plugin->getNavigateURI());
+                    mediaNavigated(impl, impl->getCurrentMediaURL());
                 }
                 break;
 
@@ -2953,24 +2952,13 @@ void LLVOVolume::mediaEvent(LLViewerMediaImpl *impl, LLPluginClassMedia* plugin,
 
         case LLViewerMediaObserver::MEDIA_EVENT_FILE_DOWNLOAD:
         {
-            // Media might be blocked, waiting for a file,
-            // send an empty response to unblock it. plugin is null for
-            // embedded-browser media -- this event is broadcast with a null
-            // plugin there (see LLViewerMediaImpl::updateEmbeddedBrowserEvents()'s
-            // own FileDialogRequest/Save case), so unblock via
-            // LLViewerMediaImpl::respondToFileDialog() instead, which routes to
-            // that backend's own pending dialog. Calling plugin->sendPickFileResponse()
-            // unconditionally here crashed the whole viewer on a null plugin
-            // whenever embedded-browser prim media tried to save/download a file.
+            // Media might be blocked, waiting for a file, send an empty response to
+            // unblock it via LLViewerMediaImpl::respondToFileDialog(), which routes to
+            // the embedded-browser backend's own pending dialog -- the legacy
+            // LLPluginClassMedia::sendPickFileResponse() this used to call for a non-null
+            // plugin no longer applies; that engine is gone.
             const std::vector<std::string> empty_response;
-            if (plugin)
-            {
-                plugin->sendPickFileResponse(empty_response);
-            }
-            else
-            {
-                impl->respondToFileDialog(empty_response);
-            }
+            impl->respondToFileDialog(empty_response);
 
             LLNotificationsUtil::add("MediaFileDownloadUnsupported");
         }

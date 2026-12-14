@@ -32,10 +32,10 @@
 
 #include "llpanel.h"
 #include "llpluginclassmediaowner.h"
+#include "llmediapriority.h"
 
 #include "llviewermediaobserver.h"
 
-#include "llpluginclassmedia.h"
 #include "v4color.h"
 #include "llnotificationptr.h"
 #include "lltimer.h"
@@ -67,7 +67,7 @@ public:
 
     bool addObserver( LLViewerMediaObserver* subject );
     bool remObserver( LLViewerMediaObserver* subject );
-    virtual void emitEvent(LLPluginClassMedia* self, LLViewerMediaObserver::EMediaEvent event);
+    virtual void emitEvent(LLViewerMediaObserver::EMediaEvent event);
 
 private:
     typedef std::list< LLViewerMediaObserver* > observerListType;
@@ -180,9 +180,6 @@ public:
     void proxyWindowOpened(const std::string &target, const std::string &uuid);
     void proxyWindowClosed(const std::string &uuid);
 
-    void createSpareBrowserMediaSource();
-    LLPluginClassMedia* getSpareBrowserMediaSource();
-
     void setOnlyAudibleMediaTextureID(const LLUUID& texture_id);
 
     LLSD getHeaders();
@@ -208,7 +205,6 @@ private:
     S32 mMaxInstances = 12; // overwritten by the constructor's real default anyway (see MAX_MEDIA_INSTANCES_DEFAULT)
     LLURL mOpenIDURL;
     std::string mOpenIDCookie;
-    LLPluginClassMedia* mSpareBrowserMediaSource;
     boost::signals2::connection mTeleportFinishConnection;
     boost::signals2::connection mMaxInstancesConnection;
 };
@@ -232,16 +228,14 @@ public:
     ~LLViewerMediaImpl();
 
     // Override inherited version from LLViewerMediaEventEmitter
-    virtual void emitEvent(LLPluginClassMedia* self, LLViewerMediaObserver::EMediaEvent event);
+    virtual void emitEvent(LLViewerMediaObserver::EMediaEvent event);
 
     void createMediaSource();
     void destroyMediaSource();
     void setMediaType(const std::string& media_type);
     bool initializeMedia(const std::string& mime_type);
-    bool initializePlugin(const std::string& media_type);
     void loadURI();
     void executeJavaScript(const std::string& code);
-    LLPluginClassMedia* getMediaPlugin() { return mMediaSource.get(); }
     void setSize(int width, int height);
 
     void showNotification(LLNotificationPtr notify);
@@ -365,9 +359,9 @@ public:
     bool isMediaPaused();
     bool hasMedia() const;
     // Narrow, explicit alternative to hasMedia() for the embedded-browser case -- hasMedia()
-    // itself deliberately stays plugin-only (mMediaSource != NULL): it gates real callers
-    // elsewhere that immediately follow it with an unchecked getMediaPlugin()->someCall(),
-    // which would crash if hasMedia() started reporting true for embedded-browser media.
+    // itself is always false now that the legacy LLPlugin media source is gone: it used to
+    // gate real callers elsewhere that immediately followed it with an unchecked
+    // getMediaPlugin()->someCall(), which no longer exists to call.
     // Use `hasMedia() || isUsingEmbeddedBrowser()` at call sites that don't touch the
     // plugin object directly (e.g. forwarding input).
     bool isUsingEmbeddedBrowser() const { return mUseEmbeddedBrowser; }
@@ -411,9 +405,6 @@ public:
 
     void setTarget(const std::string& target) { mTarget = target; }
 
-    // utility function to create a ready-to-use media instance from a desired media type.
-    static LLPluginClassMedia* newSourceFromMediaType(std::string media_type, LLPluginClassMediaOwner *owner /* may be NULL */, S32 default_width, S32 default_height, F64 zoom_factor, const std::string target = LLStringUtil::null, bool clean_browser = false);
-
     // Internally set our desired browser user agent string, including
     // the Second Life version and skin name.  Used because we can
     // switch skins without restarting the app.
@@ -446,7 +437,7 @@ public:
     /*virtual*/ bool hasMouseCapture() { return gFocusMgr.getMouseCapture() == this; };
 
     // Inherited from LLPluginClassMediaOwner
-    /*virtual*/ void handleMediaEvent(LLPluginClassMedia* plugin, LLPluginClassMediaOwner::EMediaEvent);
+    /*virtual*/ void handleMediaEvent(LLPluginClassMediaOwner::EMediaEvent);
 
     // LLEditMenuHandler overrides
     /*virtual*/ void    undo();
@@ -477,9 +468,6 @@ public:
     void setUpdated(bool updated) ;
     bool isUpdated() ;
 
-    // updates the javascript object in the embedded browser with viewer values
-    void updateJavascriptObject();
-
     // Updates the "interest" value in this object
     void calculateInterest();
     F64 getInterest() const { return mInterest; };
@@ -506,8 +494,8 @@ public:
 
     F64 getCPUUsage() const;
 
-    void setPriority(LLPluginClassMedia::EPriority priority);
-    LLPluginClassMedia::EPriority getPriority() { return mPriority; };
+    void setPriority(LLMediaPriority::EPriority priority);
+    LLMediaPriority::EPriority getPriority() { return mPriority; };
 
     void setLowPrioritySizeLimit(int size);
 
@@ -564,10 +552,9 @@ private:
     static bool isObjectInAgentParcel(LLVOVolume *obj);
 
 private:
-    // a single media url with some data and an impl.
-    std::shared_ptr<LLPluginClassMedia> mMediaSource;
-    // When true, this media impl is backed by LLEmbeddedBrowser instead of
-    // mMediaSource/CEF -- see LLViewerMediaImpl::createMediaSource().
+    // When true, this media impl is backed by LLEmbeddedBrowser -- see
+    // LLViewerMediaImpl::createMediaSource(). Always true in practice: the legacy
+    // LLPlugin media source this once could instead point to is gone.
     bool mUseEmbeddedBrowser = false;
     unsigned int mEmbeddedBrowserId = 0;
     // Last mute/unmute state actually sent to LLEmbeddedBrowser::setMuted() -- lets
@@ -748,7 +735,7 @@ private:
     F64 mInterest;
     bool mUsedInUI;
     bool mHasFocus;
-    LLPluginClassMedia::EPriority mPriority;
+    LLMediaPriority::EPriority mPriority;
     bool mNavigateRediscoverType;
     bool mNavigateServerRequest;
     // When the user last clicked or typed into this media, and last navigated it from

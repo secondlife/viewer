@@ -80,7 +80,6 @@
 #include "llvovolume.h"
 #include "llvoinventorylistener.h"
 #include "lluictrlfactory.h"
-#include "llpluginclassmedia.h"
 #include "llviewertexturelist.h"// Update sel manager as to which channel we're editing so it can reflect the correct overlay UI
 
 
@@ -2387,19 +2386,19 @@ void LLPanelFace::navigateToTitleMedia(const std::string& url)
     }
     else if (mTitleMedia)
     {
-        LLPluginClassMedia* media_plugin = mTitleMedia->getMediaPlugin();
-        // check if url changed or if we need a new media source
-        if (mTitleMedia->getCurrentNavUrl() != url || media_plugin == nullptr)
-        {
-            mTitleMedia->navigateTo(url);
+        // This used to skip renavigating when the url hadn't changed and a (legacy
+        // LLPlugin) media source already existed -- getMediaPlugin() is always null for
+        // the embedded-browser backend, so this unconditionally renavigates; that was
+        // already true before this cleanup (the legacy engine is what provided a non-null
+        // handle here), not a new regression.
+        mTitleMedia->navigateTo(url);
 
-            LLViewerMediaImpl* impl = LLViewerMedia::getInstance()->getMediaImplFromTextureID(mTitleMedia->getTextureID());
-            if (impl)
-            {
-                // if it's a page with a movie, we don't want to hear it
-                impl->setVolume(0);
-            };
-        }
+        LLViewerMediaImpl* impl = LLViewerMedia::getInstance()->getMediaImplFromTextureID(mTitleMedia->getTextureID());
+        if (impl)
+        {
+            // if it's a page with a movie, we don't want to hear it
+            impl->setVolume(0);
+        };
 
         // flag that we need to update the title (even if no request were made)
         mNeedMediaTitle = true;
@@ -2922,12 +2921,12 @@ void LLPanelFace::updateMediaTitle()
     if (!mNeedMediaTitle)
         return;
 
-    // get plugin impl
-    LLPluginClassMedia* media_plugin = mTitleMedia->getMediaPlugin();
-    if (media_plugin && mTitleMedia->getCurrentNavUrl() == media_plugin->getNavigateURI())
+    // Backend-agnostic (see LLViewerMediaImpl::getMediaName()) -- going through
+    // getMediaPlugin() directly (as this used to) never fired for the embedded-browser
+    // backend, since there's no real LLPluginClassMedia to ask.
     {
         // get the media name (asynchronous - must call repeatedly)
-        std::string media_title = media_plugin->getMediaName();
+        std::string media_title = mTitleMedia->getMediaName();
 
         // only replace the title if what we get contains something
         if (!media_title.empty())
@@ -3881,12 +3880,15 @@ struct LLPanelFaceSetMediaFunctor : public LLSelectedTEFunctor
 
         if (pMediaImpl.notNull())
         {
-            if (LLPluginClassMedia* media = pMediaImpl->getMediaPlugin())
+            // Backend-agnostic (see LLViewerMediaImpl::getMediaWidth() etc.) -- going
+            // through getMediaPlugin() directly (as this used to) never fired for the
+            // embedded-browser backend, since there's no real LLPluginClassMedia to ask.
+            S32 media_width = pMediaImpl->getMediaWidth();
+            S32 media_height = pMediaImpl->getMediaHeight();
+            S32 texture_width = pMediaImpl->getMediaTextureWidth();
+            S32 texture_height = pMediaImpl->getMediaTextureHeight();
+            if (texture_width > 0 && texture_height > 0)
             {
-                S32 media_width = media->getWidth();
-                S32 media_height = media->getHeight();
-                S32 texture_width = media->getTextureWidth();
-                S32 texture_height = media->getTextureHeight();
                 F32 scale_s = (F32)media_width / (F32)texture_width;
                 F32 scale_t = (F32)media_height / (F32)texture_height;
 

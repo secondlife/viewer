@@ -48,7 +48,7 @@ class LLFloater360Capture:
         ~LLFloater360Capture();
         bool postBuild() override;
         void onOpen(const LLSD& key) override;
-        void handleMediaEvent(LLPluginClassMedia* self, EMediaEvent event) override;
+        void handleMediaEvent(EMediaEvent event) override;
 
         const std::string getHTMLBaseFolder();
         void capture360Images();

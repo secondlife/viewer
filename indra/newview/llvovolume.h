@@ -368,8 +368,8 @@ public:
     };
     bool hasMediaPermission(const LLMediaEntry* media_entry, MediaPermType perm_type);
 
-    void mediaNavigated(LLViewerMediaImpl *impl, LLPluginClassMedia* plugin, std::string new_location);
-    void mediaEvent(LLViewerMediaImpl *impl, LLPluginClassMedia* plugin, LLViewerMediaObserver::EMediaEvent event);
+    void mediaNavigated(LLViewerMediaImpl *impl, std::string new_location);
+    void mediaEvent(LLViewerMediaImpl *impl, LLViewerMediaObserver::EMediaEvent event);
 
 
     // Sync the given media data with the impl and the given te

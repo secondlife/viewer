@@ -54,7 +54,6 @@
 #include "llnotificationsutil.h"
 #include "llavataractions.h"
 #include "llparcel.h"
-#include "llpluginclassmedia.h"
 #include "llurldispatcher.h"
 #include "lluuid.h"
 #include "llversioninfo.h"
@@ -95,11 +94,6 @@ constexpr bool USE_MIPMAPS = false;
 // alongside in-world media).
 constexpr S32 MAX_MEDIA_INSTANCES_DEFAULT = 12;
 constexpr S32 MEDIA_INSTANCES_MIN_LIMIT = 6; // 4 'permanent' floaters plus reserve for dynamic ones
-
-void init_threaded_picker_load_dialog(LLPluginClassMedia* plugin, LLFilePicker::ELoadFilter filter, bool get_multiple)
-{
-    (new LLMediaFilePicker(plugin, filter, get_multiple))->getFile(); // will delete itself
-}
 
 ///////////////////////////////////////////////////////////////////////////////
 
@@ -148,7 +142,7 @@ bool LLViewerMediaEventEmitter::remObserver( LLViewerMediaObserver* observer )
 
 ///////////////////////////////////////////////////////////////////////////////
 //
-void LLViewerMediaEventEmitter::emitEvent( LLPluginClassMedia* media, LLViewerMediaObserver::EMediaEvent event )
+void LLViewerMediaEventEmitter::emitEvent( LLViewerMediaObserver::EMediaEvent event )
 {
     // Broadcast the event to any observers.
     observerListType::iterator iter = mObservers.begin();
@@ -156,7 +150,7 @@ void LLViewerMediaEventEmitter::emitEvent( LLPluginClassMedia* media, LLViewerMe
     {
         LLViewerMediaObserver *self = *iter;
         ++iter;
-        self->handleMediaEvent( media, event );
+        self->handleMediaEvent( event );
     }
 }
 
@@ -176,6 +170,11 @@ LLViewerMediaObserver::~LLViewerMediaObserver()
 
 static LLViewerMedia::impl_list sViewerMediaImplList;
 static LLViewerMedia::impl_id_map sViewerMediaTextureIDMap;
+
+// Throttles how often update() retries creating a not-yet-created media source
+// (see its own use of this below) -- without this, every impl whose priority
+// sits above PRIORITY_SLIDESHOW would call createMediaSource() every single
+// frame until it succeeds, instead of once per LLVIEWERMEDIA_CREATE_DELAY.
 static LLTimer sMediaCreateTimer;
 static const F32 LLVIEWERMEDIA_CREATE_DELAY = 1.0f;
 
@@ -249,8 +248,7 @@ static bool sViewerMediaMuteListObserverInitialized = false;
 LLViewerMedia::LLViewerMedia():
 mAnyMediaShowing(false),
 mAnyMediaPlaying(false),
-mMaxInstances(MAX_MEDIA_INSTANCES_DEFAULT),
-mSpareBrowserMediaSource(NULL)
+mMaxInstances(MAX_MEDIA_INSTANCES_DEFAULT)
 {
 }
 
@@ -259,11 +257,6 @@ LLViewerMedia::~LLViewerMedia()
     gIdleCallbacks.deleteFunction(LLViewerMedia::onIdle, NULL);
     mTeleportFinishConnection.disconnect();
     mMaxInstancesConnection.disconnect();
-    if (mSpareBrowserMediaSource != NULL)
-    {
-        delete mSpareBrowserMediaSource;
-        mSpareBrowserMediaSource = NULL;
-    }
 }
 
 // static
@@ -382,12 +375,6 @@ viewer_media_t LLViewerMedia::updateMediaImpl(LLMediaEntry* media_entry, const s
             // manually re-entering the same URL always worked because that sets
             // mMediaURL directly, bypassing this whole path.
             media_impl->mMediaEntryURL = media_entry->getHomeURL();
-        }
-        if (media_impl->mMediaSource)
-        {
-            media_impl->mMediaSource->setAutoScale(media_impl->mMediaAutoScale);
-            media_impl->mMediaSource->setLoop(media_impl->mMediaLoop);
-            media_impl->mMediaSource->setSize(media_entry->getWidthPixels(), media_entry->getHeightPixels());
         }
 
         bool url_changed = (media_impl->mMediaEntryURL != previous_url);
@@ -519,20 +506,10 @@ std::string LLViewerMedia::getCurrentUserAgent()
 //////////////////////////////////////////////////////////////////////////////////////////
 void LLViewerMedia::updateBrowserUserAgent()
 {
-    std::string user_agent = getCurrentUserAgent();
-
-    impl_list::iterator iter = sViewerMediaImplList.begin();
-    impl_list::iterator end = sViewerMediaImplList.end();
-
-    for(; iter != end; iter++)
-    {
-        LLViewerMediaImpl* pimpl = *iter;
-        if(pimpl->mMediaSource && pimpl->mMediaSource->pluginSupportsMediaBrowser())
-        {
-            pimpl->mMediaSource->setBrowserUserAgent(user_agent);
-        }
-    }
-
+    // No-op: this used to push a fresh user agent string into each loaded legacy
+    // plugin instance. The embedded browser has its own, separate user-agent
+    // mechanism (set at producer launch time, see the embedded-browser User-Agent
+    // work), so there is nothing left for this per-impl loop to do.
 }
 
 //////////////////////////////////////////////////////////////////////////////////////////
@@ -689,9 +666,9 @@ LLSD LLViewerMedia::getEmbeddedBrowserDebugInfo()
             row["audio_format_drops"] = (LLSD::Integer)stats.mFormatDrops;
         }
 
-        LLPluginClassMedia::EPriority priority = impl->getPriority();
+        LLMediaPriority::EPriority priority = impl->getPriority();
         row["priority"] = (LLSD::Integer)priority;
-        row["priority_label"] = LLPluginClassMedia::priorityToString(priority);
+        row["priority_label"] = LLMediaPriority::priorityToString(priority);
 
         if (impl->getUsedInUI())
         {
@@ -817,10 +794,10 @@ static bool proximity_comparitor(const LLViewerMediaImpl* i1, const LLViewerMedi
 // cap accounting below -- a deliberately-unloaded impl must stop counting
 // against MediaMaxInstances, or the cap stays permanently exhausted by
 // media that no longer holds any real resource at all.
-static bool wouldUnloadEmbeddedBrowserMedia(LLPluginClassMedia::EPriority priority)
+static bool wouldUnloadEmbeddedBrowserMedia(LLMediaPriority::EPriority priority)
 {
-    return (priority == LLPluginClassMedia::PRIORITY_SLIDESHOW) ||
-           (priority == LLPluginClassMedia::PRIORITY_HIDDEN && gViewerWindow && gViewerWindow->getActive());
+    return (priority == LLMediaPriority::PRIORITY_SLIDESHOW) ||
+           (priority == LLMediaPriority::PRIORITY_HIDDEN && gViewerWindow && gViewerWindow->getActive());
 }
 
 // How long an embedded-browser impl must continuously stay unload-worthy
@@ -954,10 +931,6 @@ void LLViewerMedia::updateMedia(void *dummy_arg)
     LL_PROFILE_ZONE_SCOPED_CATEGORY_MEDIA; //LL_RECORD_BLOCK_TIME(FTM_MEDIA_UPDATE);
 
     llassert(!gCubeSnapshot);
-    static LLCachedControl<bool> use_read_thread(gSavedSettings, "PluginUseReadThread", true);
-
-    // Enable/disable the plugin read thread
-    LLPluginProcessParent::setUseReadThread(use_read_thread());
 
     // SL-16418 We can't call LLViewerMediaImpl->update() if we are in the state of shutting down.
     if(LLApp::isExiting())
@@ -965,11 +938,6 @@ void LLViewerMedia::updateMedia(void *dummy_arg)
         setAllMediaEnabled(false);
         return;
     }
-
-    // HACK: we always try to keep a spare running webkit plugin around to improve launch times.
-    // 2017-04-19 Removed CP - this doesn't appear to buy us much and consumes a lot of resources so
-    // removing it for now.
-    //createSpareBrowserMediaSource();
 
     impl_list::iterator iter = sViewerMediaImplList.begin();
     impl_list::iterator end = sViewerMediaImplList.end();
@@ -1020,13 +988,6 @@ void LLViewerMedia::updateMedia(void *dummy_arg)
         {
             pimpl->calculateInterest();
         }
-    }
-
-    // Let the spare media source actually launch
-    if(mSpareBrowserMediaSource)
-    {
-        LL_PROFILE_ZONE_NAMED_CATEGORY_MEDIA("media spare idle"); //LL_RECORD_BLOCK_TIME(FTM_MEDIA_SPARE_IDLE);
-        mSpareBrowserMediaSource->idle();
     }
 
     if (!priority_pass)
@@ -1082,31 +1043,31 @@ void LLViewerMedia::updateMedia(void *dummy_arg)
         {
             LLViewerMediaImpl* pimpl = *iter;
 
-            LLPluginClassMedia::EPriority new_priority = LLPluginClassMedia::PRIORITY_NORMAL;
+            LLMediaPriority::EPriority new_priority = LLMediaPriority::PRIORITY_NORMAL;
 
             if(pimpl->isForcedUnloaded() || (impl_count_total >= mMaxInstances))
             {
                 // Never load muted or failed impls.
                 // Hard limit on the number of instances that will be loaded at one time
-                new_priority = LLPluginClassMedia::PRIORITY_UNLOADED;
+                new_priority = LLMediaPriority::PRIORITY_UNLOADED;
             }
             else if(!pimpl->getVisible())
             {
-                new_priority = LLPluginClassMedia::PRIORITY_HIDDEN;
+                new_priority = LLMediaPriority::PRIORITY_HIDDEN;
             }
             else if(pimpl->hasFocus())
             {
-                new_priority = LLPluginClassMedia::PRIORITY_HIGH;
+                new_priority = LLMediaPriority::PRIORITY_HIGH;
                 impl_count_interest_normal++;   // count this against the count of "normal" instances for priority purposes
             }
             else if(pimpl->getUsedInUI())
             {
-                new_priority = LLPluginClassMedia::PRIORITY_NORMAL;
+                new_priority = LLMediaPriority::PRIORITY_NORMAL;
                 impl_count_interest_normal++;
             }
             else if(pimpl->isParcelMedia())
             {
-                new_priority = LLPluginClassMedia::PRIORITY_NORMAL;
+                new_priority = LLMediaPriority::PRIORITY_NORMAL;
                 impl_count_interest_normal++;
             }
             else
@@ -1140,23 +1101,23 @@ void LLViewerMedia::updateMedia(void *dummy_arg)
                     // playing video) alive and resuming instantly when the
                     // camera looks back, instead of reloading from scratch
                     // every time it leaves frame.
-                    new_priority = LLPluginClassMedia::PRIORITY_HIDDEN;
+                    new_priority = LLMediaPriority::PRIORITY_HIDDEN;
                 }
                 else if(check_cpu_usage && (total_cpu > max_cpu))
                 {
                     // Higher priority plugins have already used up the CPU budget.  Set remaining ones to slideshow priority.
-                    new_priority = LLPluginClassMedia::PRIORITY_SLIDESHOW;
+                    new_priority = LLMediaPriority::PRIORITY_SLIDESHOW;
                 }
                 else if((impl_count_interest_normal < (int)max_normal) && !media_is_small)
                 {
                     // Up to max_normal inworld get normal priority
-                    new_priority = LLPluginClassMedia::PRIORITY_NORMAL;
+                    new_priority = LLMediaPriority::PRIORITY_NORMAL;
                     impl_count_interest_normal++;
                 }
                 else if (impl_count_interest_low + impl_count_interest_normal < (int)max_low + (int)max_normal)
                 {
                     // The next max_low inworld get turned down
-                    new_priority = LLPluginClassMedia::PRIORITY_LOW;
+                    new_priority = LLMediaPriority::PRIORITY_LOW;
                     impl_count_interest_low++;
 
                     // Set the low priority size for downsampling to approximately the size the texture is displayed at.
@@ -1169,7 +1130,7 @@ void LLViewerMedia::updateMedia(void *dummy_arg)
                 else
                 {
                     // Any additional impls (up to max_instances) get very infrequent time
-                    new_priority = LLPluginClassMedia::PRIORITY_SLIDESHOW;
+                    new_priority = LLMediaPriority::PRIORITY_SLIDESHOW;
                 }
             }
 
@@ -1180,7 +1141,7 @@ void LLViewerMedia::updateMedia(void *dummy_arg)
             // SLIDESHOW/HIDDEN rather than UNLOADED, it must not keep
             // occupying a counted slot, or the cap can never actually free
             // up once every slot has ever been touched by "closest N" churn.
-            bool counts_toward_instance_cap = (new_priority != LLPluginClassMedia::PRIORITY_UNLOADED);
+            bool counts_toward_instance_cap = (new_priority != LLMediaPriority::PRIORITY_UNLOADED);
             if (counts_toward_instance_cap && pimpl->isUsingEmbeddedBrowser() && !pimpl->getUsedInUI()
                 && !pimpl->isParcelMedia() && wouldUnloadEmbeddedBrowserMedia(new_priority))
             {
@@ -1198,14 +1159,14 @@ void LLViewerMedia::updateMedia(void *dummy_arg)
             // Overrides if the window is minimized or we lost focus (taking care
             // not to accidentally "raise" the priority either)
             if (!gViewerWindow->getActive() /* viewer window minimized? */
-                && new_priority > LLPluginClassMedia::PRIORITY_HIDDEN)
+                && new_priority > LLMediaPriority::PRIORITY_HIDDEN)
             {
-                new_priority = LLPluginClassMedia::PRIORITY_HIDDEN;
+                new_priority = LLMediaPriority::PRIORITY_HIDDEN;
             }
             else if (!gFocusMgr.getAppHasFocus() /* viewer window lost focus? */
-                     && new_priority > LLPluginClassMedia::PRIORITY_LOW)
+                     && new_priority > LLMediaPriority::PRIORITY_LOW)
             {
-                new_priority = LLPluginClassMedia::PRIORITY_LOW;
+                new_priority = LLMediaPriority::PRIORITY_LOW;
             }
 
             if(!inworld_media_enabled)
@@ -1213,7 +1174,7 @@ void LLViewerMedia::updateMedia(void *dummy_arg)
                 // If inworld media is locked out, force all inworld media to stay unloaded.
                 if(!pimpl->getUsedInUI())
                 {
-                    new_priority = LLPluginClassMedia::PRIORITY_UNLOADED;
+                    new_priority = LLMediaPriority::PRIORITY_UNLOADED;
                 }
             }
             // update the audio stream here as well
@@ -1401,10 +1362,6 @@ void LLViewerMedia::setAllMediaPaused(bool val)
                     pimpl->play();
                 }
             }
-            else if (pimpl->isMediaTimeBased() && pimpl->mMediaSource && (pimpl->isMediaPlaying() || pimpl->isMediaPaused()))
-            {
-                pimpl->pause();
-            }
             else
             {
                 pimpl->setDisabled(val);
@@ -1492,41 +1449,14 @@ void LLViewerMedia::onAuthSubmit(const LLSD& notification, const LLSD& response)
                                                                     response["ok"], response["username"], response["password"]);
             return;
         }
-
-        LLPluginClassMedia* media = impl->getMediaPlugin();
-        if(media)
-        {
-            if (response["ok"])
-            {
-                media->sendAuthResponse(true, response["username"], response["password"]);
-            }
-            else
-            {
-                media->sendAuthResponse(false, "", "");
-            }
-        }
     }
 }
 
 /////////////////////////////////////////////////////////////////////////////////////////
 void LLViewerMedia::clearAllCookies()
 {
-    // Clear all cookies for all plugins
-    impl_list::iterator iter = sViewerMediaImplList.begin();
-    impl_list::iterator end = sViewerMediaImplList.end();
-    for (; iter != end; iter++)
-    {
-        LLViewerMediaImpl* pimpl = *iter;
-        if(pimpl->mMediaSource)
-        {
-            pimpl->mMediaSource->clear_cookies();
-        }
-    }
-
-    // The loop above only ever reaches the legacy plugin path (mMediaSource) --
-    // meaningless once embedded-browser handles everything, since cookies live
-    // in SLCefProducer's own cookie store, not in any per-impl object here.
-    // One broadcast covers every tab (cookies are a single shared store, not
+    // Cookies live in SLCefProducer's own cookie store, not in any per-impl object
+    // here -- one broadcast covers every tab (cookies are a single shared store, not
     // per-tab -- see LLEmbeddedBrowser::clearBrowsingData()'s own comment).
     if (gSavedSettings.getBOOL("UseEmbeddedBrowser"))
     {
@@ -1550,33 +1480,18 @@ void LLViewerMedia::clearAllCaches()
 /////////////////////////////////////////////////////////////////////////////////////////
 void LLViewerMedia::setCookiesEnabled(bool enabled)
 {
-    // Set the "cookies enabled" flag for all loaded plugins
-    impl_list::iterator iter = sViewerMediaImplList.begin();
-    impl_list::iterator end = sViewerMediaImplList.end();
-    for (; iter != end; iter++)
-    {
-        LLViewerMediaImpl* pimpl = *iter;
-        if(pimpl->mMediaSource)
-        {
-            pimpl->mMediaSource->cookies_enabled(enabled);
-        }
-    }
+    // No-op: this used to push the "cookies enabled" preference into each loaded
+    // legacy plugin instance. The embedded browser reads the CookiesEnabled setting
+    // directly where it actually matters (llmediactrl.cpp/llprogressview.cpp/
+    // llstartup.cpp), so there is nothing left for this per-impl broadcast to do.
 }
 
 /////////////////////////////////////////////////////////////////////////////////////////
 void LLViewerMedia::setProxyConfig(bool enable, const std::string &host, int port)
 {
-    // Set the proxy config for all loaded plugins
-    impl_list::iterator iter = sViewerMediaImplList.begin();
-    impl_list::iterator end = sViewerMediaImplList.end();
-    for (; iter != end; iter++)
-    {
-        LLViewerMediaImpl* pimpl = *iter;
-        if(pimpl->mMediaSource)
-        {
-            pimpl->mMediaSource->proxy_setup(enable, host, port);
-        }
-    }
+    // No-op: see setCookiesEnabled()'s comment -- this used to push the proxy
+    // preference into each loaded legacy plugin instance; nothing reads it this way
+    // any more.
 }
 
 /////////////////////////////////////////////////////////////////////////////////////////
@@ -1666,15 +1581,13 @@ bool LLViewerMedia::getOpenIDCookie(LLMediaCtrl* media_instance) const
     {
         return false;
     }
-    std::string cefUrl(std::string(mOpenIDURL.mURI) + "://" + std::string(mOpenIDURL.mAuthority));
-    if (media_instance && media_instance->getMediaPlugin())
-    {
-        media_instance->getMediaPlugin()->setCookie(cefUrl, cookie_name, cookie_value, cookie_host,
-            cookie_path, httponly, secure);
-
-        media_instance->getMediaPlugin()->storeOpenIDCookie(cefUrl, cookie_name, cookie_value,
-            cookie_host, cookie_path, httponly, secure);
-    }
+    // Never reached for the embedded-browser backend -- the legacy plugin engine's
+    // getMediaPlugin() this used to call is gone. The embedded-browser equivalent is the
+    // context-wide cookie share below (see this function's own caller, setOpenIDCookie()),
+    // not a per-instance injection -- TODO(cleanup): confirm with the 4 call sites of this
+    // function (llfloaterbuycurrencyhtml/llfloaterdestinations/llfloatermarketplace/
+    // llfloatersearch) whether they can now be dropped entirely, or whether this function
+    // still needs a real embedded-browser path of its own.
     return true;
 }
 
@@ -1764,22 +1677,6 @@ void LLViewerMedia::getOpenIDCookieCoro(std::string url)
                         {"marketplace", "webbrowser" },
                         {"destinations", "destination_guide_contents" },
                     };
-                    for (MediaCookieInstance mci : media_cookie_instances)
-                    {
-                        LLFloater *floaterp = LLFloaterReg::findInstance(mci.floater_name);
-                        if (floaterp)
-                        {
-                            LLMediaCtrl* media_instance = floaterp->getChild<LLMediaCtrl>(mci.browser_name);
-                            if (media_instance && media_instance->getMediaPlugin())
-                            {
-                                media_instance->getMediaPlugin()->setCookie(cefUrl, cookie_name, cookie_value, cookie_host,
-                                    cookie_path, httponly, secure);
-
-                                media_instance->getMediaPlugin()->storeOpenIDCookie(cefUrl, cookie_name, cookie_value,
-                                    cookie_host, cookie_path, httponly, secure);
-                            }
-                        }
-                    }
 
                     // Embedded-browser equivalent of the legacy per-instance
                     // injectOpenIDCookie() mechanism above: unlike the legacy plugin's one-
@@ -1968,56 +1865,17 @@ void LLViewerMedia::openIDCookieResponse(const std::string& url, const std::stri
 /////////////////////////////////////////////////////////////////////////////////////////
 void LLViewerMedia::proxyWindowOpened(const std::string &target, const std::string &uuid)
 {
-    if(uuid.empty())
-        return;
-
-    for (impl_list::iterator iter = sViewerMediaImplList.begin(); iter != sViewerMediaImplList.end(); iter++)
-    {
-        if((*iter)->mMediaSource && (*iter)->mMediaSource->pluginSupportsMediaBrowser())
-        {
-            (*iter)->mMediaSource->proxyWindowOpened(target, uuid);
-        }
-    }
+    // No-op: this used to tell each loaded legacy plugin instance about a new proxy
+    // (popup) window so it could track its target name. The embedded browser's own
+    // popup routing (see LLEmbeddedBrowser/EmbeddedBrowserMaxUIWindows) doesn't go
+    // through this per-impl broadcast.
 }
 
 /////////////////////////////////////////////////////////////////////////////////////////
 void LLViewerMedia::proxyWindowClosed(const std::string &uuid)
 {
-    if(uuid.empty())
-        return;
-
-    for (impl_list::iterator iter = sViewerMediaImplList.begin(); iter != sViewerMediaImplList.end(); iter++)
-    {
-        if((*iter)->mMediaSource && (*iter)->mMediaSource->pluginSupportsMediaBrowser())
-        {
-            (*iter)->mMediaSource->proxyWindowClosed(uuid);
-        }
-    }
+    // No-op: see proxyWindowOpened()'s comment.
 }
-
-/////////////////////////////////////////////////////////////////////////////////////////
-void LLViewerMedia::createSpareBrowserMediaSource()
-{
-    // If we don't have a spare browser media source, create one.
-    // However, if PluginAttachDebuggerToPlugins is set then don't spawn a spare
-    // SLPlugin process in order to not be confused by an unrelated gdb terminal
-    // popping up at the moment we start a media plugin.
-    if (!mSpareBrowserMediaSource && !gSavedSettings.getBOOL("PluginAttachDebuggerToPlugins"))
-    {
-        // The null owner will keep the browser plugin from fully initializing
-        // (specifically, it keeps LLPluginClassMedia from negotiating a size change,
-        // which keeps MediaPluginWebkit::initBrowserWindow from doing anything until we have some necessary data, like the background color)
-        mSpareBrowserMediaSource = LLViewerMediaImpl::newSourceFromMediaType(HTTP_CONTENT_TEXT_HTML, NULL, 0, 0, 1.0);
-    }
-}
-
-/////////////////////////////////////////////////////////////////////////////////////////
-LLPluginClassMedia* LLViewerMedia::getSpareBrowserMediaSource()
-{
-    LLPluginClassMedia* result = mSpareBrowserMediaSource;
-    mSpareBrowserMediaSource = NULL;
-    return result;
-};
 
 bool LLViewerMedia::hasInWorldMedia()
 {
@@ -2080,7 +1938,6 @@ LLViewerMediaImpl::LLViewerMediaImpl(     const LLUUID& texture_id,
                                           U8 media_auto_scale,
                                           U8 media_loop)
 :
-    mMediaSource( NULL ),
     mMovieImageHasMips(false),
     mMediaWidth(media_width),
     mMediaHeight(media_height),
@@ -2096,7 +1953,7 @@ LLViewerMediaImpl::LLViewerMediaImpl(     const LLUUID& texture_id,
     mInterest(0.0f),
     mUsedInUI(false),
     mHasFocus(false),
-    mPriority(LLPluginClassMedia::PRIORITY_UNLOADED),
+    mPriority(LLMediaPriority::PRIORITY_UNLOADED),
     mNavigateRediscoverType(false),
     mNavigateServerRequest(false),
     mMediaSourceFailed(false),
@@ -2160,10 +2017,10 @@ LLViewerMediaImpl::~LLViewerMediaImpl()
 }
 
 //////////////////////////////////////////////////////////////////////////////////////////
-void LLViewerMediaImpl::emitEvent(LLPluginClassMedia* plugin, LLViewerMediaObserver::EMediaEvent event)
+void LLViewerMediaImpl::emitEvent(LLViewerMediaObserver::EMediaEvent event)
 {
     // Broadcast to observers using the superclass version
-    LLViewerMediaEventEmitter::emitEvent(plugin, event);
+    LLViewerMediaEventEmitter::emitEvent(event);
 
     // If this media is on one or more LLVOVolume objects, tell them about the event as well.
     std::list< LLVOVolume* >::iterator iter = mObjectList.begin() ;
@@ -2171,28 +2028,18 @@ void LLViewerMediaImpl::emitEvent(LLPluginClassMedia* plugin, LLViewerMediaObser
     {
         LLVOVolume *self = *iter;
         ++iter;
-        self->mediaEvent(this, plugin, event);
+        self->mediaEvent(this, event);
     }
 }
 
 //////////////////////////////////////////////////////////////////////////////////////////
 bool LLViewerMediaImpl::initializeMedia(const std::string& mime_type)
 {
-    bool mimeTypeChanged = (mMimeType != mime_type);
-    bool pluginChanged = (LLMIMETypes::implType(mCurrentMimeType) != LLMIMETypes::implType(mime_type));
-
-    if(!mMediaSource || pluginChanged)
-    {
-        // We don't have a plugin at all, or the new mime type is handled by a different plugin than the old mime type.
-        (void)initializePlugin(mime_type);
-    }
-    else if(mimeTypeChanged)
-    {
-        // The same plugin should be able to handle the new media -- just update the stored mime type.
-        mMimeType = mime_type;
-    }
-
-    return (mMediaSource != NULL);
+    // Always false: this is the legacy plugin engine's own entry point
+    // (initializePlugin(), which instantiated a real LLPluginClassMedia) now
+    // removed -- only reachable today via navigateInternal(), itself only
+    // reachable for !mUseEmbeddedBrowser, which the embedded browser never is.
+    return false;
 }
 
 //////////////////////////////////////////////////////////////////////////////////////////
@@ -2331,16 +2178,15 @@ static std::string buildEmbeddedBrowserVolumeUpdateScript(F32 volume)
 
 void LLViewerMediaImpl::createMediaSource()
 {
-    if (mMediaSource || mUseEmbeddedBrowser)
+    if (mUseEmbeddedBrowser)
     {
-        // A media source already exists (either backend) -- some call sites (e.g.
-        // setVisible()) only guard this call with `if(!mMediaSource)`, which is always
-        // true on the embedded-browser backend since mMediaSource is never assigned
-        // there, so this function must be idempotent itself to avoid leaking a tab.
+        // A media source already exists -- some call sites (e.g. setVisible()) call
+        // this unconditionally, so this function must be idempotent itself to avoid
+        // leaking a tab.
         return;
     }
 
-    if(mPriority == LLPluginClassMedia::PRIORITY_UNLOADED)
+    if(mPriority == LLMediaPriority::PRIORITY_UNLOADED)
     {
         // This media shouldn't be created yet.
         return;
@@ -2524,15 +2370,6 @@ void LLViewerMediaImpl::destroyMediaSource()
         mEmbeddedBrowserUnloadPending = false;
         return;
     }
-
-    {
-        LLCoros::LockType lock(mLock); // Delay tear-down while bg thread is updating
-        if(mMediaSource)
-        {
-            mMediaSource->setDeleteOK(true) ;
-            mMediaSource = NULL; // shared pointer
-        }
-    }
 }
 
 //////////////////////////////////////////////////////////////////////////////////////////
@@ -2542,260 +2379,10 @@ void LLViewerMediaImpl::setMediaType(const std::string& media_type)
 }
 
 //////////////////////////////////////////////////////////////////////////////////////////
-/*static*/
-LLPluginClassMedia* LLViewerMediaImpl::newSourceFromMediaType(std::string media_type, LLPluginClassMediaOwner *owner /* may be NULL */, S32 default_width, S32 default_height, F64 zoom_factor, const std::string target, bool clean_browser)
-{
-    if (gNonInteractive)
-    {
-        return NULL;
-    }
-
-    std::string plugin_basename = LLMIMETypes::implType(media_type);
-    LLPluginClassMedia* media_source = NULL;
-
-    // HACK: we always try to keep a spare running webkit plugin around to improve launch times.
-    // If a spare was already created before PluginAttachDebuggerToPlugins was set, don't use it.
-    // Do not use a spare if launching with full viewer control (e.g. Twitter and few others)
-    if ((plugin_basename == "media_plugin_cef") &&
-        !gSavedSettings.getBOOL("PluginAttachDebuggerToPlugins") && !clean_browser)
-    {
-        media_source = LLViewerMedia::getInstance()->getSpareBrowserMediaSource();
-        if(media_source)
-        {
-            media_source->setOwner(owner);
-            media_source->setTarget(target);
-            media_source->setSize(default_width, default_height);
-            media_source->setZoomFactor(zoom_factor);
-
-            return media_source;
-        }
-    }
-    if(plugin_basename.empty())
-    {
-        LL_WARNS_ONCE("Media") << "Couldn't find plugin for media type " << media_type << LL_ENDL;
-    }
-    else
-    {
-#if LL_LINUX
-        if(plugin_basename == "media_plugin_gstreamer10" && gSavedSettings.getBOOL("MediaPluginForceVLC"))
-        {
-            plugin_basename = "media_plugin_libvlc";
-        }
-#endif
-
-        std::string launcher_name = gDirUtilp->getLLPluginLauncher();
-        std::string plugin_name = gDirUtilp->getLLPluginFilename(plugin_basename);
-
-        std::string user_data_path_cache = gDirUtilp->getCacheDir(false);
-        user_data_path_cache += gDirUtilp->getDirDelimiter();
-
-        // See if the plugin executable exists
-        if (!LLFile::isfile(launcher_name))
-        {
-            LL_WARNS_ONCE("Media") << "Couldn't find launcher at " << launcher_name << LL_ENDL;
-        }
-        else if (!LLFile::isfile(plugin_name))
-        {
-            LL_WARNS_ONCE("Media") << "Couldn't find plugin at " << plugin_name << LL_ENDL;
-        }
-        else
-        {
-            media_source = new LLPluginClassMedia(owner);
-            media_source->setSize(default_width, default_height);
-            std::string user_data_path_cef_log = gDirUtilp->getExpandedFilename(LL_PATH_LOGS, "cef.log");
-            media_source->setUserDataPath(user_data_path_cache, gDirUtilp->getUserName(), user_data_path_cef_log);
-            media_source->setLanguageCode(LLUI::getLanguage());
-            media_source->setZoomFactor(zoom_factor);
-
-            // collect 'cookies enabled' setting from prefs and send to embedded browser
-            bool cookies_enabled = gSavedSettings.getBOOL( "CookiesEnabled" );
-            media_source->cookies_enabled( cookies_enabled || clean_browser);
-
-            // collect 'javascript enabled' setting from prefs and send to embedded browser
-            bool javascript_enabled = gSavedSettings.getBOOL("BrowserJavascriptEnabled");
-            media_source->setJavascriptEnabled(javascript_enabled || clean_browser);
-
-            media_source->setWebSecurityDisabled(clean_browser);
-
-            // collect setting indicates if local file access from file URLs is allowed from prefs and send to embedded browser
-            bool file_access_from_file_urls = gSavedSettings.getBOOL("BrowserFileAccessFromFileUrls");
-            media_source->setFileAccessFromFileUrlsEnabled(file_access_from_file_urls || clean_browser);
-
-            // As of SL-15559 PDF files do not load in CEF v91 we enable plugins
-            // but explicitly disable Flash (PDF support in CEF is now treated as a plugin)
-            media_source->setPluginsEnabled(true);
-
-            bool media_plugin_debugging_enabled = gSavedSettings.getBOOL("MediaPluginDebugging");
-            media_source->enableMediaPluginDebugging( media_plugin_debugging_enabled  || clean_browser);
-
-#if LL_LINUX
-            bool media_plugin_pipewire_volume_catcher = gSavedSettings.getBOOL("MediaPluginPipeWireVolumeCatcher");
-            media_source->enablePipeWireVolumeCatcher( media_plugin_pipewire_volume_catcher );
-#endif
-
-            // need to set agent string here before instance created
-            media_source->setBrowserUserAgent(LLViewerMedia::getInstance()->getCurrentUserAgent());
-
-            // configure and pass proxy setup based on debug settings that are
-            // configured by UI in prefs -> setup
-            media_source->proxy_setup(gSavedSettings.getBOOL("BrowserProxyEnabled"), gSavedSettings.getString("BrowserProxyAddress"), gSavedSettings.getS32("BrowserProxyPort"));
-
-            media_source->setTarget(target);
-
-            const std::string plugin_dir = gDirUtilp->getLLPluginDir();
-            if (media_source->init(launcher_name, plugin_dir, plugin_name, gSavedSettings.getBOOL("PluginAttachDebuggerToPlugins")))
-            {
-                return media_source;
-            }
-            else
-            {
-                LL_WARNS("Media") << "Failed to init plugin.  Destroying." << LL_ENDL;
-                delete media_source;
-            }
-        }
-    }
-    LL_WARNS_ONCE("Plugin") << "plugin initialization failed for mime type: " << media_type << LL_ENDL;
-
-    if(gAgent.isInitialized())
-    {
-        if (std::find(sMimeTypesFailed.begin(), sMimeTypesFailed.end(), media_type) == sMimeTypesFailed.end())
-        {
-            LLSD args;
-            args["MIME_TYPE"] = media_type;
-            LLNotificationsUtil::add("NoPlugin", args);
-            sMimeTypesFailed.push_back(media_type);
-        }
-    }
-    return NULL;
-}
-
-//////////////////////////////////////////////////////////////////////////////////////////
-bool LLViewerMediaImpl::initializePlugin(const std::string& media_type)
-{
-    // Allows a suspended initialization to detect whether a newer one has superseded it.
-    const U32 init_generation = ++mPluginInitGeneration;
-
-    if(mMediaSource)
-    {
-        // Save the previous media source's last set size before destroying it.
-        mMediaWidth = mMediaSource->getSetWidth();
-        mMediaHeight = mMediaSource->getSetHeight();
-        mZoomFactor = mMediaSource->getZoomFactor();
-    }
-
-    // Always delete the old media impl first.
-    destroyMediaSource();
-
-    // and unconditionally set the mime type
-    mMimeType = media_type;
-
-    if(mPriority == LLPluginClassMedia::PRIORITY_UNLOADED)
-    {
-        // This impl should not be loaded at this time.
-        LL_DEBUGS("PluginPriority") << this << "Not loading (PRIORITY_UNLOADED)" << LL_ENDL;
-
-        return false;
-    }
-
-    // If we got here, we want to ignore previous init failures.
-    mMediaSourceFailed = false;
-
-    // Save the MIME type that really caused the plugin to load
-    mCurrentMimeType = mMimeType;
-
-    LLPluginClassMedia* media_source = newSourceFromMediaType(mMimeType, this, mMediaWidth, mMediaHeight, mZoomFactor, mTarget, mCleanBrowser);
-
-    // Plugin creation can yield while acquiring the plugin-process mutex. Another
-    // initializePlugin() call may then install a newer source; discard this stale
-    // source rather than replacing and deleting the newer one.
-    if (init_generation != mPluginInitGeneration)
-    {
-        LL_WARNS("Media") << "Plugin initialization superseded by a newer one, discarding plugin for mime type " << media_type << LL_ENDL;
-        delete media_source;
-        return (mMediaSource != nullptr);
-    }
-
-    if (media_source)
-    {
-        media_source->injectOpenIDCookie();
-        media_source->setDisableTimeout(gSavedSettings.getBOOL("DebugPluginDisableTimeout"));
-        media_source->setLoop(mMediaLoop);
-        media_source->setAutoScale(mMediaAutoScale);
-        media_source->setBrowserUserAgent(LLViewerMedia::getInstance()->getCurrentUserAgent());
-        media_source->focus(mHasFocus);
-        media_source->setBackgroundColor(mBackgroundColor);
-
-        if(gSavedSettings.getBOOL("BrowserIgnoreSSLCertErrors"))
-        {
-            media_source->ignore_ssl_cert_errors(true);
-        }
-
-        // the correct way to deal with certs it to load ours from ca-bundle.crt and append them to the ones
-        // Qt/WebKit loads from your system location.
-        std::string ca_path = gDirUtilp->getCAFile();
-        media_source->addCertificateFilePath( ca_path );
-
-        if(mClearCache)
-        {
-            mClearCache = false;
-            media_source->clear_cache();
-        }
-
-        mMediaSource.reset(media_source);
-        mMediaSource->setDeleteOK(false) ;
-        updateVolume();
-
-        return true;
-    }
-
-    // Make sure the timer doesn't try re-initing this plugin repeatedly until something else changes.
-    mMediaSourceFailed = true;
-
-    return false;
-}
-
-//////////////////////////////////////////////////////////////////////////////////////////
 void LLViewerMediaImpl::loadURI()
 {
-    if(mMediaSource)
-    {
-        // trim whitespace from front and back of URL - fixes EXT-5363
-        LLStringUtil::trim( mMediaURL );
-
-        // URI often comes unescaped
-        std::string uri = LLURI::escapePathAndData(mMediaURL);
-        {
-            // Do not log the query parts
-            LLURI u(uri);
-            std::string sanitized_uri = (u.query().empty() ? uri : u.scheme() + "://" + u.authority() + u.path());
-            LL_INFOS() << "Asking media source to load URI: " << sanitized_uri << LL_ENDL;
-        }
-
-        mMediaSource->loadURI( uri );
-
-        // A non-zero mPreviousMediaTime means that either this media was previously unloaded by the priority code while playing/paused,
-        // or a seek happened before the media loaded.  In either case, seek to the saved time.
-        if(mPreviousMediaTime != 0.0f)
-        {
-            seek((F32)mPreviousMediaTime);
-        }
-
-        if(mPreviousMediaState == MEDIA_PLAYING)
-        {
-            // This media was playing before this instance was unloaded.
-            start();
-        }
-        else if(mPreviousMediaState == MEDIA_PAUSED)
-        {
-            // This media was paused before this instance was unloaded.
-            pause();
-        }
-        else
-        {
-            // No relevant previous media play state -- if we're loading the URL, we want to start playing.
-            start();
-        }
-    }
+    // No-op: the embedded browser is navigated directly via navigateTo()/navigateInternal()
+    // (see LLEmbeddedBrowser::navigate()), not through this legacy-plugin entry point.
 }
 
 //////////////////////////////////////////////////////////////////////////////////////////
@@ -2804,10 +2391,6 @@ void LLViewerMediaImpl::executeJavaScript(const std::string& code)
     if (mUseEmbeddedBrowser)
     {
         LLEmbeddedBrowser::getInstance()->executeJavaScript(mEmbeddedBrowserId, code);
-    }
-    else if (mMediaSource)
-    {
-        mMediaSource->executeJavaScript(code);
     }
 }
 
@@ -2824,10 +2407,6 @@ void LLViewerMediaImpl::setSize(int width, int height)
             // buffer limit or halved -- see getEmbeddedBrowserSize().
             applyEmbeddedBrowserSize();
         }
-    }
-    else if(mMediaSource)
-    {
-        mMediaSource->setSize(width, height);
     }
 }
 
@@ -2890,12 +2469,12 @@ void LLViewerMediaImpl::updateEmbeddedBrowserHalfSize(bool in_world)
     // anything. UI and parcel media are never halved.
     static LLCachedControl<bool> half_size_enabled(gSavedSettings, "EmbeddedBrowserHalfSizeLowPriority", true);
     bool half_size = mEmbeddedBrowserHalfSize;
-    if (!half_size_enabled() || !in_world || mHasFocus || mPriority >= LLPluginClassMedia::PRIORITY_NORMAL)
+    if (!half_size_enabled() || !in_world || mHasFocus || mPriority >= LLMediaPriority::PRIORITY_NORMAL)
     {
         mEmbeddedBrowserLowPrioritySince = -1.0;
         half_size = false;
     }
-    else if ((mPriority == LLPluginClassMedia::PRIORITY_LOW || mPriority == LLPluginClassMedia::PRIORITY_SLIDESHOW)
+    else if ((mPriority == LLMediaPriority::PRIORITY_LOW || mPriority == LLMediaPriority::PRIORITY_SLIDESHOW)
              && gFocusMgr.getAppHasFocus())
     {
         const F64 now = LLFrameTimer::getElapsedSeconds();
@@ -2948,22 +2527,6 @@ void LLViewerMediaImpl::play()
         LLEmbeddedBrowser::getInstance()->play(mEmbeddedBrowserId);
         return;
     }
-
-    // If the media source isn't there, try to initialize it and load an URL.
-    if(mMediaSource == NULL)
-    {
-        if(!initializeMedia(mMimeType))
-        {
-            // This may be the case where the plugin's priority is PRIORITY_UNLOADED
-            return;
-        }
-
-        // Only do this if the media source was just loaded.
-        loadURI();
-    }
-
-    // always start the media
-    start();
 }
 
 //////////////////////////////////////////////////////////////////////////////////////////
@@ -2973,12 +2536,6 @@ void LLViewerMediaImpl::stop()
     {
         LLEmbeddedBrowser::getInstance()->stop(mEmbeddedBrowserId);
         return;
-    }
-
-    if(mMediaSource)
-    {
-        mMediaSource->stop();
-        // destroyMediaSource();
     }
 }
 
@@ -2991,75 +2548,30 @@ void LLViewerMediaImpl::pause()
         return;
     }
 
-    if(mMediaSource)
-    {
-        mMediaSource->pause();
-    }
-    else
-    {
-        mPreviousMediaState = MEDIA_PAUSED;
-    }
+    mPreviousMediaState = MEDIA_PAUSED;
 }
 
 //////////////////////////////////////////////////////////////////////////////////////////
 void LLViewerMediaImpl::start()
 {
-    if(mMediaSource)
-    {
-        mMediaSource->start();
-    }
-    else
-    {
-        mPreviousMediaState = MEDIA_PLAYING;
-    }
+    mPreviousMediaState = MEDIA_PLAYING;
 }
 
 //////////////////////////////////////////////////////////////////////////////////////////
 void LLViewerMediaImpl::seek(F32 time)
 {
-    if(mMediaSource)
-    {
-        mMediaSource->seek(time);
-    }
-    else
-    {
-        // Save the seek time to be set when the media is loaded.
-        mPreviousMediaTime = time;
-    }
+    // Save the seek time to be set when the media is loaded.
+    mPreviousMediaTime = time;
 }
 
 //////////////////////////////////////////////////////////////////////////////////////////
 void LLViewerMediaImpl::skipBack(F32 step_scale)
 {
-    if(mMediaSource)
-    {
-        if(mMediaSource->pluginSupportsMediaTime())
-        {
-            F64 back_step = mMediaSource->getCurrentTime() - (mMediaSource->getDuration()*step_scale);
-            if(back_step < 0.0)
-            {
-                back_step = 0.0;
-            }
-            mMediaSource->seek((F32)back_step);
-        }
-    }
 }
 
 //////////////////////////////////////////////////////////////////////////////////////////
 void LLViewerMediaImpl::skipForward(F32 step_scale)
 {
-    if(mMediaSource)
-    {
-        if(mMediaSource->pluginSupportsMediaTime())
-        {
-            F64 forward_step = mMediaSource->getCurrentTime() + (mMediaSource->getDuration()*step_scale);
-            if(forward_step > mMediaSource->getDuration())
-            {
-                forward_step = mMediaSource->getDuration();
-            }
-            mMediaSource->seek((F32)forward_step);
-        }
-    }
 }
 
 //////////////////////////////////////////////////////////////////////////////////////////
@@ -3087,7 +2599,7 @@ void LLViewerMediaImpl::setMute(bool mute)
 void LLViewerMediaImpl::updateVolume()
 {
     LL_RECORD_BLOCK_TIME(FTM_MEDIA_UPDATE_VOLUME);
-    if(mMediaSource || mUseEmbeddedBrowser)
+    if(mUseEmbeddedBrowser)
     {
         // This media's own level -- its requested volume, distance rolloff and the
         // only-audible-texture override -- before any global media volume is applied.
@@ -3128,11 +2640,6 @@ void LLViewerMediaImpl::updateVolume()
         // always scale the volume by the global media volume
         F32 volume = local_volume * LLViewerMedia::getInstance()->getVolume();
 
-        if (mMediaSource)
-        {
-            mMediaSource->setVolume(volume);
-        }
-        else if (mUseEmbeddedBrowser)
         {
             // Always kept current, captured or not: it's what the producer plays at whenever
             // it plays this tab's audio itself -- before this tab's claim on the audio
@@ -3299,18 +2806,6 @@ void LLViewerMediaImpl::focus(bool focus)
     {
         LLEmbeddedBrowser::getInstance()->setFocus(mEmbeddedBrowserId, focus);
     }
-    else if (mMediaSource)
-    {
-        // call focus just for the hell of it, even though this apopears to be a nop
-        mMediaSource->focus(focus);
-        if (focus)
-        {
-            // spoof a mouse click to *actually* pass focus
-            // Don't do this anymore -- it actually clicks through now.
-//          mMediaSource->mouseEvent(LLPluginClassMedia::MOUSE_EVENT_DOWN, 1, 1, 0);
-//          mMediaSource->mouseEvent(LLPluginClassMedia::MOUSE_EVENT_UP, 1, 1, 0);
-        }
-    }
 }
 
 //////////////////////////////////////////////////////////////////////////////////////////
@@ -3333,14 +2828,7 @@ std::string LLViewerMediaImpl::getCurrentMediaURL()
 //////////////////////////////////////////////////////////////////////////////////////////
 void LLViewerMediaImpl::clearCache()
 {
-    if(mMediaSource)
-    {
-        mMediaSource->clear_cache();
-    }
-    else
-    {
-        mClearCache = true;
-    }
+    mClearCache = true;
 }
 
 
@@ -3368,10 +2856,6 @@ void LLViewerMediaImpl::setPageZoomFactor( double factor )
         LL_INFOS("EmbeddedZoom") << "impl=" << this << " setPageZoomFactor factor=" << factor
             << " clamped=" << zoom << LL_ENDL;
         LLEmbeddedBrowser::getInstance()->setPageZoom(mEmbeddedBrowserId, (float)zoom);
-    }
-    else if (mMediaSource)
-    {
-        mMediaSource->set_page_zoom_factor( factor );
     }
 }
 
@@ -3408,10 +2892,6 @@ void LLViewerMediaImpl::mouseDown(S32 x, S32 y, MASK mask, S32 button)
         // Reassert unconditionally on every down, matching legacy exactly.
         LLEmbeddedBrowser::getInstance()->setFocus(mEmbeddedBrowserId, true);
     }
-    else if (mMediaSource)
-    {
-        mMediaSource->mouseEvent(LLPluginClassMedia::MOUSE_EVENT_DOWN, button, x, y, mask);
-    }
 }
 
 //////////////////////////////////////////////////////////////////////////////////////////
@@ -3427,10 +2907,6 @@ void LLViewerMediaImpl::mouseUp(S32 x, S32 y, MASK mask, S32 button)
         const unsigned char click_count = mPendingDoubleClickUp ? 2 : 1;
         mPendingDoubleClickUp = false;
         LLEmbeddedBrowser::getInstance()->mouseButton(mEmbeddedBrowserId, x, y, (unsigned char)button, false, click_count);
-    }
-    else if (mMediaSource)
-    {
-        mMediaSource->mouseEvent(LLPluginClassMedia::MOUSE_EVENT_UP, button, x, y, mask);
     }
 }
 
@@ -3463,10 +2939,6 @@ void LLViewerMediaImpl::mouseMove(S32 x, S32 y, MASK mask)
     {
         LLEmbeddedBrowser::getInstance()->mouseMove(mEmbeddedBrowserId, x, y);
     }
-    else if (mMediaSource)
-    {
-        mMediaSource->mouseEvent(LLPluginClassMedia::MOUSE_EVENT_MOVE, 0, x, y, mask);
-    }
 }
 
 //////////////////////////////////////////////////////////////////////////////////////////
@@ -3493,21 +2965,13 @@ void LLViewerMediaImpl::scaleTextureCoords(const LLVector2& texture_coords, S32 
         LLEmbeddedBrowser* browser = LLEmbeddedBrowser::getInstance();
         *x = ll_round(texture_x * browser->getWidth(mEmbeddedBrowserId));
         *y = ll_round((1.0f - texture_y) * browser->getHeight(mEmbeddedBrowserId));
-        return;
     }
-
-    // scale x and y to texel units.
-    *x = ll_round(texture_x * mMediaSource->getTextureWidth());
-    *y = ll_round((1.0f - texture_y) * mMediaSource->getTextureHeight());
-
-    // Adjust for the difference between the actual texture height and the amount of the texture in use.
-    *y -= (mMediaSource->getTextureHeight() - mMediaSource->getHeight());
 }
 
 //////////////////////////////////////////////////////////////////////////////////////////
 void LLViewerMediaImpl::mouseDown(const LLVector2& texture_coords, MASK mask, S32 button)
 {
-    if(mMediaSource || mUseEmbeddedBrowser)
+    if (mUseEmbeddedBrowser)
     {
         S32 x, y;
         scaleTextureCoords(texture_coords, &x, &y);
@@ -3518,7 +2982,7 @@ void LLViewerMediaImpl::mouseDown(const LLVector2& texture_coords, MASK mask, S3
 
 void LLViewerMediaImpl::mouseUp(const LLVector2& texture_coords, MASK mask, S32 button)
 {
-    if(mMediaSource || mUseEmbeddedBrowser)
+    if (mUseEmbeddedBrowser)
     {
         S32 x, y;
         scaleTextureCoords(texture_coords, &x, &y);
@@ -3529,7 +2993,7 @@ void LLViewerMediaImpl::mouseUp(const LLVector2& texture_coords, MASK mask, S32 
 
 void LLViewerMediaImpl::mouseMove(const LLVector2& texture_coords, MASK mask)
 {
-    if(mMediaSource || mUseEmbeddedBrowser)
+    if (mUseEmbeddedBrowser)
     {
         S32 x, y;
         scaleTextureCoords(texture_coords, &x, &y);
@@ -3540,7 +3004,7 @@ void LLViewerMediaImpl::mouseMove(const LLVector2& texture_coords, MASK mask)
 
 void LLViewerMediaImpl::mouseDoubleClick(const LLVector2& texture_coords, MASK mask)
 {
-    if (mMediaSource || mUseEmbeddedBrowser)
+    if (mUseEmbeddedBrowser)
     {
         S32 x, y;
         scaleTextureCoords(texture_coords, &x, &y);
@@ -3567,16 +3031,12 @@ void LLViewerMediaImpl::mouseDoubleClick(S32 x, S32 y, MASK mask, S32 button)
         mPendingDoubleClickUp = true;
         LLEmbeddedBrowser::getInstance()->mouseButton(mEmbeddedBrowserId, x, y, (unsigned char)button, true, 2);
     }
-    else if (mMediaSource)
-    {
-        mMediaSource->mouseEvent(LLPluginClassMedia::MOUSE_EVENT_DOUBLE_CLICK, button, x, y, mask);
-    }
 }
 
 //////////////////////////////////////////////////////////////////////////////////////////
 void LLViewerMediaImpl::scrollWheel(const LLVector2& texture_coords, S32 scroll_x, S32 scroll_y, MASK mask)
 {
-    if (mMediaSource || mUseEmbeddedBrowser)
+    if (mUseEmbeddedBrowser)
     {
         S32 x, y;
         scaleTextureCoords(texture_coords, &x, &y);
@@ -3606,10 +3066,6 @@ void LLViewerMediaImpl::scrollWheel(S32 x, S32 y, S32 scroll_x, S32 scroll_y, MA
         static const S32 kCefWheelDeltaPerNotch = 120; // named to avoid colliding with WinUser.h's own WHEEL_DELTA macro
         LLEmbeddedBrowser::getInstance()->scrollWheel(mEmbeddedBrowserId, x, y, -scroll_y * kCefWheelDeltaPerNotch);
     }
-    else if (mMediaSource)
-    {
-        mMediaSource->scrollEvent(x, y, scroll_x, scroll_y, mask);
-    }
 }
 
 //////////////////////////////////////////////////////////////////////////////////////////
@@ -3624,10 +3080,6 @@ void LLViewerMediaImpl::onMouseCaptureLost()
         const unsigned char click_count = mPendingDoubleClickUp ? 2 : 1;
         mPendingDoubleClickUp = false;
         LLEmbeddedBrowser::getInstance()->mouseButton(mEmbeddedBrowserId, mLastMouseX, mLastMouseY, 0, false, click_count);
-    }
-    else if (mMediaSource)
-    {
-        mMediaSource->mouseEvent(LLPluginClassMedia::MOUSE_EVENT_UP, 0, mLastMouseX, mLastMouseY, 0);
     }
 }
 
@@ -3647,78 +3099,6 @@ bool LLViewerMediaImpl::handleMouseUp(S32 x, S32 y, MASK mask)
 }
 
 //////////////////////////////////////////////////////////////////////////////////////////
-void LLViewerMediaImpl::updateJavascriptObject()
-{
-    static LLFrameTimer timer ;
-
-    if ( mMediaSource )
-    {
-        // flag to expose this information to internal browser or not.
-        bool enable = gSavedSettings.getBOOL("BrowserEnableJSObject");
-
-        if(!enable)
-        {
-            return ; //no need to go further.
-        }
-
-        if(timer.getElapsedTimeF32() < 1.0f)
-        {
-            return ; //do not update more than once per second.
-        }
-        timer.reset() ;
-
-        mMediaSource->jsEnableObject( enable );
-
-        // these values are only menaingful after login so don't set them before
-        bool logged_in = LLLoginInstance::getInstance()->authSuccess();
-        if ( logged_in )
-        {
-            // current location within a region
-            LLVector3 agent_pos = gAgent.getPositionAgent();
-            double x = agent_pos.mV[ VX ];
-            double y = agent_pos.mV[ VY ];
-            double z = agent_pos.mV[ VZ ];
-            mMediaSource->jsAgentLocationEvent( x, y, z );
-
-            // current location within the grid
-            LLVector3d agent_pos_global = gAgent.getLastPositionGlobal();
-            double global_x = agent_pos_global.mdV[ VX ];
-            double global_y = agent_pos_global.mdV[ VY ];
-            double global_z = agent_pos_global.mdV[ VZ ];
-            mMediaSource->jsAgentGlobalLocationEvent( global_x, global_y, global_z );
-
-            // current agent orientation
-            double rotation = atan2( gAgent.getAtAxis().mV[VX], gAgent.getAtAxis().mV[VY] );
-            double angle = rotation * RAD_TO_DEG;
-            if ( angle < 0.0f ) angle = 360.0f + angle; // TODO: has to be a better way to get orientation!
-            mMediaSource->jsAgentOrientationEvent( angle );
-
-            // current region agent is in
-            std::string region_name("");
-            LLViewerRegion* region = gAgent.getRegion();
-            if ( region )
-            {
-                region_name = region->getName();
-            };
-            mMediaSource->jsAgentRegionEvent( region_name );
-        }
-
-        // language code the viewer is set to
-        mMediaSource->jsAgentLanguageEvent( LLUI::getLanguage() );
-
-        // maturity setting the agent has selected
-        if ( gAgent.prefersAdult() )
-            mMediaSource->jsAgentMaturityEvent( "GMA" );    // Adult means see adult, mature and general content
-        else
-        if ( gAgent.prefersMature() )
-            mMediaSource->jsAgentMaturityEvent( "GM" ); // Mature means see mature and general content
-        else
-        if ( gAgent.prefersPG() )
-            mMediaSource->jsAgentMaturityEvent( "G" );  // PG means only see General content
-    }
-}
-
-//////////////////////////////////////////////////////////////////////////////////////////
 const std::string& LLViewerMediaImpl::getName() const
 {
     // Mirrors getMediaName()'s own embedded-browser handling -- this is a separate,
@@ -3731,11 +3111,6 @@ const std::string& LLViewerMediaImpl::getName() const
         return mEmbeddedBrowserTitle;
     }
 
-    if (mMediaSource)
-    {
-        return mMediaSource->getMediaName();
-    }
-
     return LLStringUtil::null;
 };
 
@@ -3743,11 +3118,7 @@ const std::string& LLViewerMediaImpl::getName() const
 void LLViewerMediaImpl::navigateBack()
 {
     mLastUserNavigateTime = LLFrameTimer::getElapsedSeconds(); // see isUserInitiatedNavigation()
-    if (mMediaSource)
-    {
-        mMediaSource->browse_back();
-    }
-    else if (mUseEmbeddedBrowser)
+    if (mUseEmbeddedBrowser)
     {
         LLEmbeddedBrowser::getInstance()->goBack(mEmbeddedBrowserId);
     }
@@ -3757,11 +3128,7 @@ void LLViewerMediaImpl::navigateBack()
 void LLViewerMediaImpl::navigateForward()
 {
     mLastUserNavigateTime = LLFrameTimer::getElapsedSeconds(); // see isUserInitiatedNavigation()
-    if (mMediaSource)
-    {
-        mMediaSource->browse_forward();
-    }
-    else if (mUseEmbeddedBrowser)
+    if (mUseEmbeddedBrowser)
     {
         LLEmbeddedBrowser::getInstance()->goForward(mEmbeddedBrowserId);
     }
@@ -3771,13 +3138,7 @@ void LLViewerMediaImpl::navigateForward()
 void LLViewerMediaImpl::navigateReload()
 {
     mLastUserNavigateTime = LLFrameTimer::getElapsedSeconds(); // see isUserInitiatedNavigation()
-    if (mMediaSource)
-    {
-        // ignore_cache = true: a hard refresh, matching what every reload call site in the
-        // Viewer actually wants (the "Reload" button, not a plain re-navigate).
-        mMediaSource->browse_reload(true);
-    }
-    else if (mUseEmbeddedBrowser)
+    if (mUseEmbeddedBrowser)
     {
         LLEmbeddedBrowser::getInstance()->reload(mEmbeddedBrowserId, true);
     }
@@ -3877,7 +3238,7 @@ void LLViewerMediaImpl::navigateTo(const std::string& url, const std::string& mi
     // An explicit navigate resets the "failed" flag.
     mMediaSourceFailed = false;
 
-    if(mPriority == LLPluginClassMedia::PRIORITY_UNLOADED)
+    if(mPriority == LLMediaPriority::PRIORITY_UNLOADED)
     {
         // Helpful to have media urls in log file. Shouldn't be spammy.
         {
@@ -3893,7 +3254,7 @@ void LLViewerMediaImpl::navigateTo(const std::string& url, const std::string& mi
         return;
     }
 
-    if (!mMediaSource && !mUseEmbeddedBrowser)
+    if (!mUseEmbeddedBrowser)
     {
         // First load trigger for this impl (e.g. a UI-driven LLMediaCtrl calling
         // navigateTo() directly, ahead of the priority-driven idle pass that normally
@@ -3981,21 +3342,6 @@ void LLViewerMediaImpl::navigateInternal(bool should_log)
     else
     {
         setNavState(MEDIANAVSTATE_NONE);
-    }
-
-    // If the caller has specified a non-empty MIME type, look that up in our MIME types list.
-    // If we have a plugin for that MIME type, use that instead of attempting auto-discovery.
-    // This helps in supporting legacy media content where the server the media resides on returns a bogus MIME type
-    // but the parcel owner has correctly set the MIME type in the parcel media settings.
-
-    if(!mMimeType.empty() && (mMimeType != LLMIMETypes::getDefaultMimeType()))
-    {
-        std::string plugin_basename = LLMIMETypes::implType(mMimeType);
-        if(!plugin_basename.empty())
-        {
-            // We have a plugin for this mime type
-            mNavigateRediscoverType = false;
-        }
     }
 
     if(mNavigateRediscoverType)
@@ -4125,11 +3471,7 @@ void LLViewerMediaImpl::mimeDiscoveryCoro(std::string url)
 //////////////////////////////////////////////////////////////////////////////////////////
 void LLViewerMediaImpl::navigateStop()
 {
-    if(mMediaSource)
-    {
-        mMediaSource->browse_stop();
-    }
-    else if (mUseEmbeddedBrowser)
+    if (mUseEmbeddedBrowser)
     {
         LLEmbeddedBrowser::getInstance()->stopLoad(mEmbeddedBrowserId);
     }
@@ -4141,7 +3483,7 @@ bool LLViewerMediaImpl::handleKeyHere(KEY key, MASK mask)
     bool result = false;
     mLastUserInputTime = LLFrameTimer::getElapsedSeconds(); // see isUserInitiatedNavigation()
 
-    if (mMediaSource || mUseEmbeddedBrowser)
+    if (mUseEmbeddedBrowser)
     {
         // Previously swallowed every Ctrl+key combo here (other than
         // Left/Right/Home/End) without forwarding it, on the theory that
@@ -4160,44 +3502,37 @@ bool LLViewerMediaImpl::handleKeyHere(KEY key, MASK mask)
         // a-field, etc.) from ever reaching the browser, for embedded-
         // browser media and the legacy plugin alike.
         LLSD native_key_data = gViewerWindow->getWindow()->getNativeKeyData();
-        if (mUseEmbeddedBrowser)
+        // Absent on a platform with no embedded-browser keyboard translator
+        // yet (Windows, macOS, and Linux/SDL all have one now) -- see
+        // LLWindow::getNativeKeyData()'s own comment. Skip rather than send
+        // zeroed/garbage data.
+        if (native_key_data.has("cef_windows_key_code"))
         {
-            // Absent on a platform with no embedded-browser keyboard translator
-            // yet (Windows, macOS, and Linux/SDL all have one now) -- see
-            // LLWindow::getNativeKeyData()'s own comment. Skip rather than send
-            // zeroed/garbage data.
-            if (native_key_data.has("cef_windows_key_code"))
-            {
-                LLEmbeddedBrowser::getInstance()->keyEvent(mEmbeddedBrowserId,
-                    LLEmbeddedBrowserKeyEventType::RawKeyDown,
-                    ll_U32_from_sd(native_key_data["cef_modifiers"]),
-                    (int)ll_U32_from_sd(native_key_data["cef_windows_key_code"]),
-                    (int)ll_U32_from_sd(native_key_data["cef_native_key_code"]),
-                    ll_U32_from_sd(native_key_data["cef_character"]),
-                    ll_U32_from_sd(native_key_data["cef_unmodified_character"]),
-                    native_key_data["cef_is_system_key"].asBoolean());
-                result = true;
-            }
-
-            // Select All needs its own explicit call (see selectAll() and
-            // kSelectAll's own comment in cefshm_protocol.h) -- confirmed via
-            // live testing that the RawKeyDown forward just above, while it
-            // does reach CEF correctly, does not by itself trigger Blink's
-            // internal select-all in this windowless/OSR embedding (unlike a
-            // normal windowed Chrome browser). The legacy CEF plugin handled
-            // this the same way: its own key handler called Dullahan's
-            // editSelectAll() explicitly rather than relying on the raw key
-            // event alone. Ctrl (mapped from Cmd on Mac) with no other
-            // modifier, matching the "A" accelerator's own binding in
-            // menu_edit.xml/SecondLife.xib.
-            if (key == 'A' && mask == MASK_CONTROL)
-            {
-                selectAll();
-            }
+            LLEmbeddedBrowser::getInstance()->keyEvent(mEmbeddedBrowserId,
+                LLEmbeddedBrowserKeyEventType::RawKeyDown,
+                ll_U32_from_sd(native_key_data["cef_modifiers"]),
+                (int)ll_U32_from_sd(native_key_data["cef_windows_key_code"]),
+                (int)ll_U32_from_sd(native_key_data["cef_native_key_code"]),
+                ll_U32_from_sd(native_key_data["cef_character"]),
+                ll_U32_from_sd(native_key_data["cef_unmodified_character"]),
+                native_key_data["cef_is_system_key"].asBoolean());
+            result = true;
         }
-        else
+
+        // Select All needs its own explicit call (see selectAll() and
+        // kSelectAll's own comment in cefshm_protocol.h) -- confirmed via
+        // live testing that the RawKeyDown forward just above, while it
+        // does reach CEF correctly, does not by itself trigger Blink's
+        // internal select-all in this windowless/OSR embedding (unlike a
+        // normal windowed Chrome browser). The legacy CEF plugin handled
+        // this the same way: its own key handler called Dullahan's
+        // editSelectAll() explicitly rather than relying on the raw key
+        // event alone. Ctrl (mapped from Cmd on Mac) with no other
+        // modifier, matching the "A" accelerator's own binding in
+        // menu_edit.xml/SecondLife.xib.
+        if (key == 'A' && mask == MASK_CONTROL)
         {
-            result = mMediaSource->keyEvent(LLPluginClassMedia::KEY_EVENT_DOWN, key, mask, native_key_data);
+            selectAll();
         }
     }
 
@@ -4209,31 +3544,24 @@ bool LLViewerMediaImpl::handleKeyUpHere(KEY key, MASK mask)
 {
     bool result = false;
 
-    if (mMediaSource || mUseEmbeddedBrowser)
+    if (mUseEmbeddedBrowser)
     {
         // See handleKeyHere()'s own comment -- the menu-accelerator system
         // already had first crack at any Ctrl/Alt combo, upstream in
         // LLViewerWindow::handleKey(), before this function is ever called.
         LLSD native_key_data = gViewerWindow->getWindow()->getNativeKeyData();
-        if (mUseEmbeddedBrowser)
+        // See handleKeyHere()'s own comment on why this key is checked first.
+        if (native_key_data.has("cef_windows_key_code"))
         {
-            // See handleKeyHere()'s own comment on why this key is checked first.
-            if (native_key_data.has("cef_windows_key_code"))
-            {
-                LLEmbeddedBrowser::getInstance()->keyEvent(mEmbeddedBrowserId,
-                    LLEmbeddedBrowserKeyEventType::KeyUp,
-                    ll_U32_from_sd(native_key_data["cef_modifiers"]),
-                    (int)ll_U32_from_sd(native_key_data["cef_windows_key_code"]),
-                    (int)ll_U32_from_sd(native_key_data["cef_native_key_code"]),
-                    ll_U32_from_sd(native_key_data["cef_character"]),
-                    ll_U32_from_sd(native_key_data["cef_unmodified_character"]),
-                    native_key_data["cef_is_system_key"].asBoolean());
-                result = true;
-            }
-        }
-        else
-        {
-            result = mMediaSource->keyEvent(LLPluginClassMedia::KEY_EVENT_UP, key, mask, native_key_data);
+            LLEmbeddedBrowser::getInstance()->keyEvent(mEmbeddedBrowserId,
+                LLEmbeddedBrowserKeyEventType::KeyUp,
+                ll_U32_from_sd(native_key_data["cef_modifiers"]),
+                (int)ll_U32_from_sd(native_key_data["cef_windows_key_code"]),
+                (int)ll_U32_from_sd(native_key_data["cef_native_key_code"]),
+                ll_U32_from_sd(native_key_data["cef_character"]),
+                ll_U32_from_sd(native_key_data["cef_unmodified_character"]),
+                native_key_data["cef_is_system_key"].asBoolean());
+            result = true;
         }
     }
 
@@ -4246,7 +3574,7 @@ bool LLViewerMediaImpl::handleUnicodeCharHere(llwchar uni_char)
     bool result = false;
     mLastUserInputTime = LLFrameTimer::getElapsedSeconds(); // see isUserInitiatedNavigation()
 
-    if (mMediaSource || mUseEmbeddedBrowser)
+    if (mUseEmbeddedBrowser)
     {
         // only accept 'printable' characters, plus Enter/Tab -- without these,
         // the browser gets a keydown but no character event, so a page's own
@@ -4257,27 +3585,20 @@ bool LLViewerMediaImpl::handleUnicodeCharHere(llwchar uni_char)
         {
             LLSD native_key_data = gViewerWindow->getWindow()->getNativeKeyData();
 
-            if (mUseEmbeddedBrowser)
+            // See handleKeyHere()'s own comment on why this key is checked first.
+            // character/unmodified_character come straight from uni_char, already
+            // the resolved Unicode character at this layer (identical on every
+            // platform), rather than re-deriving it from native_key_data.
+            if (native_key_data.has("cef_windows_key_code"))
             {
-                // See handleKeyHere()'s own comment on why this key is checked first.
-                // character/unmodified_character come straight from uni_char, already
-                // the resolved Unicode character at this layer (identical on every
-                // platform), rather than re-deriving it from native_key_data.
-                if (native_key_data.has("cef_windows_key_code"))
-                {
-                    LLEmbeddedBrowser::getInstance()->keyEvent(mEmbeddedBrowserId,
-                        LLEmbeddedBrowserKeyEventType::Char,
-                        ll_U32_from_sd(native_key_data["cef_modifiers"]),
-                        (int)uni_char,
-                        (int)ll_U32_from_sd(native_key_data["cef_native_key_code"]),
-                        (unsigned int)uni_char,
-                        (unsigned int)uni_char,
-                        native_key_data["cef_is_system_key"].asBoolean());
-                }
-            }
-            else
-            {
-                mMediaSource->textInput(wstring_to_utf8str(LLWString(1, uni_char)), gKeyboard->currentMask(false), native_key_data);
+                LLEmbeddedBrowser::getInstance()->keyEvent(mEmbeddedBrowserId,
+                    LLEmbeddedBrowserKeyEventType::Char,
+                    ll_U32_from_sd(native_key_data["cef_modifiers"]),
+                    (int)uni_char,
+                    (int)ll_U32_from_sd(native_key_data["cef_native_key_code"]),
+                    (unsigned int)uni_char,
+                    (unsigned int)uni_char,
+                    native_key_data["cef_is_system_key"].asBoolean());
             }
         }
     }
@@ -4289,11 +3610,7 @@ bool LLViewerMediaImpl::handleUnicodeCharHere(llwchar uni_char)
 bool LLViewerMediaImpl::canNavigateForward()
 {
     bool result = false;
-    if (mMediaSource)
-    {
-        result = mMediaSource->getHistoryForwardAvailable();
-    }
-    else if (mUseEmbeddedBrowser)
+    if (mUseEmbeddedBrowser)
     {
         result = LLEmbeddedBrowser::getInstance()->canGoForward(mEmbeddedBrowserId);
     }
@@ -4304,11 +3621,7 @@ bool LLViewerMediaImpl::canNavigateForward()
 bool LLViewerMediaImpl::canNavigateBack()
 {
     bool result = false;
-    if (mMediaSource)
-    {
-        result = mMediaSource->getHistoryBackAvailable();
-    }
-    else if (mUseEmbeddedBrowser)
+    if (mUseEmbeddedBrowser)
     {
         result = LLEmbeddedBrowser::getInstance()->canGoBack(mEmbeddedBrowserId);
     }
@@ -4324,50 +3637,45 @@ static LLTrace::BlockTimerStatHandle FTM_MEDIA_SET_SUBIMAGE("Set Subimage");
 void LLViewerMediaImpl::update()
 {
     LL_PROFILE_ZONE_SCOPED_CATEGORY_MEDIA; //LL_RECORD_BLOCK_TIME(FTM_MEDIA_DO_UPDATE);
-    if(mMediaSource == NULL && !mUseEmbeddedBrowser)
+
+    if (!mUseEmbeddedBrowser)
     {
-        if(mPriority == LLPluginClassMedia::PRIORITY_UNLOADED)
+        // No media source yet. navigateTo()/setVisible()/setUsedInUI() cover the
+        // explicit-trigger cases (first navigate, becoming visible, UI focus), but
+        // a priority that rises above PRIORITY_SLIDESHOW on its own -- e.g. an
+        // in-world prim simply coming within range/view, with no explicit
+        // navigate/focus of its own -- has nothing else that notices and actually
+        // calls createMediaSource(). This is that retry, throttled by
+        // sMediaCreateTimer so it doesn't hammer createMediaSource() every frame
+        // while waiting on priority or a MIME probe.
+        if (mPriority == LLMediaPriority::PRIORITY_UNLOADED)
         {
             // This media source should not be loaded.
         }
-        else if(mPriority <= LLPluginClassMedia::PRIORITY_SLIDESHOW)
+        else if (mPriority <= LLMediaPriority::PRIORITY_SLIDESHOW)
         {
-            // Don't load new instances that are at PRIORITY_SLIDESHOW or below.  They're just kept around to preserve state.
+            // Don't load new instances that are at PRIORITY_SLIDESHOW or below.
+            // They're just kept around to preserve state.
         }
         else if (!mMimeProbe.expired())
         {
-            // this media source is doing a MIME type probe -- don't try loading it again.
+            // This media source is doing a MIME type probe -- don't try loading it again.
+        }
+        else if (sMediaCreateTimer.hasExpired())
+        {
+            LL_DEBUGS("PluginPriority") << this << ": creating media based on timer expiration" << LL_ENDL;
+            createMediaSource();
+            sMediaCreateTimer.setTimerExpirySec(LLVIEWERMEDIA_CREATE_DELAY);
         }
         else
         {
-            // This media may need to be loaded.
-            if(sMediaCreateTimer.hasExpired())
-            {
-                LL_DEBUGS("PluginPriority") << this << ": creating media based on timer expiration" << LL_ENDL;
-                createMediaSource();
-                sMediaCreateTimer.setTimerExpirySec(LLVIEWERMEDIA_CREATE_DELAY);
-            }
-            else
-            {
-                LL_DEBUGS("PluginPriority") << this << ": NOT creating media (waiting on timer)" << LL_ENDL;
-            }
+            LL_DEBUGS("PluginPriority") << this << ": NOT creating media (waiting on timer)" << LL_ENDL;
         }
-    }
-    else if (mMediaSource)
-    {
-        updateVolume();
 
-        // TODO: this is updated every frame - is this bad?
-        // Removing this as part of the post viewer64 media update
-        // Removed as not implemented in CEF embedded browser
-        // See MAINT-8194 for a more fuller description
-        // updateJavascriptObject();
-    }
-
-
-    if(mMediaSource == NULL && !mUseEmbeddedBrowser)
-    {
-        return;
+        if (!mUseEmbeddedBrowser)
+        {
+            return;
+        }
     }
 
     if (mUseEmbeddedBrowser)
@@ -4388,44 +3696,6 @@ void LLViewerMediaImpl::update()
         updateVolume();
 
         if (mSuspendUpdates || !mVisible)
-        {
-            return;
-        }
-    }
-    else
-    {
-        // A pending texture update on the worker thread reads from the plugin's shared memory.
-        // Don't process plugin messages until it's done, they can resize or unmap that memory.
-        if (mTextureUpdatePending)
-        {
-            return;
-        }
-
-        // Make sure a navigate doesn't happen during the idle -- it can cause mMediaSource to get destroyed, which can cause a crash.
-        setNavigateSuspended(true);
-
-        mMediaSource->idle();
-
-        setNavigateSuspended(false);
-
-        if(mMediaSource == NULL)
-        {
-            return;
-        }
-
-        if(mMediaSource->isPluginExited())
-        {
-            resetPreviousMediaState();
-            destroyMediaSource();
-            return;
-        }
-
-        if(!mMediaSource->textureValid())
-        {
-            return;
-        }
-
-        if(mSuspendUpdates || !mVisible)
         {
             return;
         }
@@ -4464,8 +3734,6 @@ void LLViewerMediaImpl::update()
             mTextureUpdatePending = true;
             ref();  // protect texture from deletion while active on bg queue
             media_tex->ref();
-            // data points into the plugin's shared memory, keep the plugin alive until the update is done
-            std::shared_ptr<LLPluginClassMedia> media_source = mMediaSource;
             main_queue->postTo(
                 mTexUpdateQueue, // Worker thread queue
                 [=, this]() // work done on update worker thread
@@ -4475,7 +3743,7 @@ void LLViewerMediaImpl::update()
 #endif
                     doMediaTexUpdate(media_tex, data, data_width, data_height, x_pos, y_pos, width, height, true, copy_from);
                 },
-                [=, this, media_source = std::move(media_source)]() // callback to main thread
+                [=, this]() // callback to main thread
                 {
 #if LL_IMAGEGL_THREAD_CHECK
                     media_tex->getGLTexture()->mActiveThread = LLThread::currentID();
@@ -4577,45 +3845,6 @@ bool LLViewerMediaImpl::preMediaTexUpdate(LLViewerMediaTexture*& media_tex, U8*&
                 }
             }
         }
-        else
-        {
-            media_tex = updateMediaImage();
-
-            if (media_tex && mMediaSource)
-            {
-                LLRect dirty_rect;
-                S32 media_width = mMediaSource->getTextureWidth();
-                S32 media_height = mMediaSource->getTextureHeight();
-                //S32 media_depth = mMediaSource->getTextureDepth();
-
-                // Since we're updating this texture, we know it's playing.  Tell the texture to do its replacement magic so it gets rendered.
-                media_tex->setPlaying(true);
-
-                if (mMediaSource->getDirty(&dirty_rect))
-                {
-                    // Constrain the dirty rect to be inside the texture
-                    x_pos = llmax(dirty_rect.mLeft, 0);
-                    y_pos = llmax(dirty_rect.mBottom, 0);
-                    width = llmin(dirty_rect.mRight, media_width) - x_pos;
-                    height = llmin(dirty_rect.mTop, media_height) - y_pos;
-
-                    if (width > 0 && height > 0)
-                    {
-                        data = mMediaSource->getBitsData();
-                        data_width = mMediaSource->getWidth();
-                        data_height = mMediaSource->getHeight();
-
-                        if (data != NULL)
-                        {
-                            // data is ready to be copied to GL
-                            retval = true;
-                        }
-                    }
-
-                    mMediaSource->resetDirty();
-                }
-            }
-        }
     }
 
     return retval;
@@ -4714,7 +3943,7 @@ LLViewerMediaTexture* LLViewerMediaImpl::updateMediaImage(S32 embedded_browser_w
 {
     LL_PROFILE_ZONE_SCOPED_CATEGORY_MEDIA;
     llassert(!gCubeSnapshot);
-    if (!mMediaSource && !mUseEmbeddedBrowser)
+    if (!mUseEmbeddedBrowser)
     {
         return nullptr; // not ready for updating
     }
@@ -4783,53 +4012,6 @@ LLViewerMediaTexture* LLViewerMediaImpl::updateMediaImage(S32 embedded_browser_w
         return media_tex;
     }
 
-    if ( mNeedsNewTexture
-        || (media_tex->getWidth() != mMediaSource->getTextureWidth())
-        || (media_tex->getHeight() != mMediaSource->getTextureHeight())
-        || (mTextureUsedWidth != mMediaSource->getWidth())
-        || (mTextureUsedHeight != mMediaSource->getHeight())
-        )
-    {
-        LL_DEBUGS("Media") << "initializing media placeholder" << LL_ENDL;
-        LL_DEBUGS("Media") << "movie image id " << mTextureId << LL_ENDL;
-
-        int texture_width = mMediaSource->getTextureWidth();
-        int texture_height = mMediaSource->getTextureHeight();
-        int texture_depth = mMediaSource->getTextureDepth();
-
-        // MEDIAOPT: check to see if size actually changed before doing work
-        media_tex->destroyGLTexture();
-
-        // MEDIAOPT: seems insane that we actually have to make an imageraw then
-        // immediately discard it
-        LLPointer<LLImageRaw> raw = new LLImageRaw(texture_width, texture_height, texture_depth);
-        // Clear the texture to the background color, ignoring alpha.
-        // convert background color channels from [0.0, 1.0] to [0, 255];
-        raw->clear(int(mBackgroundColor.mV[VX] * 255.0f), int(mBackgroundColor.mV[VY] * 255.0f), int(mBackgroundColor.mV[VZ] * 255.0f), 0xff);
-
-        // ask media source for correct GL image format constants
-        media_tex->setExplicitFormat(mMediaSource->getTextureFormatInternal(),
-            mMediaSource->getTextureFormatPrimary(),
-            mMediaSource->getTextureFormatType(),
-            mMediaSource->getTextureFormatSwapBytes());
-
-        int discard_level = 0;
-        if (!media_tex->createGLTexture(discard_level, raw))
-        {
-            LL_WARNS("Media") << "Failed to create media texture" << LL_ENDL;
-        }
-
-        // MEDIAOPT: set this dynamically on play/stop
-        // FIXME
-//      media_tex->mIsMediaTexture = true;
-        mNeedsNewTexture = false;
-        mLastMediaTexName = 0; // the next update fills the new texture whole
-
-        // If the amount of the texture being drawn by the media goes down in either width or height,
-        // recreate the texture to avoid leaving parts of the old image behind.
-        mTextureUsedWidth = mMediaSource->getWidth();
-        mTextureUsedHeight = mMediaSource->getHeight();
-    }
     return media_tex;
 }
 
@@ -4847,15 +4029,7 @@ void LLViewerMediaImpl::setVisible(bool visible)
 
     if(mVisible)
     {
-        if(mMediaSource && mMediaSource->isPluginExited())
-        {
-            destroyMediaSource();
-        }
-
-        if(!mMediaSource)
-        {
-            createMediaSource();
-        }
+        createMediaSource();
     }
 }
 
@@ -4884,49 +4058,27 @@ void LLViewerMediaImpl::scaleMouse(S32 *mouse_x, S32 *mouse_y)
 //////////////////////////////////////////////////////////////////////////////////////////
 bool LLViewerMediaImpl::isMediaTimeBased()
 {
-    bool result = false;
-
-    if(mMediaSource)
-    {
-        result = mMediaSource->pluginSupportsMediaTime();
-    }
-
-    return result;
+    return false;
 }
 
 //////////////////////////////////////////////////////////////////////////////////////////
 bool LLViewerMediaImpl::isMediaPlaying()
 {
-    bool result = false;
-
-    if(mMediaSource)
-    {
-        EMediaStatus status = mMediaSource->getStatus();
-        if(status == MEDIA_PLAYING || status == MEDIA_LOADING)
-            result = true;
-    }
-
-    return result;
+    return false;
 }
 //////////////////////////////////////////////////////////////////////////////////////////
 bool LLViewerMediaImpl::isMediaPaused()
 {
-    bool result = false;
-
-    if(mMediaSource)
-    {
-        if(mMediaSource->getStatus() == MEDIA_PAUSED)
-            result = true;
-    }
-
-    return result;
+    return false;
 }
 
 //////////////////////////////////////////////////////////////////////////////////////////
-//
+// Always false for the embedded-browser backend (see this function's own comment near
+// line 341) -- kept so every "hasMedia() || isUsingEmbeddedBrowser()" call site across
+// the codebase keeps compiling and behaving the same as before this cleanup.
 bool LLViewerMediaImpl::hasMedia() const
 {
-    return mMediaSource != NULL;
+    return false;
 }
 
 //////////////////////////////////////////////////////////////////////////////////////////
@@ -4936,7 +4088,7 @@ bool LLViewerMediaImpl::isTextureReady() const
     {
         return LLEmbeddedBrowser::getInstance()->getPixels(mEmbeddedBrowserId) != NULL;
     }
-    return mMediaSource && mMediaSource->textureValid();
+    return false;
 }
 
 //////////////////////////////////////////////////////////////////////////////////////////
@@ -4946,7 +4098,7 @@ S32 LLViewerMediaImpl::getMediaWidth() const
     {
         return (S32)LLEmbeddedBrowser::getInstance()->getWidth(mEmbeddedBrowserId);
     }
-    return mMediaSource ? mMediaSource->getWidth() : 0;
+    return 0;
 }
 
 //////////////////////////////////////////////////////////////////////////////////////////
@@ -4956,7 +4108,7 @@ S32 LLViewerMediaImpl::getMediaHeight() const
     {
         return (S32)LLEmbeddedBrowser::getInstance()->getHeight(mEmbeddedBrowserId);
     }
-    return mMediaSource ? mMediaSource->getHeight() : 0;
+    return 0;
 }
 
 //////////////////////////////////////////////////////////////////////////////////////////
@@ -4966,7 +4118,7 @@ S32 LLViewerMediaImpl::getMediaTextureWidth() const
     {
         return nextPowerOfTwoEmbeddedBrowser(getMediaWidth());
     }
-    return mMediaSource ? mMediaSource->getTextureWidth() : 0;
+    return 0;
 }
 
 //////////////////////////////////////////////////////////////////////////////////////////
@@ -4976,7 +4128,7 @@ S32 LLViewerMediaImpl::getMediaTextureHeight() const
     {
         return nextPowerOfTwoEmbeddedBrowser(getMediaHeight());
     }
-    return mMediaSource ? mMediaSource->getTextureHeight() : 0;
+    return 0;
 }
 
 //////////////////////////////////////////////////////////////////////////////////////////
@@ -4989,7 +4141,7 @@ bool LLViewerMediaImpl::getMediaTextureCoordsOpenGL() const
         // buffer is GL-native, same as the plugin path reporting coords_opengl == true.
         return true;
     }
-    return mMediaSource && mMediaSource->getTextureCoordsOpenGL();
+    return false;
 }
 
 //////////////////////////////////////////////////////////////////////////////////////////
@@ -4999,7 +4151,7 @@ std::string LLViewerMediaImpl::getMediaName() const
     {
         return mEmbeddedBrowserTitle;
     }
-    return mMediaSource ? mMediaSource->getMediaName() : LLStringUtil::null;
+    return LLStringUtil::null;
 }
 
 //////////////////////////////////////////////////////////////////////////////////////////
@@ -5037,7 +4189,7 @@ void LLViewerMediaImpl::updateEmbeddedBrowserEvents()
         switch (event.type)
         {
             case LLEmbeddedBrowserEventType::LoadStart:
-                emitEvent(nullptr, LLViewerMediaObserver::MEDIA_EVENT_NAVIGATE_BEGIN);
+                emitEvent(LLViewerMediaObserver::MEDIA_EVENT_NAVIGATE_BEGIN);
                 break;
 
             case LLEmbeddedBrowserEventType::LoadEnd:
@@ -5053,12 +4205,12 @@ void LLViewerMediaImpl::updateEmbeddedBrowserEvents()
                     F32 current_volume = (mEmbeddedBrowserCefVolume >= 0.0f) ? mEmbeddedBrowserCefVolume : 1.0f;
                     executeJavaScript(buildEmbeddedBrowserVolumeSetupScript(current_volume));
                 }
-                emitEvent(nullptr, LLViewerMediaObserver::MEDIA_EVENT_NAVIGATE_COMPLETE);
+                emitEvent(LLViewerMediaObserver::MEDIA_EVENT_NAVIGATE_COMPLETE);
                 break;
 
             case LLEmbeddedBrowserEventType::TitleChanged:
                 mEmbeddedBrowserTitle = event.mText;
-                emitEvent(nullptr, LLViewerMediaObserver::MEDIA_EVENT_NAME_CHANGED);
+                emitEvent(LLViewerMediaObserver::MEDIA_EVENT_NAME_CHANGED);
                 break;
 
             case LLEmbeddedBrowserEventType::AddressChanged:
@@ -5068,7 +4220,7 @@ void LLViewerMediaImpl::updateEmbeddedBrowserEvents()
                 // handleMediaEvent patches in llmediactrl.cpp and elsewhere.
                 bool url_changed = (event.mText != mCurrentMediaURL);
                 mCurrentMediaURL = event.mText;
-                emitEvent(nullptr, LLViewerMediaObserver::MEDIA_EVENT_LOCATION_CHANGED);
+                emitEvent(LLViewerMediaObserver::MEDIA_EVENT_LOCATION_CHANGED);
 
                 // The legacy plugin path reports a navigated-to URL back to the simulator
                 // (so every OTHER resident's own media impl learns a real, playable
@@ -5084,7 +4236,7 @@ void LLViewerMediaImpl::updateEmbeddedBrowserEvents()
                 // its own current_url from the sim stayed empty forever. Call
                 // mediaNavigated() directly instead of trying to route through that
                 // plugin-shaped state machine -- its body only ever uses impl/
-                // new_location, never the plugin pointer, so nullptr is safe here.
+                // new_location, never a plugin pointer (that parameter is gone now).
                 //
                 // Only for a URL change the user made, though: every Viewer that has this
                 // media loaded sees the same URL changes, and the legacy path's mNavState
@@ -5101,7 +4253,7 @@ void LLViewerMediaImpl::updateEmbeddedBrowserEvents()
                 {
                     for (LLVOVolume* obj : mObjectList)
                     {
-                        obj->mediaNavigated(this, nullptr, mCurrentMediaURL);
+                        obj->mediaNavigated(this, mCurrentMediaURL);
                     }
                 }
                 break;
@@ -5109,7 +4261,7 @@ void LLViewerMediaImpl::updateEmbeddedBrowserEvents()
 
             case LLEmbeddedBrowserEventType::CursorChanged:
                 mLastSetCursor = cursorTypeFromEmbeddedBrowserCursor(event.mValue);
-                emitEvent(nullptr, LLViewerMediaObserver::MEDIA_EVENT_CURSOR_CHANGED);
+                emitEvent(LLViewerMediaObserver::MEDIA_EVENT_CURSOR_CHANGED);
                 break;
 
             case LLEmbeddedBrowserEventType::ClickLinkHref:
@@ -5121,7 +4273,7 @@ void LLViewerMediaImpl::updateEmbeddedBrowserEvents()
                 mEmbeddedClickURL    = event.mText;
                 mEmbeddedClickTarget = event.mTarget;
                 mEmbeddedClickUUID   = LLUUID::generateNewID().asString();
-                emitEvent(nullptr, LLViewerMediaObserver::MEDIA_EVENT_CLICK_LINK_HREF);
+                emitEvent(LLViewerMediaObserver::MEDIA_EVENT_CLICK_LINK_HREF);
                 break;
 
             case LLEmbeddedBrowserEventType::ClickLinkNoFollow:
@@ -5144,7 +4296,7 @@ void LLViewerMediaImpl::updateEmbeddedBrowserEvents()
                 {
                     navigateTo(mEmbeddedClickURL);
                 }
-                emitEvent(nullptr, LLViewerMediaObserver::MEDIA_EVENT_CLICK_LINK_NOFOLLOW);
+                emitEvent(LLViewerMediaObserver::MEDIA_EVENT_CLICK_LINK_NOFOLLOW);
                 break;
 
             case LLEmbeddedBrowserEventType::LoadError:
@@ -5178,12 +4330,12 @@ void LLViewerMediaImpl::updateEmbeddedBrowserEvents()
                     case 0: // Open
                     case 1: // OpenMultiple
                         (new LLEmbeddedMediaFilePicker(this, LLFilePicker::FFLOAD_ALL, event.mValue == 1))->getFile();
-                        emitEvent(nullptr, LLViewerMediaObserver::MEDIA_EVENT_PICK_FILE_REQUEST);
+                        emitEvent(LLViewerMediaObserver::MEDIA_EVENT_PICK_FILE_REQUEST);
                         break;
 
                     case 3: // Save
                         mEmbeddedFileDownloadFilename = event.mText;
-                        emitEvent(nullptr, LLViewerMediaObserver::MEDIA_EVENT_FILE_DOWNLOAD);
+                        emitEvent(LLViewerMediaObserver::MEDIA_EVENT_FILE_DOWNLOAD);
                         break;
 
                     default: // OpenFolder (2), or anything unrecognized -- not supported, matching
@@ -5241,7 +4393,7 @@ void LLViewerMediaImpl::updateEmbeddedBrowserEvents()
 
             case LLEmbeddedBrowserEventType::StatusTextChanged:
                 mEmbeddedStatusText = event.mText;
-                emitEvent(nullptr, LLViewerMediaObserver::MEDIA_EVENT_STATUS_TEXT_CHANGED);
+                emitEvent(LLViewerMediaObserver::MEDIA_EVENT_STATUS_TEXT_CHANGED);
                 break;
 
             case LLEmbeddedBrowserEventType::ConsoleMessage:
@@ -5252,7 +4404,7 @@ void LLViewerMediaImpl::updateEmbeddedBrowserEvents()
                 // surrounding wording.
                 mEmbeddedDebugMessageText = "Console message: " + event.mText + " in file(" +
                                              event.mTarget + ") at line " + std::to_string(event.mValue);
-                emitEvent(nullptr, LLViewerMediaObserver::MEDIA_EVENT_DEBUG_MESSAGE);
+                emitEvent(LLViewerMediaObserver::MEDIA_EVENT_DEBUG_MESSAGE);
                 break;
 
             case LLEmbeddedBrowserEventType::JSQuery:
@@ -5300,15 +4452,11 @@ void LLViewerMediaImpl::updateEmbeddedBrowserEvents()
         mMediaSourceFailed = true;
         resetPreviousMediaState();
         {
-            // Not LLMIMETypes::implType(mCurrentMimeType) here -- that maps to
-            // "media_plugin_cef", which names the legacy plugin backend's DLL and
-            // is actively wrong for this backend: there's no such plugin process
-            // behind an embedded-browser failure, just a dead cefshm_producer.
             LLSD args;
             args["REASON"] = "Media Provider failed";
             LLNotificationsUtil::add("EmbeddedBrowserFailed", args);
         }
-        emitEvent(nullptr, LLViewerMediaObserver::MEDIA_EVENT_PLUGIN_FAILED);
+        emitEvent(LLViewerMediaObserver::MEDIA_EVENT_PLUGIN_FAILED);
     }
 }
 
@@ -5396,257 +4544,15 @@ bool LLViewerMediaImpl::isPlayable() const
 }
 
 //////////////////////////////////////////////////////////////////////////////////////////
-void LLViewerMediaImpl::handleMediaEvent(LLPluginClassMedia* plugin, LLPluginClassMediaOwner::EMediaEvent event)
+// LLPluginClassMediaOwner override -- this was invoked by the legacy LLPlugin media
+// engine's own internal dispatch (mOwner->handleMediaEvent(this, event)) whenever the
+// CEF/LibVLC/gstreamer plugin process reported an event. With that engine gone and
+// mMediaSource never created, nothing calls this anymore; the embedded-browser backend's
+// equivalent events are handled directly in updateEmbeddedBrowserEvents() instead, which
+// calls emitEvent() itself. Kept as a no-op purely to satisfy the LLPluginClassMediaOwner
+// interface.
+void LLViewerMediaImpl::handleMediaEvent(LLPluginClassMediaOwner::EMediaEvent event)
 {
-    bool pass_through = true;
-    switch(event)
-    {
-        case MEDIA_EVENT_CLICK_LINK_NOFOLLOW:
-        {
-            LL_DEBUGS("Media") << "MEDIA_EVENT_CLICK_LINK_NOFOLLOW, uri is: " << plugin->getClickURL() << LL_ENDL;
-            std::string url = plugin->getClickURL();
-            std::string nav_type = plugin->getClickNavType();
-            LLURLDispatcher::dispatch(url, nav_type, NULL, mTrustedBrowser);
-        }
-        break;
-        case MEDIA_EVENT_CLICK_LINK_HREF:
-        {
-            LL_DEBUGS("Media") <<  "Media event:  MEDIA_EVENT_CLICK_LINK_HREF, target is \"" << plugin->getClickTarget() << "\", uri is " << plugin->getClickURL() << LL_ENDL;
-        };
-        break;
-        case MEDIA_EVENT_PLUGIN_FAILED_LAUNCH:
-        {
-            // The plugin failed to load properly.  Make sure the timer doesn't retry.
-            // TODO: maybe mark this plugin as not loadable somehow?
-            mMediaSourceFailed = true;
-
-            // Reset the last known state of the media to defaults.
-            resetPreviousMediaState();
-
-            // TODO: may want a different message for this case?
-            LLSD args;
-            args["PLUGIN"] = LLMIMETypes::implType(mCurrentMimeType);
-            LLNotificationsUtil::add("MediaPluginFailed", args);
-        }
-        break;
-
-        case MEDIA_EVENT_PLUGIN_FAILED:
-        {
-            // The plugin crashed.
-            mMediaSourceFailed = true;
-
-            // Reset the last known state of the media to defaults.
-            resetPreviousMediaState();
-
-            LLSD args;
-            args["PLUGIN"] = LLMIMETypes::implType(mCurrentMimeType);
-            // SJB: This is getting called every frame if the plugin fails to load, continuously respawining the alert!
-            //LLNotificationsUtil::add("MediaPluginFailed", args);
-        }
-        break;
-
-        case MEDIA_EVENT_CURSOR_CHANGED:
-        {
-            LL_DEBUGS("Media") <<  "Media event:  MEDIA_EVENT_CURSOR_CHANGED, new cursor is " << plugin->getCursorName() << LL_ENDL;
-
-            std::string cursor = plugin->getCursorName();
-            mLastSetCursor = getCursorFromString(cursor);
-        }
-        break;
-
-        case LLViewerMediaObserver::MEDIA_EVENT_FILE_DOWNLOAD:
-        {
-            LL_DEBUGS("Media") << "Media event - file download requested - filename is " << plugin->getFileDownloadFilename() << LL_ENDL;
-        }
-        break;
-
-        case MEDIA_EVENT_FILE_DOWNLOAD_PROGRESS:
-        {
-        }
-        break;
-
-        case LLViewerMediaObserver::MEDIA_EVENT_NAVIGATE_BEGIN:
-        {
-            LL_DEBUGS("Media") << "MEDIA_EVENT_NAVIGATE_BEGIN, uri is: " << plugin->getNavigateURI() << LL_ENDL;
-            hideNotification();
-
-            if(getNavState() == MEDIANAVSTATE_SERVER_SENT)
-            {
-                setNavState(MEDIANAVSTATE_SERVER_BEGUN);
-            }
-            else
-            {
-                setNavState(MEDIANAVSTATE_BEGUN);
-            }
-        }
-        break;
-
-        case LLViewerMediaObserver::MEDIA_EVENT_NAVIGATE_COMPLETE:
-        {
-            LL_DEBUGS("Media") << "MEDIA_EVENT_NAVIGATE_COMPLETE, uri is: " << plugin->getNavigateURI() << LL_ENDL;
-
-            std::string url = plugin->getNavigateURI();
-            if(getNavState() == MEDIANAVSTATE_BEGUN)
-            {
-                if(mCurrentMediaURL == url)
-                {
-                    // This is a navigate that takes us to the same url as the previous navigate.
-                    setNavState(MEDIANAVSTATE_COMPLETE_BEFORE_LOCATION_CHANGED_SPURIOUS);
-                }
-                else
-                {
-                    mCurrentMediaURL = url;
-                    setNavState(MEDIANAVSTATE_COMPLETE_BEFORE_LOCATION_CHANGED);
-                }
-            }
-            else if(getNavState() == MEDIANAVSTATE_SERVER_BEGUN)
-            {
-                mCurrentMediaURL = url;
-                setNavState(MEDIANAVSTATE_SERVER_COMPLETE_BEFORE_LOCATION_CHANGED);
-            }
-            else
-            {
-                // all other cases need to leave the state alone.
-            }
-        }
-        break;
-
-        case LLViewerMediaObserver::MEDIA_EVENT_LOCATION_CHANGED:
-        {
-            LL_DEBUGS("Media") << "MEDIA_EVENT_LOCATION_CHANGED, uri is: " << plugin->getLocation() << LL_ENDL;
-
-            std::string url = plugin->getLocation();
-
-            if(getNavState() == MEDIANAVSTATE_BEGUN)
-            {
-                if(mCurrentMediaURL == url)
-                {
-                    // This is a navigate that takes us to the same url as the previous navigate.
-                    setNavState(MEDIANAVSTATE_FIRST_LOCATION_CHANGED_SPURIOUS);
-                }
-                else
-                {
-                    mCurrentMediaURL = url;
-                    setNavState(MEDIANAVSTATE_FIRST_LOCATION_CHANGED);
-                }
-            }
-            else if(getNavState() == MEDIANAVSTATE_SERVER_BEGUN)
-            {
-                mCurrentMediaURL = url;
-                setNavState(MEDIANAVSTATE_SERVER_FIRST_LOCATION_CHANGED);
-            }
-            else
-            {
-                bool internal_nav = false;
-                if (url != mCurrentMediaURL)
-                {
-                    // Check if it is internal navigation
-                    // Note: Not sure if we should detect internal navigations as 'address change',
-                    // but they are not redirects and do not cause NAVIGATE_BEGIN (also see SL-1005)
-                    size_t pos = url.find("#");
-                    if (pos != std::string::npos)
-                    {
-                        // assume that new link always have '#', so this is either
-                        // transfer from 'link#1' to 'link#2' or from link to 'link#2'
-                        // filter out cases like 'redirect?link'
-                        std::string base_url = url.substr(0, pos);
-                        pos = mCurrentMediaURL.find(base_url);
-                        if (pos == 0)
-                        {
-                            // base link hasn't changed
-                            internal_nav = true;
-                        }
-                    }
-                }
-
-                if (internal_nav)
-                {
-                    // Internal navigation by '#'
-                    mCurrentMediaURL = url;
-                    setNavState(MEDIANAVSTATE_FIRST_LOCATION_CHANGED);
-                }
-                else
-                {
-                    // Don't track redirects.
-                    setNavState(MEDIANAVSTATE_NONE);
-                }
-            }
-        }
-        break;
-
-        case LLViewerMediaObserver::MEDIA_EVENT_PICK_FILE_REQUEST:
-        {
-            LL_DEBUGS("Media") << "Media event - file pick requested." <<  LL_ENDL;
-
-            init_threaded_picker_load_dialog(plugin, LLFilePicker::FFLOAD_ALL, plugin->getIsMultipleFilePick());
-        }
-        break;
-
-        case LLViewerMediaObserver::MEDIA_EVENT_AUTH_REQUEST:
-        {
-            LLNotification::Params auth_request_params;
-            auth_request_params.name = "AuthRequest";
-
-            // pass in host name and realm for site (may be zero length but will always exist)
-            LLSD args;
-            LLURL raw_url( plugin->getAuthURL().c_str() );
-            args["HOST_NAME"] = raw_url.getAuthority();
-            args["REALM"] = plugin->getAuthRealm();
-            auth_request_params.substitutions = args;
-
-            auth_request_params.payload = LLSD().with("media_id", mTextureId);
-            auth_request_params.functor.function = boost::bind(&LLViewerMedia::authSubmitCallback, _1, _2);
-            LLNotifications::instance().add(auth_request_params);
-        };
-        break;
-
-        case LLViewerMediaObserver::MEDIA_EVENT_CLOSE_REQUEST:
-        {
-            std::string uuid = plugin->getClickUUID();
-
-            LL_INFOS() << "MEDIA_EVENT_CLOSE_REQUEST for uuid " << uuid << LL_ENDL;
-
-            if(uuid.empty())
-            {
-                // This close request is directed at this instance, let it fall through.
-            }
-            else
-            {
-                // This close request is directed at another instance
-                pass_through = false;
-                LLFloaterWebContent::closeRequest(uuid);
-            }
-        }
-        break;
-
-        case LLViewerMediaObserver::MEDIA_EVENT_GEOMETRY_CHANGE:
-        {
-            std::string uuid = plugin->getClickUUID();
-
-            LL_INFOS() << "MEDIA_EVENT_GEOMETRY_CHANGE for uuid " << uuid << LL_ENDL;
-
-            if(uuid.empty())
-            {
-                // This geometry change request is directed at this instance, let it fall through.
-            }
-            else
-            {
-                // This request is directed at another instance
-                pass_through = false;
-                LLFloaterWebContent::geometryChanged(uuid, plugin->getGeometryX(), plugin->getGeometryY(), plugin->getGeometryWidth(), plugin->getGeometryHeight());
-            }
-        }
-        break;
-
-        default:
-        break;
-    }
-
-    if(pass_through)
-    {
-        // Just chain the event to observers.
-        emitEvent(plugin, event);
-    }
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -5654,8 +4560,8 @@ void LLViewerMediaImpl::handleMediaEvent(LLPluginClassMedia* plugin, LLPluginCla
 void
 LLViewerMediaImpl::undo()
 {
-    if (mMediaSource)
-        mMediaSource->undo();
+    // Never wired up for the embedded-browser backend (no mUseEmbeddedBrowser
+    // branch existed here even before this cleanup) -- a no-op, same as before.
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -5663,10 +4569,7 @@ LLViewerMediaImpl::undo()
 bool
 LLViewerMediaImpl::canUndo() const
 {
-    if (mMediaSource)
-        return mMediaSource->canUndo();
-    else
-        return false;
+    return false;
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -5674,8 +4577,7 @@ LLViewerMediaImpl::canUndo() const
 void
 LLViewerMediaImpl::redo()
 {
-    if (mMediaSource)
-        mMediaSource->redo();
+    // See undo()'s own comment.
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -5683,10 +4585,7 @@ LLViewerMediaImpl::redo()
 bool
 LLViewerMediaImpl::canRedo() const
 {
-    if (mMediaSource)
-        return mMediaSource->canRedo();
-    else
-        return false;
+    return false;
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -5696,8 +4595,6 @@ LLViewerMediaImpl::cut()
 {
     if (mUseEmbeddedBrowser)
         LLEmbeddedBrowser::getInstance()->cut(mEmbeddedBrowserId);
-    else if (mMediaSource)
-        mMediaSource->cut();
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -5707,11 +4604,9 @@ LLViewerMediaImpl::canCut() const
 {
     // CEF exposes no real edit-capability query (see llCefBrowserManager::CanCut(),
     // always true, matching the legacy plugin's own editCanCut() -- see dullahan_impl.cpp)
-    // -- unconditionally enabled, same as the legacy-plugin path below.
+    // -- unconditionally enabled.
     if (mUseEmbeddedBrowser)
         return true;
-    else if (mMediaSource)
-        return mMediaSource->canCut();
     else
         return false;
 }
@@ -5723,8 +4618,6 @@ LLViewerMediaImpl::copy()
 {
     if (mUseEmbeddedBrowser)
         LLEmbeddedBrowser::getInstance()->copy(mEmbeddedBrowserId);
-    else if (mMediaSource)
-        mMediaSource->copy();
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -5734,8 +4627,6 @@ LLViewerMediaImpl::canCopy() const
 {
     if (mUseEmbeddedBrowser)
         return true;
-    else if (mMediaSource)
-        return mMediaSource->canCopy();
     else
         return false;
 }
@@ -5747,8 +4638,6 @@ LLViewerMediaImpl::paste()
 {
     if (mUseEmbeddedBrowser)
         LLEmbeddedBrowser::getInstance()->paste(mEmbeddedBrowserId);
-    else if (mMediaSource)
-        mMediaSource->paste();
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -5758,8 +4647,6 @@ LLViewerMediaImpl::canPaste() const
 {
     if (mUseEmbeddedBrowser)
         return true;
-    else if (mMediaSource)
-        return mMediaSource->canPaste();
     else
         return false;
 }
@@ -5769,8 +4656,7 @@ LLViewerMediaImpl::canPaste() const
 void
 LLViewerMediaImpl::doDelete()
 {
-    if (mMediaSource)
-        mMediaSource->doDelete();
+    // See undo()'s own comment -- never wired up for the embedded-browser backend.
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -5778,10 +4664,7 @@ LLViewerMediaImpl::doDelete()
 bool
 LLViewerMediaImpl::canDoDelete() const
 {
-    if (mMediaSource)
-        return mMediaSource->canDoDelete();
-    else
-        return false;
+    return false;
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -5794,8 +4677,6 @@ LLViewerMediaImpl::selectAll()
     // was the actual cause of Ctrl/Cmd+A doing nothing on a CEF-focused page.
     if (mUseEmbeddedBrowser)
         LLEmbeddedBrowser::getInstance()->selectAll(mEmbeddedBrowserId);
-    else if (mMediaSource)
-        mMediaSource->selectAll();
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -5808,8 +4689,6 @@ LLViewerMediaImpl::canSelectAll() const
     // enabled.
     if (mUseEmbeddedBrowser)
         return true;
-    else if (mMediaSource)
-        return mMediaSource->canSelectAll();
     else
         return false;
 }
@@ -5942,19 +4821,9 @@ void LLViewerMediaImpl::updateEarDistance()
 
 F64 LLViewerMediaImpl::getApproximateTextureInterest()
 {
-    F64 result = 0.0f;
-
-    if(mMediaSource)
-    {
-        result = mMediaSource->getFullWidth();
-        result *= mMediaSource->getFullHeight();
-    }
-    else
-    {
-        // No media source is loaded -- all we have to go on is the texture size that has been set on the impl, if any.
-        result = mMediaWidth;
-        result *= mMediaHeight;
-    }
+    // No media source is loaded -- all we have to go on is the texture size that has been set on the impl, if any.
+    F64 result = mMediaWidth;
+    result *= mMediaHeight;
 
     return result;
 }
@@ -5965,15 +4834,15 @@ void LLViewerMediaImpl::setUsedInUI(bool used_in_ui)
 
     // HACK: Force elements used in UI to load right away.
     // This fixes some issues where UI code that uses the browser instance doesn't expect it to be unloaded.
-    if(mUsedInUI && (mPriority == LLPluginClassMedia::PRIORITY_UNLOADED))
+    if(mUsedInUI && (mPriority == LLMediaPriority::PRIORITY_UNLOADED))
     {
         if(getVisible())
         {
-            setPriority(LLPluginClassMedia::PRIORITY_NORMAL);
+            setPriority(LLMediaPriority::PRIORITY_NORMAL);
         }
         else
         {
-            setPriority(LLPluginClassMedia::PRIORITY_HIDDEN);
+            setPriority(LLMediaPriority::PRIORITY_HIDDEN);
         }
 
         createMediaSource();
@@ -5983,33 +4852,21 @@ void LLViewerMediaImpl::setUsedInUI(bool used_in_ui)
 void LLViewerMediaImpl::setBackgroundColor(LLColor4 color)
 {
     mBackgroundColor = color;
-
-    if(mMediaSource)
-    {
-        mMediaSource->setBackgroundColor(mBackgroundColor);
-    }
 };
 
 F64 LLViewerMediaImpl::getCPUUsage() const
 {
-    F64 result = 0.0f;
-
-    if(mMediaSource)
-    {
-        result = mMediaSource->getCPUUsage();
-    }
-
-    return result;
+    return 0.0f;
 }
 
-void LLViewerMediaImpl::setPriority(LLPluginClassMedia::EPriority priority)
+void LLViewerMediaImpl::setPriority(LLMediaPriority::EPriority priority)
 {
     if(mPriority != priority)
     {
         LL_DEBUGS("PluginPriority")
             << "changing priority of media id " << mTextureId
-            << " from " << LLPluginClassMedia::priorityToString(mPriority)
-            << " to " << LLPluginClassMedia::priorityToString(priority)
+            << " from " << LLMediaPriority::priorityToString(mPriority)
+            << " to " << LLMediaPriority::priorityToString(priority)
             << LL_ENDL;
     }
 
@@ -6034,7 +4891,7 @@ void LLViewerMediaImpl::setPriority(LLPluginClassMedia::EPriority priority)
     // later frame, silently bypassing the debounce meant to protect it.
     // Unifying both routes into one check closes that hole.
     if (is_debounced_embedded_browser &&
-        ((priority == LLPluginClassMedia::PRIORITY_UNLOADED) || wouldUnloadEmbeddedBrowserMedia(priority)))
+        ((priority == LLMediaPriority::PRIORITY_UNLOADED) || wouldUnloadEmbeddedBrowserMedia(priority)))
     {
         // Debounced, not instant: right after a region change, many impls'
         // interest values are still settling, and a freshly-created tab can
@@ -6064,19 +4921,9 @@ void LLViewerMediaImpl::setPriority(LLPluginClassMedia::EPriority priority)
             mEmbeddedBrowserUnloadPending = false;
         }
 
-        if(priority == LLPluginClassMedia::PRIORITY_UNLOADED)
+        if(priority == LLMediaPriority::PRIORITY_UNLOADED)
         {
-            if(mMediaSource)
-            {
-                // Need to unload the media source
-
-                // First, save off previous media state
-                mPreviousMediaState = mMediaSource->getStatus();
-                mPreviousMediaTime = mMediaSource->getCurrentTime();
-
-                destroyMediaSource();
-            }
-            else if (mUseEmbeddedBrowser)
+            if (mUseEmbeddedBrowser)
             {
                 // Only UI/parcel embedded-browser media reaches here (the debounced
                 // case above handles everything else) -- unconditional, matching
@@ -6087,11 +4934,7 @@ void LLViewerMediaImpl::setPriority(LLPluginClassMedia::EPriority priority)
         }
     }
 
-    if(mMediaSource)
-    {
-        mMediaSource->setPriority(mPriority);
-    }
-    else if (mUseEmbeddedBrowser)
+    if (mUseEmbeddedBrowser)
     {
         // target_fps stays 0 (unthrottled) for UI and parcel media unconditionally --
         // only the debounced, non-UI/non-parcel population's render rate is ever
@@ -6114,11 +4957,11 @@ void LLViewerMediaImpl::setPriority(LLPluginClassMedia::EPriority priority)
             const unsigned int max_fps = 60;
             switch (mPriority)
             {
-                case LLPluginClassMedia::PRIORITY_NORMAL:
+                case LLMediaPriority::PRIORITY_NORMAL:
                     target_fps = llmin((unsigned int)inworld_fps(), max_fps);
                     rank = 1;
                     break;
-                case LLPluginClassMedia::PRIORITY_LOW:
+                case LLMediaPriority::PRIORITY_LOW:
                     // While the viewer doesn't have focus updateMedia() caps every media at
                     // PRIORITY_LOW, so media being watched on another screen keeps the
                     // normal in-world rate then.
@@ -6126,12 +4969,12 @@ void LLViewerMediaImpl::setPriority(LLPluginClassMedia::EPriority priority)
                     priority_tier = 1;
                     rank = 2;
                     break;
-                case LLPluginClassMedia::PRIORITY_SLIDESHOW:
+                case LLMediaPriority::PRIORITY_SLIDESHOW:
                     target_fps = EMBEDDED_BROWSER_FPS_SLIDESHOW;
                     priority_tier = 2;
                     rank = 3;
                     break;
-                case LLPluginClassMedia::PRIORITY_HIDDEN:
+                case LLMediaPriority::PRIORITY_HIDDEN:
                     target_fps = EMBEDDED_BROWSER_FPS_HIDDEN;
                     priority_tier = 3;
                     rank = 4;
@@ -6164,7 +5007,7 @@ void LLViewerMediaImpl::setPriority(LLPluginClassMedia::EPriority priority)
             const bool has_slot = LLEmbeddedBrowser::getInstance()->getSlotIndex(mEmbeddedBrowserId, slot_index);
             LL_DEBUGS("PluginPriority") << "embedded-browser render rate for slot "
                 << (has_slot ? std::to_string(slot_index) : std::string("?"))
-                << ": " << LLPluginClassMedia::priorityToString(mPriority)
+                << ": " << LLMediaPriority::priorityToString(mPriority)
                 << " (" << (target_fps == 0 ? std::string("unthrottled") : (std::to_string(target_fps) + "fps"))
                 << (hidden ? ", hidden" : "")
                 << ") - " << url << LL_ENDL;
@@ -6206,10 +5049,7 @@ void LLViewerMediaImpl::setPriority(LLPluginClassMedia::EPriority priority)
 
 void LLViewerMediaImpl::setLowPrioritySizeLimit(int size)
 {
-    if(mMediaSource)
-    {
-        mMediaSource->setLowPrioritySizeLimit(size);
-    }
+    // Never wired up for the embedded-browser backend -- a no-op, same as before.
 }
 
 void LLViewerMediaImpl::setNavState(EMediaNavState state)

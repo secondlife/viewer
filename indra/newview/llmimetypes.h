@@ -45,9 +45,6 @@ public:
         // Type of control widgets for this MIME type
         // Returns "movie" from "video/quicktime"
 
-    static std::string implType(const std::string& mime_type);
-        // Type of Impl to use for decoding media.
-
     static std::string findIcon(const std::string& mime_type);
         // Icon from control widget type for this MIME type
 
@@ -84,9 +81,6 @@ public:
 
         std::string mWidgetType;
             // "web" means use web media UI widgets
-
-        std::string mImpl;
-            // which impl to use with this mime type
     };
     struct LLMIMEWidgetSet
     {

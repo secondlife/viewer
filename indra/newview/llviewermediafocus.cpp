@@ -31,7 +31,6 @@
 //LLViewerMediaFocus
 #include "llviewerobjectlist.h"
 #include "llpanelprimmediacontrols.h"
-#include "llpluginclassmedia.h"
 #include "llagent.h"
 #include "llagentcamera.h"
 #include "lltoolpie.h"

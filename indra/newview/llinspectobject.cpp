@@ -439,26 +439,7 @@ void LLInspectObject::updateMediaCurrentURL()
     textbox->setToolTip(media_url);
     LLStringUtil::format_map_t args;
 
-    if(mMediaImpl.notNull() && mMediaImpl->hasMedia())
-    {
-
-        LLPluginClassMedia* media_plugin = NULL;
-        media_plugin = mMediaImpl->getMediaPlugin();
-        if(media_plugin)
-        {
-            if(media_plugin->pluginSupportsMediaTime())
-            {
-                args["[CurrentURL]"] =  mMediaImpl->getMediaURL();
-            }
-            else
-            {
-                args["[CurrentURL]"] =  media_plugin->getLocation();
-            }
-            media_url = LLTrans::getString("CurrentURL", args);
-
-        }
-    }
-    else if(mMediaEntry->getCurrentURL() != "")
+    if(mMediaEntry->getCurrentURL() != "")
     {
         args["[CurrentURL]"] = mMediaEntry->getCurrentURL();
         media_url = LLTrans::getString("CurrentURL", args);
@@ -542,34 +523,12 @@ void LLInspectObject::updatePrice(LLSelectNode* nodep)
 
 void LLInspectObject::updateSecureBrowsing()
 {
+    // Always false: this depended on hasMedia(), which is always false now that the
+    // legacy LLPlugin media engine is gone (see LLViewerMediaImpl::hasMedia()'s own
+    // comment). TODO(cleanup): a real embedded-browser equivalent would need its current
+    // URL (already tracked via LLViewerMediaImpl::getCurrentMediaURL()) checked for an
+    // https:// prefix here instead.
     bool is_secure_browsing = false;
-
-    if(mMediaImpl.notNull()
-       && mMediaImpl->hasMedia())
-    {
-        LLPluginClassMedia* media_plugin = NULL;
-        std::string current_url = "";
-        media_plugin = mMediaImpl->getMediaPlugin();
-        if(media_plugin)
-        {
-            if(media_plugin->pluginSupportsMediaTime())
-            {
-                current_url = mMediaImpl->getMediaURL();
-            }
-            else
-            {
-                current_url =  media_plugin->getLocation();
-            }
-        }
-
-        std::string prefix =  std::string("https://");
-        std::string test_prefix = current_url.substr(0, prefix.length());
-        LLStringUtil::toLower(test_prefix);
-        if(test_prefix == prefix)
-        {
-            is_secure_browsing = true;
-        }
-    }
     getChild<LLUICtrl>("secure_browsing")->setVisible(is_secure_browsing);
 }
 

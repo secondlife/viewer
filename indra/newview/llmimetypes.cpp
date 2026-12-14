@@ -40,8 +40,6 @@ std::string sDefaultLabel;
     // Returned when we don't know what to do with the mime type
 std::string sDefaultWidgetType;
     // Returned when we don't know what widget set to use
-std::string sDefaultImpl;
-    // Returned when we don't know what impl to use
 std::string sXMLFilename;
     // Squirrel away XML filename so we know how to reset
 std::string DEFAULT_MIME_TYPE = "none/none";
@@ -72,10 +70,6 @@ bool LLMIMETypes::parseMIMETypes(const std::string& xml_filename)
         {
             sDefaultWidgetType = node->getTextContents();
         }
-        else if (node->hasName("defaultimpl"))
-        {
-            sDefaultImpl = node->getTextContents();
-        }
         else if (node->hasName("mimetype") || node->hasName("scheme"))
         {
             std::string mime_type;
@@ -92,10 +86,6 @@ bool LLMIMETypes::parseMIMETypes(const std::string& xml_filename)
                 else if (child->hasName("widgettype"))
                 {
                     info.mWidgetType = child->getTextContents();
-                }
-                else if (child->hasName("impl"))
-                {
-                    info.mImpl = child->getTextContents();
                 }
             }
             sMap[mime_type] = info;
@@ -175,20 +165,6 @@ std::string LLMIMETypes::widgetType(const std::string& mime_type)
     else
     {
         return sDefaultWidgetType;
-    }
-}
-
-// static
-std::string LLMIMETypes::implType(const std::string& mime_type)
-{
-    mime_info_map_t::const_iterator it = sMap.find(mime_type);
-    if (it != sMap.end())
-    {
-        return it->second.mImpl;
-    }
-    else
-    {
-        return sDefaultImpl;
     }
 }
 

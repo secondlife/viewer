@@ -59,7 +59,7 @@ public:
     void            updateAgreeEnabled(bool enabled);
 
     // inherited from LLViewerMediaObserver
-    void handleMediaEvent(LLPluginClassMedia* self, EMediaEvent event) override;
+    void handleMediaEvent(EMediaEvent event) override;
 
 private:
     static void testSiteIsAliveCoro(LLHandle<LLFloater> handle, std::string url);

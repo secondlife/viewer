@@ -41,7 +41,6 @@
 #include "llviewerparcelmediaautoplay.h"
 #include "llnotificationsutil.h"
 //#include "llfirstuse.h"
-#include "llpluginclassmedia.h"
 #include "llviewertexture.h"
 #include "llcorehttputil.h"
 
@@ -267,12 +266,10 @@ void LLViewerParcelMedia::focus(bool focus)
 // static
 LLPluginClassMediaOwner::EMediaStatus LLViewerParcelMedia::getStatus()
 {
+    // Always MEDIA_NONE: this depended on hasMedia(), which is always false now that the
+    // legacy LLPlugin media engine is gone (see LLViewerMediaImpl::hasMedia()'s own
+    // comment).
     LLPluginClassMediaOwner::EMediaStatus result = LLPluginClassMediaOwner::MEDIA_NONE;
-
-    if(mMediaImpl.notNull() && mMediaImpl->hasMedia())
-    {
-        result = mMediaImpl->getMediaPlugin()->getStatus();
-    }
 
     return result;
 }
@@ -472,7 +469,7 @@ void LLViewerParcelMedia::sendMediaNavigateMessage(const std::string& url)
 /////////////////////////////////////////////////////////////////////////////////////////
 // inherited from LLViewerMediaObserver
 // virtual
-void LLViewerParcelMedia::handleMediaEvent(LLPluginClassMedia* self, EMediaEvent event)
+void LLViewerParcelMedia::handleMediaEvent(EMediaEvent event)
 {
     switch(event)
     {
@@ -502,8 +499,7 @@ void LLViewerParcelMedia::handleMediaEvent(LLPluginClassMedia* self, EMediaEvent
 
         case MEDIA_EVENT_CURSOR_CHANGED:
         {
-            // self is nullptr for an embedded-browser-originated event.
-            LL_DEBUGS("Media") <<  "Media event:  MEDIA_EVENT_CURSOR_CHANGED, new cursor is " << (self ? self->getCursorName() : "(embedded browser)") << LL_ENDL;
+            LL_DEBUGS("Media") <<  "Media event:  MEDIA_EVENT_CURSOR_CHANGED" << LL_ENDL;
         };
         break;
 
@@ -515,26 +511,27 @@ void LLViewerParcelMedia::handleMediaEvent(LLPluginClassMedia* self, EMediaEvent
 
         case MEDIA_EVENT_NAVIGATE_COMPLETE:
         {
-            LL_DEBUGS("Media") <<  "Media event:  MEDIA_EVENT_NAVIGATE_COMPLETE, result string is: " << (self ? self->getNavigateResultString() : "(embedded browser)") << LL_ENDL;
+            LL_DEBUGS("Media") <<  "Media event:  MEDIA_EVENT_NAVIGATE_COMPLETE" << LL_ENDL;
         };
         break;
 
         case MEDIA_EVENT_PROGRESS_UPDATED:
         {
-            LL_DEBUGS("Media") <<  "Media event:  MEDIA_EVENT_PROGRESS_UPDATED, loading at " << self->getProgressPercent() << "%" << LL_ENDL;
+            // Never fired for the embedded-browser backend -- the legacy plugin engine
+            // that used to raise this is gone.
+            LL_DEBUGS("Media") <<  "Media event:  MEDIA_EVENT_PROGRESS_UPDATED" << LL_ENDL;
         };
         break;
 
         case MEDIA_EVENT_STATUS_TEXT_CHANGED:
         {
-            // self is nullptr for an embedded-browser-originated event.
-            LL_DEBUGS("Media") <<  "Media event:  MEDIA_EVENT_STATUS_TEXT_CHANGED, new status text is: " << (self ? self->getStatusText() : "(embedded browser)") << LL_ENDL;
+            LL_DEBUGS("Media") <<  "Media event:  MEDIA_EVENT_STATUS_TEXT_CHANGED" << LL_ENDL;
         };
         break;
 
         case MEDIA_EVENT_LOCATION_CHANGED:
         {
-            LL_DEBUGS("Media") <<  "Media event:  MEDIA_EVENT_LOCATION_CHANGED, new uri is: " << (self ? self->getLocation() : "(embedded browser)") << LL_ENDL;
+            LL_DEBUGS("Media") <<  "Media event:  MEDIA_EVENT_LOCATION_CHANGED" << LL_ENDL;
         };
         break;
 
@@ -546,15 +543,13 @@ void LLViewerParcelMedia::handleMediaEvent(LLPluginClassMedia* self, EMediaEvent
 
         case MEDIA_EVENT_CLICK_LINK_HREF:
         {
-            // self is nullptr for an embedded-browser-originated event.
-            LL_DEBUGS("Media") <<  "Media event:  MEDIA_EVENT_CLICK_LINK_HREF, target is \"" << (self ? self->getClickTarget() : "(embedded browser)") << "\", uri is " << (self ? self->getClickURL() : "(embedded browser)") << LL_ENDL;
+            LL_DEBUGS("Media") <<  "Media event:  MEDIA_EVENT_CLICK_LINK_HREF" << LL_ENDL;
         };
         break;
 
         case MEDIA_EVENT_CLICK_LINK_NOFOLLOW:
         {
-            // self is nullptr for an embedded-browser-originated event.
-            LL_DEBUGS("Media") <<  "Media event:  MEDIA_EVENT_CLICK_LINK_NOFOLLOW, uri is " << (self ? self->getClickURL() : "(embedded browser)") << LL_ENDL;
+            LL_DEBUGS("Media") <<  "Media event:  MEDIA_EVENT_CLICK_LINK_NOFOLLOW" << LL_ENDL;
         };
         break;
 
@@ -596,26 +591,31 @@ void LLViewerParcelMedia::handleMediaEvent(LLPluginClassMedia* self, EMediaEvent
 
         case MEDIA_EVENT_FILE_DOWNLOAD_PROGRESS:
         {
-            LL_DEBUGS("Media") << "Media event:  MEDIA_EVENT_FILE_DOWNLOAD_PROGRESS, progress " << self->getFileDownloadProgressPercent()
-                               << "% is coplete: " << (self->getFileDownloadProgressComplete() ? "true" : "false") << LL_ENDL;
+            LL_DEBUGS("Media") << "Media event:  MEDIA_EVENT_FILE_DOWNLOAD_PROGRESS" << LL_ENDL;
         }
         break;
 
         case MEDIA_EVENT_GEOMETRY_CHANGE:
         {
-            LL_DEBUGS("Media") << "Media event:  MEDIA_EVENT_GEOMETRY_CHANGE, uuid is " << self->getClickUUID() << LL_ENDL;
+            // Never fired for the embedded-browser backend -- the legacy plugin engine
+            // that used to raise this is gone.
+            LL_DEBUGS("Media") << "Media event:  MEDIA_EVENT_GEOMETRY_CHANGE" << LL_ENDL;
         }
         break;
 
         case MEDIA_EVENT_AUTH_REQUEST:
         {
-            LL_DEBUGS("Media") <<  "Media event:  MEDIA_EVENT_AUTH_REQUEST, url " << self->getAuthURL() << ", realm " << self->getAuthRealm() << LL_ENDL;
+            // Never fired for the embedded-browser backend -- the legacy plugin engine
+            // that used to raise this is gone.
+            LL_DEBUGS("Media") <<  "Media event:  MEDIA_EVENT_AUTH_REQUEST" << LL_ENDL;
         }
         break;
 
         case MEDIA_EVENT_LINK_HOVERED:
         {
-            LL_DEBUGS("Media") <<  "Media event:  MEDIA_EVENT_LINK_HOVERED, hover text is: " << self->getHoverText() << LL_ENDL;
+            // Never fired for the embedded-browser backend -- the legacy plugin engine
+            // that used to raise this is gone.
+            LL_DEBUGS("Media") <<  "Media event:  MEDIA_EVENT_LINK_HOVERED" << LL_ENDL;
         };
         break;
     };

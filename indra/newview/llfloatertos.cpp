@@ -102,12 +102,12 @@ bool LLFloaterTOS::postBuild()
         // Don't use the start_url parameter for this browser instance -- it may finish loading before we get to add our observer.
         // Store the URL separately and navigate here instead.
         web_browser->navigateTo( getString( "loading_url" ) );
-        LLPluginClassMedia* media_plugin = web_browser->getMediaPlugin();
-        if (media_plugin)
-        {
-            // All links from tos_html should be opened in external browser
-            media_plugin->setOverrideClickTarget("_external");
-        }
+        // TODO(cleanup): All links from tos_html were meant to open in the external
+        // browser via LLPluginClassMedia::setOverrideClickTarget("_external"), which only
+        // ever existed on the legacy LLPlugin media engine, now gone -- the
+        // embedded-browser backend has no equivalent override-click-target mechanism, so
+        // this behavior is currently lost for that backend. Needs a real fix, not
+        // guessed here.
 #endif
     }
 
@@ -221,7 +221,7 @@ void LLFloaterTOS::onCancel( void* userdata )
 }
 
 //virtual
-void LLFloaterTOS::handleMediaEvent(LLPluginClassMedia* /*self*/, EMediaEvent event)
+void LLFloaterTOS::handleMediaEvent(EMediaEvent event)
 {
     if(event == MEDIA_EVENT_NAVIGATE_COMPLETE)
     {
