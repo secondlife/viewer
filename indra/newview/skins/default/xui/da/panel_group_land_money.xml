@@ -52,7 +52,7 @@
 			m²
 		</text>
 		<text name="your_contribution_max_value">
-			([BELØB] maks.)
+			([AMOUNT] maks.)
 		</text>
 		<text name="group_over_limit_text">
 			Der kræves flere penge for at supportere det land der er i brug

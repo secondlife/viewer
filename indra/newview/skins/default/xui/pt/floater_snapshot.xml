@@ -72,6 +72,6 @@
 		[WIDTH]px (largura) x [HEIGHT]px (altura)
 	</text>
 	<text name="file_size_label">
-		[TAMANHO] KB
+		[SIZE] KB
 	</text>
 </floater>

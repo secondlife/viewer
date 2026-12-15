@@ -13,7 +13,7 @@
 		Executando
 	</panel.string>
 	<panel.string name="Title">
-		Script: [NOME]
+		Script: [NAME]
 	</panel.string>
 	<panel.string name="external_editor_not_set">
 		Selecione um editor configurando a variável de ambiente LL_SCRIPT_EDITOR ou o ExternalEditor.

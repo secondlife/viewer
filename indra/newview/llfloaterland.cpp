@@ -1265,7 +1265,7 @@ void LLPanelLandObjects::refresh()
     if (!parcel || gDisconnected)
     {
         mSWTotalObjects->setTextArg("[COUNT]", llformat("%d", 0));
-        mSWTotalObjects->setTextArg("[TOTAL]", llformat("%d", 0));
+        mSWTotalObjects->setTextArg("[MAX]", llformat("%d", 0));
         mSWTotalObjects->setTextArg("[AVAILABLE]", llformat("%d", 0));
         mObjectContribution->setTextArg("[COUNT]", llformat("%d", 0));
         mTotalObjects->setTextArg("[COUNT]", llformat("%d", 0));

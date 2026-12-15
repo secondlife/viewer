@@ -1270,7 +1270,7 @@ void LLFloaterBuyLandUI::refreshUI()
         getChildView("purchase_action")->setVisible(false);
         getChildView("currency_reason")->setVisible(false);
         getChildView("currency_balance")->setVisible(false);
-        getChildView("remove_group_donation")->setVisible(false);
+        getChildView("remove_contribution")->setVisible(false);
     }
 
 

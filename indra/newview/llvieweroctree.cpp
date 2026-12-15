@@ -1116,6 +1116,11 @@ void LLOcclusionCullingGroup::checkOcclusion()
         return;
     }
 
+    if (!parent && mOctreeNode && mOctreeNode->isEmpty() && isOcclusionState(LLOcclusionCullingGroup::OCCLUDED))
+    {   // an empty root is never queued for another occlusion query, so it must not stay occluded
+        clearOcclusionState(LLOcclusionCullingGroup::OCCLUDED, LLOcclusionCullingGroup::STATE_MODE_DIFF);
+    }
+
     if (mOcclusionQuery[LLViewerCamera::sCurCameraID] && isOcclusionState(QUERY_PENDING))
     {
         if (isOcclusionState(DISCARD_QUERY))
