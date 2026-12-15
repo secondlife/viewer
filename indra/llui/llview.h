@@ -671,8 +671,6 @@ public:
     // Show camera position and direction in Camera Controls floater
     static bool sDebugCamera;
 
-    static bool sIsRectDirty;
-    static LLRect sDirtyRect;
 
     // Draw widget names and sizes when drawing debug rectangles, turning this
     // off is useful to make the rectangles themselves easier to see.

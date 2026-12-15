@@ -61,8 +61,6 @@ S32     LLView::sDepth = 0;
 bool    LLView::sDebugRects = false;
 bool    LLView::sDebugUnicode = false;
 bool    LLView::sDebugCamera = false;
-bool    LLView::sIsRectDirty = false;
-LLRect  LLView::sDirtyRect;
 bool    LLView::sDebugRectsShowNames = true;
 bool    LLView::sDebugKeys = false;
 bool    LLView::sDebugMouseHandling = false;
@@ -1242,7 +1240,7 @@ void LLView::drawChildren()
             if (viewp->getVisible() && viewp->getRect().isValid())
             {
                 LLRect screen_rect = viewp->calcScreenRect();
-                if ( rootp->getLocalRect().overlaps(screen_rect)  && sDirtyRect.overlaps(screen_rect))
+                if ( rootp->getLocalRect().overlaps(screen_rect))
                 {
                     LLUI::pushMatrix();
                     {
@@ -1285,16 +1283,6 @@ void LLView::dirtyRect()
 
         // Propagate the "something below me changed" signal up the chain
         ++cur->mRectDirtyGeneration;
-    }
-
-    if (!sIsRectDirty)
-    {
-        sDirtyRect = cur->calcScreenRect();
-        sIsRectDirty = true;
-    }
-    else
-    {
-        sDirtyRect.unionWith(cur->calcScreenRect());
     }
 }
 
