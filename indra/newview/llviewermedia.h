@@ -669,12 +669,18 @@ private:
     bool mEmbeddedBrowserUnloadPending = false;
     LLTimer mEmbeddedBrowserUnloadTimer;
     // Owns the most recent embedded-browser frame snapshot handed to doMediaTexUpdate().
-    // preMediaTexUpdate() replaces this with a fresh copy every frame; update()'s async
+    // preMediaTexUpdate() reuses this buffer from one update to the next, copying only the
+    // part of the page that changed into it while it still holds the last copy from tab
+    // mEmbeddedBrowserFrameSnapshotTab, and replaces it only if something else still holds
+    // it. update()'s async
     // GL-upload lambda captures a local copy of the shared_ptr (not just the raw data
     // pointer) so the buffer it reads from stays alive for the lambda's lifetime even
     // if this member is reassigned or the underlying LLEmbeddedBrowser tab is resized
     // or destroyed before the worker thread gets around to running it.
     std::shared_ptr<std::vector<U8>> mEmbeddedBrowserFrameSnapshot;
+    // The embedded-browser tab whose pixels mEmbeddedBrowserFrameSnapshot holds, kept up to
+    // date by every copyNewPixels() call into it; -1 if none.
+    S64 mEmbeddedBrowserFrameSnapshotTab = -1;
     std::string mEmbeddedBrowserTitle;
     // See getClickURL()/getClickTarget()/getClickUUID()/getClickNavType() above.
     std::string mEmbeddedClickURL;

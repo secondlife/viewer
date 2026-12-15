@@ -4628,15 +4628,30 @@ bool LLViewerMediaImpl::preMediaTexUpdate(LLViewerMediaTexture*& media_tex, U8*&
             // that isn't repainting costs no copy and no upload at all. The whole current
             // page is taken anyway when the GL texture doesn't hold the last upload (new,
             // recreated or replaced texture, nothing uploaded yet).
-            auto snapshot = std::make_shared<std::vector<U8>>();
+            //
+            // The snapshot buffer is kept and reused from one update to the next: a fresh
+            // page-sized vector per new frame meant allocating, page-faulting in and freeing
+            // megabytes on the main thread every time media painted (every other frame for
+            // 30 fps media), which showed as regular frame time spikes. No upload can still
+            // be reading it here (see mTextureUpdatePending above); a new one is made only if
+            // something else still holds it. While it still holds this tab's last copy, only
+            // the part of the page that changed is copied into it.
+            if (!mEmbeddedBrowserFrameSnapshot || mEmbeddedBrowserFrameSnapshot.use_count() > 1)
+            {
+                mEmbeddedBrowserFrameSnapshot = std::make_shared<std::vector<U8>>();
+                mEmbeddedBrowserFrameSnapshotTab = -1;
+            }
+            std::vector<U8>& snapshot = *mEmbeddedBrowserFrameSnapshot;
+            const bool snapshot_current = (mEmbeddedBrowserFrameSnapshotTab == (S64)mEmbeddedBrowserId);
             unsigned int media_width = 0;
             unsigned int media_height = 0;
             unsigned int dirty_x = 0;
             unsigned int dirty_y = 0;
             unsigned int dirty_width = 0;
             unsigned int dirty_height = 0;
-            bool copied = LLEmbeddedBrowser::getInstance()->copyNewPixels(mEmbeddedBrowserId, *snapshot, media_width, media_height,
-                                                                         dirty_x, dirty_y, dirty_width, dirty_height, false);
+            bool copied = LLEmbeddedBrowser::getInstance()->copyNewPixels(mEmbeddedBrowserId, snapshot, media_width, media_height,
+                                                                         dirty_x, dirty_y, dirty_width, dirty_height, false,
+                                                                         snapshot_current);
             if (!copied)
             {
                 LLViewerMediaTexture* current_tex = LLViewerTextureManager::findMediaTexture(mTextureId);
@@ -4649,8 +4664,13 @@ bool LLViewerMediaImpl::preMediaTexUpdate(LLViewerMediaTexture*& media_tex, U8*&
                     current_tex->setPlaying(true);
                     return false;
                 }
-                copied = LLEmbeddedBrowser::getInstance()->copyNewPixels(mEmbeddedBrowserId, *snapshot, media_width, media_height,
+                copied = LLEmbeddedBrowser::getInstance()->copyNewPixels(mEmbeddedBrowserId, snapshot, media_width, media_height,
                                                                         dirty_x, dirty_y, dirty_width, dirty_height, true);
+            }
+            if (copied)
+            {
+                // Whether or not it is uploaded below, the buffer now matches the tab.
+                mEmbeddedBrowserFrameSnapshotTab = (S64)mEmbeddedBrowserId;
             }
 
             media_tex = updateMediaImage((S32)media_width, (S32)media_height);
@@ -4669,7 +4689,6 @@ bool LLViewerMediaImpl::preMediaTexUpdate(LLViewerMediaTexture*& media_tex, U8*&
 
                 if (copied && width > 0 && height > 0)
                 {
-                    mEmbeddedBrowserFrameSnapshot = snapshot;
                     data = mEmbeddedBrowserFrameSnapshot->data();
                     retval = true;
                 }

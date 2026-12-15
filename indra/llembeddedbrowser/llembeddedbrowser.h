@@ -243,9 +243,12 @@ class LLEmbeddedBrowserTab
         // buffer that changed since then -- in the buffer's own bottom-up rows, the same as
         // the pixels. force copies the current buffer even without a new frame and reports
         // all of it as changed (e.g. for a texture that was just recreated).
+        // out_pixels_current says out_pixels still holds what the last call to this tab
+        // copied into it, unchanged: then only the part that changed since is copied, into
+        // its existing storage. Otherwise the whole buffer is copied.
         bool copyNewPixels(std::vector<unsigned char>& out_pixels, unsigned int& out_width, unsigned int& out_height,
                            unsigned int& out_dirty_x, unsigned int& out_dirty_y, unsigned int& out_dirty_width,
-                           unsigned int& out_dirty_height, bool force);
+                           unsigned int& out_dirty_height, bool force, bool out_pixels_current = false);
         void navigate(const std::string& url);
         // Back/forward/stop, straight into llCefBrowserManager::GoBack()/GoForward()/
         // StopLoad(). Fire-and-forget, same as cut()/copy()/paste().
@@ -578,7 +581,8 @@ class LLEmbeddedBrowser : public LLSingleton<LLEmbeddedBrowser> {
         bool copyPixels(unsigned int id, std::vector<unsigned char>& out_pixels, unsigned int& out_width, unsigned int& out_height);
         bool copyNewPixels(unsigned int id, std::vector<unsigned char>& out_pixels, unsigned int& out_width,
                            unsigned int& out_height, unsigned int& out_dirty_x, unsigned int& out_dirty_y,
-                           unsigned int& out_dirty_width, unsigned int& out_dirty_height, bool force);
+                           unsigned int& out_dirty_width, unsigned int& out_dirty_height, bool force,
+                           bool out_pixels_current = false);
         unsigned int getWidth(unsigned int id);
         unsigned int getHeight(unsigned int id);
         void navigate(unsigned int id, const std::string& url);

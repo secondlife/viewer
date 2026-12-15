@@ -886,7 +886,7 @@ bool LLEmbeddedBrowserTab::copyPixels(std::vector<unsigned char>& out_pixels, un
 
 bool LLEmbeddedBrowserTab::copyNewPixels(std::vector<unsigned char>& out_pixels, unsigned int& out_width,
                                          unsigned int& out_height, unsigned int& out_dirty_x, unsigned int& out_dirty_y,
-                                         unsigned int& out_dirty_width, unsigned int& out_dirty_height, bool force)
+                                         unsigned int& out_dirty_width, unsigned int& out_dirty_height, bool force, bool out_pixels_current)
 {
     LLMutexLock lock(&mPixelMutex);
 
@@ -897,7 +897,6 @@ bool LLEmbeddedBrowserTab::copyNewPixels(std::vector<unsigned char>& out_pixels,
 
     out_width = mWidth;
     out_height = mHeight;
-    out_pixels.assign(mPixels, mPixels + (size_t)mWidth * mHeight * mDepth);
 
     DirtyRect dirty{ 0, 0, mWidth, mHeight };
     if (mHasNewFrame && !force)
@@ -907,6 +906,31 @@ bool LLEmbeddedBrowserTab::copyNewPixels(std::vector<unsigned char>& out_pixels,
         dirty.mX1 = llmin(mNewFrameDirty.mX1, mWidth);
         dirty.mY1 = llmin(mNewFrameDirty.mY1, mHeight);
     }
+
+    const size_t row_bytes = (size_t)mWidth * mDepth;
+    const size_t total_bytes = row_bytes * mHeight;
+    if (out_pixels_current && !force && out_pixels.size() == total_bytes)
+    {
+        // out_pixels already holds this tab's pixels as of the last call, so only the part
+        // that changed since then is copied, into its existing storage: no allocation, and
+        // no copy of the parts of the page that didn't change.
+        if (dirty.mX1 > dirty.mX0 && dirty.mY1 > dirty.mY0)
+        {
+            const size_t x_offset = (size_t)dirty.mX0 * mDepth;
+            const size_t copy_bytes = (size_t)(dirty.mX1 - dirty.mX0) * mDepth;
+            for (unsigned int y = dirty.mY0; y < dirty.mY1; ++y)
+            {
+                const size_t offset = (size_t)y * row_bytes + x_offset;
+                memcpy(out_pixels.data() + offset, mPixels + offset, copy_bytes);
+            }
+        }
+    }
+    else
+    {
+        // assign() keeps out_pixels' storage when it is already big enough.
+        out_pixels.assign(mPixels, mPixels + total_bytes);
+    }
+
     out_dirty_x = dirty.mX0;
     out_dirty_y = dirty.mY0;
     out_dirty_width = (dirty.mX1 > dirty.mX0) ? dirty.mX1 - dirty.mX0 : 0;
@@ -2211,12 +2235,13 @@ const unsigned char* LLEmbeddedBrowser::getPixels(unsigned int id)
 
 bool LLEmbeddedBrowser::copyNewPixels(unsigned int id, std::vector<unsigned char>& out_pixels, unsigned int& out_width,
                                       unsigned int& out_height, unsigned int& out_dirty_x, unsigned int& out_dirty_y,
-                                      unsigned int& out_dirty_width, unsigned int& out_dirty_height, bool force)
+                                      unsigned int& out_dirty_width, unsigned int& out_dirty_height, bool force,
+                                      bool out_pixels_current)
 {
     if (auto tab = findTab(id))
     {
         return tab->copyNewPixels(out_pixels, out_width, out_height, out_dirty_x, out_dirty_y,
-                                  out_dirty_width, out_dirty_height, force);
+                                  out_dirty_width, out_dirty_height, force, out_pixels_current);
     }
     return false;
 }
