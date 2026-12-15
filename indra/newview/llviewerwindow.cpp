@@ -5213,7 +5213,7 @@ bool LLViewerWindow::saveSnapshot(const std::string& filepath, S32 image_width, 
     LLPointer<LLImageRaw> raw = new LLImageRaw;
     // Don't keep the window's aspect ratio: an image with another aspect ratio
     // shows the middle of the window's view, instead of the whole view stretched.
-    bool success = rawSnapshot(raw, image_width, image_height, false, false, show_ui, show_hud, do_rebuild, false, show_balance, type);
+    bool success = rawSnapshot(raw, image_width, image_height, false, false, show_ui, show_hud, do_rebuild, false, show_balance, type, MAX_SNAPSHOT_IMAGE_SIZE, format == LLSnapshotModel::SNAPSHOT_FORMAT_BMP);
 
     if (success)
     {
@@ -5281,7 +5281,7 @@ bool LLViewerWindow::thumbnailSnapshot(LLImageRaw *raw, S32 preview_width, S32 p
 // Since the required size might be bigger than the available screen, this method rerenders the scene in parts (called subimages) and copy
 // the results over to the final raw image.
 bool LLViewerWindow::rawSnapshot(LLImageRaw *raw, S32 image_width, S32 image_height,
-    bool keep_window_aspect, bool is_texture, bool show_ui, bool show_hud, bool do_rebuild, bool no_post, bool show_balance, LLSnapshotModel::ESnapshotLayerType type, S32 max_size)
+    bool keep_window_aspect, bool is_texture, bool show_ui, bool show_hud, bool do_rebuild, bool no_post, bool show_balance, LLSnapshotModel::ESnapshotLayerType type, S32 max_size, bool pad_for_bmp)
 {
     if (!raw)
     {
@@ -5594,7 +5594,10 @@ bool LLViewerWindow::rawSnapshot(LLImageRaw *raw, S32 image_width, S32 image_hei
 
     // Pre-pad image to number of pixels such that the line length is a multiple of 4 bytes (for BMP encoding)
     // Note: this formula depends on the number of components being 3.  Not obvious, but it's correct.
-    image_width += (image_width * 3) % 4;
+    if (pad_for_bmp)
+    {
+        image_width += (image_width * 3) % 4;
+    }
 
     bool ret = true ;
     // Resize image
