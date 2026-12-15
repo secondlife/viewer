@@ -494,6 +494,9 @@ public:
     void applyEmbeddedBrowserSize();
     // Switches small or far in-world media to half size and back -- see setPriority().
     void updateEmbeddedBrowserHalfSize(bool in_world);
+    // Whether the camera is both close to and squarely facing this media's object --
+    // exempts it from half size unconditionally, same as focus/hover. See its own comment.
+    bool isLookedAtDirectly() const;
     S32 getProximity() const { return mProximity; };
     F64 getProximityDistance() const { return mProximityDistance; };
 
@@ -642,6 +645,10 @@ private:
     // new tab of the same media, and since when it has been at low priority (-1: not).
     bool mEmbeddedBrowserHalfSize = false;
     F64 mEmbeddedBrowserLowPrioritySince = -1.0;
+    // Since when priority has been back at normal-or-above while still at half size (-1: not) --
+    // the recovery-side hysteresis in updateEmbeddedBrowserHalfSize(), separate from the
+    // focus/hover case (which clears half size instantly, no dwell at all).
+    F64 mEmbeddedBrowserNormalPrioritySince = -1.0;
     // A newly computed rank higher than mEmbeddedBrowserAppliedRank is a demotion
     // and goes through these; anything else applies immediately.
     // Debounces a render-rate DEMOTION only (see EMBEDDED_BROWSER_RENDER_RATE_
