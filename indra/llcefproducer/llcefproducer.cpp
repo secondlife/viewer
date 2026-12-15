@@ -54,6 +54,7 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <csignal>
 #include <cstdio>
 #include <cstdlib>
@@ -1376,9 +1377,78 @@ int run_producer(int argc, char** argv)
 
     LLShmCommand cmd;
 
+    // TEMPORARY DIAGNOSTIC, added 2026-12-15 for the QA frame-rate-consistency
+    // investigation -- strip this back out once that's resolved either way. Same
+    // style/purpose as the 2026-11-11 phase-timing instrumentation (stripped after
+    // that investigation concluded -- see project_embedded_browser_ebf_hittest_bug_
+    // 2026_11_09.md), which already confirmed DoMessageLoopWork()/Tick()'s own cost
+    // scales badly with live-instance count under heavy load (50ms-1000ms+ at ~9-10
+    // instances). This logs a periodic summary (not a per-call line -- at normal,
+    // non-churning instance counts the per-call cost is small enough that logging
+    // every single one would be mostly noise) so a QA session's frame-consistency
+    // tool run can be correlated, by wall-clock time, against whether tick cost and
+    // its variance track live instance count even well short of the churn threshold.
+    //
+    // 2026-12-15 update: a first QA run at live=1-2 showed Tick() itself consistently
+    // under ~5ms (mean well under 1ms) -- nowhere near the November find, which only
+    // showed up at ~9-10 live instances. So at the instance counts QA actually tested,
+    // Tick()'s own cost is not the bottleneck. Added two more measurements to find
+    // what is: the main loop's own iteration period (tests whether sleep_for(1ms)'s
+    // own cadence is jittery even with ScopedTimerResolution's 1ms timer resolution
+    // applied), and the actual call-to-call interval of RequestRepaint() per slot (the
+    // closest proxy to what a page-side requestAnimationFrame-based frame-consistency
+    // tool actually measures -- a slot can have a cheap Tick() and STILL get an uneven
+    // repaint cadence if the loop's own iteration period is jittery, or if the
+    // repaint_due threshold check itself introduces beat/quantization effects).
+    //
+    // A follow-up run with both these measurements in place showed exactly that: Tick()
+    // stayed sub-ms, but RequestRepaint()'s own interval ran ~1-1.2ms over the nominal
+    // 16.667ms (60fps) target, consistently, every window -- the repaint_due check only
+    // fires once per ~2ms loop iteration, so whenever the threshold is crossed, the
+    // repaint doesn't fire until the next iteration notices it. A second developer
+    // (Trish) found and fixed a real, independent contributor to this same symptom
+    // around the same time -- see ScopedTimerResolution below, and the frame-snapshot-
+    // reuse fix in llviewermedia.cpp/llembeddedbrowser.cpp -- both cherry-picked in
+    // alongside this diagnostic. Re-measure with those in place before chasing the
+    // repaint_due quantization effect itself any further.
+    std::uint64_t  tick_log_count       = 0;
+    double         tick_log_sum_ms      = 0.0;
+    double         tick_log_sum_sq_ms   = 0.0;
+    double         tick_log_max_ms      = 0.0;
+    std::uint64_t  loop_log_count       = 0;
+    double         loop_log_sum_ms      = 0.0;
+    double         loop_log_sum_sq_ms   = 0.0;
+    double         loop_log_max_ms      = 0.0;
+    bool           loop_log_have_prev   = false;
+    auto           loop_log_prev_now    = std::chrono::steady_clock::now();
+    auto           tick_log_window_start = std::chrono::steady_clock::now();
+    const std::chrono::milliseconds kTickLogWindow{1000};
+
+    struct RepaintIntervalStat
+    {
+        bool first = true; // skip the first-ever interval for a slot: no real prior request to diff against
+        std::uint64_t count = 0;
+        double sum_ms = 0.0;
+        double sum_sq_ms = 0.0;
+        double max_ms = 0.0;
+    };
+    std::vector<RepaintIntervalStat> repaint_log(slots.size());
+
     while (g_run)
     {
         const auto now = std::chrono::steady_clock::now();
+
+        // TEMPORARY DIAGNOSTIC (see its declaration's own comment above).
+        if (loop_log_have_prev)
+        {
+            const double iter_ms = std::chrono::duration<double, std::milli>(now - loop_log_prev_now).count();
+            ++loop_log_count;
+            loop_log_sum_ms    += iter_ms;
+            loop_log_sum_sq_ms += iter_ms * iter_ms;
+            loop_log_max_ms    = std::max(loop_log_max_ms, iter_ms);
+        }
+        loop_log_have_prev = true;
+        loop_log_prev_now = now;
 
         // Service slot requests first so a freshly-allocated slot gets a
         // chance to paint/publish within this same tick.
@@ -1619,8 +1689,16 @@ int run_producer(int argc, char** argv)
 #endif
 
         // Pumps every live browser and the resize-confirmation watchdog.
+        const auto tick_start = std::chrono::steady_clock::now();
         llCefBrowserLib::DoMessageLoopWork();
         manager->Tick();
+        const double tick_ms = std::chrono::duration<double, std::milli>(
+            std::chrono::steady_clock::now() - tick_start).count();
+
+        ++tick_log_count;
+        tick_log_sum_ms    += tick_ms;
+        tick_log_sum_sq_ms += tick_ms * tick_ms;
+        tick_log_max_ms    = std::max(tick_log_max_ms, tick_ms);
 
         for (std::size_t i = 0; i < slots.size(); ++i)
         {
@@ -1914,6 +1992,20 @@ int run_producer(int argc, char** argv)
             const bool repaint_due =
                 (now - s.last_repaint_request >= std::chrono::duration<double>(1.0 / effective_fps));
             if (repaint_due) {
+                // TEMPORARY DIAGNOSTIC (see its declaration's own comment above) -- the
+                // actual call-to-call interval, measured BEFORE last_repaint_request is
+                // overwritten below.
+                RepaintIntervalStat& rs = repaint_log[i];
+                if (!rs.first)
+                {
+                    const double interval_ms = std::chrono::duration<double, std::milli>(now - s.last_repaint_request).count();
+                    ++rs.count;
+                    rs.sum_ms += interval_ms;
+                    rs.sum_sq_ms += interval_ms * interval_ms;
+                    rs.max_ms = std::max(rs.max_ms, interval_ms);
+                }
+                rs.first = false;
+
                 s.last_repaint_request = now;
                 manager->RequestRepaint(s.cefHandle);
             }
@@ -1945,6 +2037,64 @@ int run_producer(int argc, char** argv)
                 update_cef_audio_route(s, int(i), *manager);
                 pump_cef_audio(s, int(i));
             }
+        }
+
+        // TEMPORARY DIAGNOSTIC (see the tick/loop/repaint_log declarations' own
+        // comment, further up) -- one consolidated periodic summary, covering the
+        // whole iteration (including this iteration's own repaint_due pass above),
+        // rather than three separately-timed windows.
+        if (now - tick_log_window_start >= kTickLogWindow)
+        {
+            std::size_t live_count = 0;
+            for (const Slot& s : slots) if (s.pub) ++live_count;
+
+            const double tick_mean = tick_log_sum_ms / double(std::max<std::uint64_t>(tick_log_count, 1));
+            const double tick_variance = tick_log_sum_sq_ms / double(std::max<std::uint64_t>(tick_log_count, 1)) - tick_mean * tick_mean;
+            std::ostringstream tick_stats;
+            tick_stats << "[tick-stats] n=" << tick_log_count << " live=" << live_count
+                       << " mean=" << tick_mean << "ms stddev=" << std::sqrt(std::max(tick_variance, 0.0))
+                       << "ms max=" << tick_log_max_ms << "ms";
+            log_info(tick_stats.str());
+
+            const double loop_mean = loop_log_sum_ms / double(std::max<std::uint64_t>(loop_log_count, 1));
+            const double loop_variance = loop_log_sum_sq_ms / double(std::max<std::uint64_t>(loop_log_count, 1)) - loop_mean * loop_mean;
+            std::ostringstream loop_stats;
+            loop_stats << "[loop-stats] n=" << loop_log_count
+                       << " mean=" << loop_mean << "ms stddev=" << std::sqrt(std::max(loop_variance, 0.0))
+                       << "ms max=" << loop_log_max_ms << "ms";
+            log_info(loop_stats.str());
+
+            for (std::size_t i = 0; i < repaint_log.size(); ++i)
+            {
+                RepaintIntervalStat& rs = repaint_log[i];
+                if (rs.count == 0) continue; // slot never live, or live with no repaint yet this window
+
+                const double repaint_mean = rs.sum_ms / double(rs.count);
+                const double repaint_variance = rs.sum_sq_ms / double(rs.count) - repaint_mean * repaint_mean;
+                std::ostringstream repaint_stats;
+                repaint_stats << "[repaint-stats] slot=" << i << " n=" << rs.count
+                              << " mean=" << repaint_mean << "ms stddev=" << std::sqrt(std::max(repaint_variance, 0.0))
+                              << "ms max=" << rs.max_ms << "ms";
+                log_info(repaint_stats.str());
+
+                rs.count = 0;
+                rs.sum_ms = 0.0;
+                rs.sum_sq_ms = 0.0;
+                rs.max_ms = 0.0;
+                // rs.first left alone: a slot's very next repaint after this reset still has
+                // a legitimate previous request to diff against (last_repaint_request itself
+                // isn't touched by this reset), unlike a slot's actual first-ever repaint.
+            }
+
+            tick_log_count = 0;
+            tick_log_sum_ms = 0.0;
+            tick_log_sum_sq_ms = 0.0;
+            tick_log_max_ms = 0.0;
+            loop_log_count = 0;
+            loop_log_sum_ms = 0.0;
+            loop_log_sum_sq_ms = 0.0;
+            loop_log_max_ms = 0.0;
+            tick_log_window_start = now;
         }
 
         std::this_thread::sleep_for(std::chrono::milliseconds(1));

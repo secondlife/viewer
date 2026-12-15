@@ -4541,6 +4541,46 @@ void LLViewerMediaImpl::update()
 
     if (preMediaTexUpdate(media_tex, data, data_width, data_height, x_pos, y_pos, width, height))
     {
+        // TEMPORARY DIAGNOSTIC (see its fields' own comment in llviewermedia.h) -- this
+        // tab's own call-to-call interval between successful texture updates, the
+        // Viewer-side half of the QA frame-rate-consistency investigation.
+        {
+            const F64 diag_now = LLFrameTimer::getElapsedSeconds();
+            if (mTexUpdateDiagLastTime >= 0.0)
+            {
+                const F64 interval_ms = (diag_now - mTexUpdateDiagLastTime) * 1000.0;
+                ++mTexUpdateDiagCount;
+                mTexUpdateDiagIntervalSum   += interval_ms;
+                mTexUpdateDiagIntervalSumSq += interval_ms * interval_ms;
+                mTexUpdateDiagIntervalMax    = llmax(mTexUpdateDiagIntervalMax, interval_ms);
+            }
+            mTexUpdateDiagLastTime = diag_now;
+
+            if (mTexUpdateDiagWindowStart < 0.0) mTexUpdateDiagWindowStart = diag_now;
+            if (mUseEmbeddedBrowser && mTexUpdateDiagCount > 0 && diag_now - mTexUpdateDiagWindowStart >= 1.0)
+            {
+                const F64 interval_mean = mTexUpdateDiagIntervalSum / F64(mTexUpdateDiagCount);
+                const F64 interval_var  = mTexUpdateDiagIntervalSumSq / F64(mTexUpdateDiagCount) - interval_mean * interval_mean;
+                const F64 duration_mean = mTexUpdateDiagCount > 0 ? mTexUpdateDiagDurationSum / F64(mTexUpdateDiagCount) : 0.0;
+                const F64 duration_var  = mTexUpdateDiagDurationSumSq / F64(mTexUpdateDiagCount) - duration_mean * duration_mean;
+                LL_INFOS("Media") << "[texupdate-stats] url=" << mCurrentMediaURL
+                    << " n=" << mTexUpdateDiagCount
+                    << " interval_mean=" << interval_mean << "ms interval_stddev=" << sqrt(llmax(interval_var, 0.0))
+                    << "ms interval_max=" << mTexUpdateDiagIntervalMax << "ms"
+                    << " duration_mean=" << duration_mean << "ms duration_stddev=" << sqrt(llmax(duration_var, 0.0))
+                    << "ms duration_max=" << mTexUpdateDiagDurationMax << "ms" << LL_ENDL;
+
+                mTexUpdateDiagCount         = 0;
+                mTexUpdateDiagIntervalSum   = 0.0;
+                mTexUpdateDiagIntervalSumSq = 0.0;
+                mTexUpdateDiagIntervalMax   = 0.0;
+                mTexUpdateDiagDurationSum   = 0.0;
+                mTexUpdateDiagDurationSumSq = 0.0;
+                mTexUpdateDiagDurationMax   = 0.0;
+                mTexUpdateDiagWindowStart   = diag_now;
+            }
+        }
+
         // Push update to worker thread
         auto main_queue = LLImageGLThread::sEnabledMedia ? mMainQueue.lock() : nullptr;
         // Keep this frame's embedded-browser pixel snapshot (if any) alive for as long as
@@ -4571,7 +4611,18 @@ void LLViewerMediaImpl::update()
 #if LL_IMAGEGL_THREAD_CHECK
                     media_tex->getGLTexture()->mActiveThread = LLThread::currentID();
 #endif
+                    // TEMPORARY DIAGNOSTIC (see llviewermedia.h) -- runs on the GL worker
+                    // thread; written with no lock, see that comment. LLTimer, not
+                    // LLFrameTimer: the latter's getElapsedSeconds() only updates once
+                    // per Viewer frame, so a start/end pair taken within the same frame
+                    // (as this one-call duration always is) would read back identical,
+                    // always exactly 0ms regardless of real elapsed time.
+                    LLTimer diag_timer;
                     doMediaTexUpdate(media_tex, data, data_width, data_height, x_pos, y_pos, width, height, true, copy_from);
+                    const F64 diag_ms = diag_timer.getElapsedTimeF64() * 1000.0;
+                    mTexUpdateDiagDurationSum   += diag_ms;
+                    mTexUpdateDiagDurationSumSq += diag_ms * diag_ms;
+                    mTexUpdateDiagDurationMax    = llmax(mTexUpdateDiagDurationMax, diag_ms);
                 },
                 [=, this, media_source = std::move(media_source)]() // callback to main thread
                 {
@@ -4589,7 +4640,14 @@ void LLViewerMediaImpl::update()
         }
         else
         {
+            // TEMPORARY DIAGNOSTIC (see llviewermedia.h) -- main thread here. LLTimer, not
+            // LLFrameTimer -- see the worker-thread call site's own comment above.
+            LLTimer diag_timer;
             doMediaTexUpdate(media_tex, data, data_width, data_height, x_pos, y_pos, width, height, false, copy_from); // otherwise, update on main thread
+            const F64 diag_ms = diag_timer.getElapsedTimeF64() * 1000.0;
+            mTexUpdateDiagDurationSum   += diag_ms;
+            mTexUpdateDiagDurationSumSq += diag_ms * diag_ms;
+            mTexUpdateDiagDurationMax    = llmax(mTexUpdateDiagDurationMax, diag_ms);
             mLastMediaTexName = mPendingMediaTexName;
             mLastMediaTexOnWorker = false;
         }
