@@ -67,7 +67,7 @@ namespace statics
         EXPECT_EQ(s,   statics::s)   << "s mismatch";
         EXPECT_EQ(uu,  statics::uu)  << "uu mismatch";
         EXPECT_EQ(dt,  statics::dt)  << "dt mismatch";
-        EXPECT_EQ(uri, statics::uri) << "uri mismatch";
+        EXPECT_EQ(uri.asString(), statics::uri.asString()) << "uri mismatch";
         EXPECT_EQ(bin, statics::bin) << "bin mismatch";
     }
 
