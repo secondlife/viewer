@@ -436,6 +436,18 @@ void LLEmbeddedBrowserTab::drainCommands()
             case kEventAddressChanged:
                 event.type = LLEmbeddedBrowserEventType::AddressChanged;
                 event.mText = std::string(cmd.text());
+                // Keep mCurrentUrl honest against the real displayed page, not just
+                // navigate()'s own idea of it -- goBack()/goForward() (and any other
+                // navigation that changes the address without going through
+                // navigate(), e.g. a clicked link) never touched it otherwise, so a
+                // same-URL re-navigate (see navigate()'s own dedup guard) could wrongly
+                // no-op against a stale value: Home after Back landed on the Home URL's
+                // *address bar text* with the previous page's content still showing,
+                // since navigate("home_url") silently did nothing.
+                {
+                    LLMutexLock lock(&mPixelMutex);
+                    mCurrentUrl = event.mText;
+                }
                 break;
             case kEventCursorChanged:
                 event.type = LLEmbeddedBrowserEventType::CursorChanged;
