@@ -308,7 +308,7 @@ Prøv venligst om lidt igen.
 	<string name="TooltipMustSingleDrop">
 		Kun et enkelt element kan trækkes ind her
 	</string>
-	<string name="TooltipPrice" value="L$[BELØB]:"/>
+	<string name="TooltipPrice" value="L$[AMOUNT]:"/>
 	<string name="TooltipHttpUrl">
 		Klik for at se denne hjemmeside
 	</string>

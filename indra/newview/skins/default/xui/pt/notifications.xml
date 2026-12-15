@@ -2262,7 +2262,7 @@ Cada um pode ver o status do outro (definição padrão).
 	<notification name="FriendshipAcceptedByMe">Oferta de amizada aceita.</notification>
 	<notification name="FriendshipDeclinedByMe">Oferta de amizada aceita.</notification>
 	<notification name="OfferCallingCard">
-		[NOME] está te oferecendo um cartão de visita.
+		[NAME] está te oferecendo um cartão de visita.
 Ele será um item no seu inventário, para você possa contatá-lo facilmente.
 		<form name="form">
 			<button name="Accept" text="Aceitar"/>

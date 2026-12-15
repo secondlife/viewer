@@ -103,8 +103,8 @@ consente [AMOUNT2] oggetti
 	</floater.string>
 	<floater.string name="info_price_string">
 		L$ [PRICE]
-([PREZZO_PER_MQ] L$/m²)
-[VENDUTO_CON_OGGETTI]
+([PRICE_PER_SQM] L$/m²)
+[SOLD_WITH_OBJECTS]
 	</floater.string>
 	<floater.string name="insufficient_land_credits">
 		Il gruppo [GROUP] avrà bisogno di contributi di crediti di utilizzo terreno sufficienti a coprire il terreno prima che l&apos;acquisto sia completato.

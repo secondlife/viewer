@@ -215,7 +215,7 @@
 				[COUNT] / [MAX] ([AVAILABLE]) uygun
 			</panel.string>
 			<panel.string name="objects_deleted_text">
-				[COUNT] / [MAX] ([SİLİNDİ] silinecek)
+				[COUNT] / [MAX] ([DELETED] silinecek)
 			</panel.string>
 			<text name="parcel_object_bonus">
 				Bölge Nesne Bonusu Faktörü: [BONUS]
