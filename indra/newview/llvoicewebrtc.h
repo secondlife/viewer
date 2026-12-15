@@ -807,7 +807,7 @@ class LLVoiceWebRTCAdHocConnection : public LLVoiceWebRTCConnection
 class LLWebRTCLogAdapter : public llwebrtc::LLWebRTCLogCallback
 {
 public:
-    ~LLWebRTCLogAdapter() {};
+~LLWebRTCLogAdapter() = default;
 
     void LogMessage(llwebrtc::LLWebRTCLogCallback::LogLevel level, const std::string& message) override;
 
