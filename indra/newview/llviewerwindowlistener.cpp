@@ -56,6 +56,8 @@ LLViewerWindowListener::LLViewerWindowListener(LLViewerWindow* llviewerwindow):
     add("saveSnapshot",
         "Save screenshot: [\"filename\"], [\"width\"], [\"height\"], [\"showui\"], [\"showhud\"], [\"rebuild\"], [\"type\"]\n"
         "type: \"COLOR\", \"DEPTH\"\n"
+        "In a DEPTH image, a pixel's value is its distance from the camera: 0 is the near plane,\n"
+        "and 255 is the draw distance (the setting RenderFarClip).\n"
         "Post on [\"reply\"] an event containing [\"ok\"]. If [\"type\"] isn't recognized,\n"
         "then [\"ok\"] is false, and the event also contains [\"error\"]",
         &LLViewerWindowListener::saveSnapshot,
