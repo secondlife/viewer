@@ -1674,7 +1674,7 @@ If the conversion creates any unprintable characters, they are converted to spac
 	<string name="LSLTipText_llXorBase64Strings" translate="false">
 string llXorBase64Strings(string s1, string s2)
 DEPRECATED!  Please use llXorBase64StringsCorrect instead.
-Incorrectly performs an exclusive or on two Base64 strings and returns a Base64 string.  s2 repeats if it is shorter than s1.  Retained for backwards compatability.
+Incorrectly performs an exclusive or on two Base64 strings and returns a Base64 string.  s2 repeats if it is shorter than s1.  Retained for backwards compatibility.
 	</string>
 	<string name="LSLTipText_llRemoteDataSetRegion" translate="false">
 llRemoteDataSetRegion()
@@ -2168,7 +2168,7 @@ llGetMassMKS() returns the mass of the linkset in kilograms.
 	</string>
 	<string name="LSLTipText_llGenerateKey" translate="false">
 llGenerateKey()
-Retun a unique generated key
+Return a unique generated key
 	</string>
 	<string name="LSLTipText_llSetKeyframedMotion" translate="false">
 llSetKeyframedMotion(list keyframes, list options)
@@ -2396,7 +2396,7 @@ If you continue to receive this message, please contact Second Life support for 
 	<string name="Marketplace Validation Warning Create Stock">: Warning: creating stock folder</string>
 	<string name="Marketplace Validation Warning Create Version">: Warning: creating version folder</string>
 	<string name="Marketplace Validation Warning Move">: Warning : moving items</string>
-	<string name="Marketplace Validation Warning Delete">: Warning: folder content transfered to stock folder, removing empty folder</string>
+	<string name="Marketplace Validation Warning Delete">: Warning: folder content transferred to stock folder, removing empty folder</string>
 	<string name="Marketplace Validation Error Stock Item">: Error: no-copy items must be contained by a stock folder</string>
 	<string name="Marketplace Validation Warning Unwrapped Item">: Warning: items must be contained by a version folder</string>
 	<string name="Marketplace Validation Error">: Error: </string>
@@ -3052,7 +3052,7 @@ If you continue to receive this message, contact the [SUPPORT_SITE].
     <string name="MBOutOfMemoryErr">
         [APP_NAME]'s request for memory failed. Application can't proceed and will be closed.
 
-If your computer's RAM is low, quit any heavy applications before runing Second Life, allocate a page file or reduce graphical settings like draw distance.
+If your computer's RAM is low, quit any heavy applications before running Second Life, allocate a page file or reduce graphical settings like draw distance.
     </string>
     <string name="MBMissingFile">
         [APP_NAME] couldn't access or find some of the files it needs and will be closed.

@@ -1,7 +1,25 @@
 <?xml version="1.0" encoding="utf-8" standalone="yes"?>
 <floater name="Map" title="Mini-carte">
 	<floater.string name="ToolTipMsg">
-		[REGION](Carte : double-clic ; Panoramique : Maj + faire glisser)
+		[PARCEL_NAME_MSG][PARCEL_SALE_PRICE_MSG][PARCEL_SALE_AREA_MSG][PARCEL_OWNER_MSG][REGION_NAME_MSG][TOOL_TIP_HINT_MSG]
+	</floater.string>
+	<floater.string name="ParcelSalePriceMsg">
+		Prix : [PRICE] L$ ([PRICE_PER_SQM] L$/m²)
+	</floater.string>
+	<floater.string name="ParcelSaleAreaMsg">
+		Superficie : [AREA] m²
+	</floater.string>
+	<floater.string name="ParcelOwnerMsg">
+		Propriétaire : [PARCEL_OWNER]
+	</floater.string>
+	<floater.string name="RegionNameMsg">
+		Région : [REGION_NAME]
+	</floater.string>
+	<floater.string name="ToolTipHintMsg">
+		Double-cliquer pour ouvrir la carte
+	</floater.string>
+	<floater.string name="AltToolTipHintMsg">
+		Double-cliquer pour se téléporter
 	</floater.string>
 	<floater.string name="AltToolTipMsg">
 		[REGION](Téléportation : double-clic ; Panoramique : Maj + faire glisser)

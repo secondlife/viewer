@@ -652,7 +652,7 @@
              layout="topleft"
              left_delta="0"
              name="Scripts digest"
-             tool_tip="Gets a list of all scripts and number of occurences of each"
+             tool_tip="Gets a list of all scripts and number of occurrences of each"
              top_pad="5"
              width="130" >
 				<button.commit_callback

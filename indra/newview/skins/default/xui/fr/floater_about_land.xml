@@ -10,7 +10,7 @@
 		&quot;Parcel_R_Dark&quot;
 	</floater.string>
 	<floater.string name="Hours">
-		[HEURES] hrs.
+		[HOURS] hrs.
 	</floater.string>
 	<floater.string name="Hour">
 		hr.
@@ -473,7 +473,7 @@ musique :
 			</panel>
 			<panel name="Banned_layout_panel">
 				<text label="Bannir" name="BanCheck">
-					Interdit interdit ([COUNT], max. [MAX])
+					Interdit ([COUNT], max. [MAX])
 				</text>
 				<name_list name="BannedList" tool_tip="([LISTED] dans la liste, [MAX] max.)">
 					<columns label="Nom" name="name"/>
