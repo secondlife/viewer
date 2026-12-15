@@ -415,7 +415,7 @@ LLPlane planeFromPoints(LLVector3 p1, LLVector3 p2, LLVector3 p3)
 
 void LLCamera::ignoreAgentFrustumPlane(S32 idx)
 {
-    if (idx < 0 || idx > (S32) mPlaneCount)
+    if (idx < 0 || idx >= (S32) mPlaneCount)
     {
         return;
     }

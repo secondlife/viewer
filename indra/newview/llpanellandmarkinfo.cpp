@@ -151,7 +151,7 @@ void LLPanelLandmarkInfo::setInfoType(EInfoType type, const LLUUID &folder_id)
                 S32 region_z = ll_round(agent_pos.mV[VZ]);
 
                 std::string region_name;
-                LLViewerRegion* region = parcel_mgr->getSelectionRegion();
+                LLViewerRegion* region = gAgent.getRegion();
                 if (region)
                 {
                     region_name = region->getName();

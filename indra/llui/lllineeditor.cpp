@@ -763,7 +763,7 @@ bool LLLineEditor::handleMouseDown(S32 x, S32 y, MASK mask)
         || gFocusMgr.getKeyboardFocus() == this)
     {
         mLastSelectionStart = -1;
-        mLastSelectionStart = -1;
+        mLastSelectionEnd = -1;
 
         if (mask & MASK_SHIFT)
         {
@@ -1364,9 +1364,8 @@ void LLLineEditor::pasteHelper(bool is_primary)
                 if (available_chars < clean_string.size())
                 {
                     clean_string = clean_string.substr(0, available_chars);
+                    LLUI::getInstance()->reportBadKeystroke();
                 }
-
-                LLUI::getInstance()->reportBadKeystroke();
             }
 
             mText.insert(getCursor(), clean_string);

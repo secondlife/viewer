@@ -280,16 +280,37 @@ endif ()
 
 # Add tests
 if(LL_TESTS)
-  include(LLAddBuildTest)
-  set(test_libs llmessage llcorehttp llxml llrender llcommon ll::hunspell)
+  include(LLAddGTest)
 
-  SET(llui_TEST_SOURCE_FILES
+  # UNIT TESTS
+  #
+  # UNIT_TEST_llui_llurlmatch is built from llurlmatch.cpp alone: neither llui
+  # nor llrender is linked (only llrender's headers are used).  What it
+  # needs from them is replaced by the failing stubs in gtests/stubs, so a
+  # unit test that wanders into another module fails and says so.
+  ll_add_gtest(llui_llurlmatch
+    TYPE UNIT
+    MODULE llui
+    SOURCES
+      gtests/unit/llurlmatch_test.cpp
       llurlmatch.cpp
-      )
-  set_property( SOURCE ${llui_TEST_SOURCE_FILES} PROPERTY LL_TEST_ADDITIONAL_LIBRARIES ${test_libs})
-  LL_ADD_PROJECT_UNIT_TESTS(llui "${llui_TEST_SOURCE_FILES}")
+      gtests/stubs/llstyle_stub.cpp
+      gtests/stubs/llui_stub.cpp
+      gtests/stubs/lluicolor_stub.cpp
+      gtests/stubs/lluiimage_stub.cpp
+      gtests/stubs/llui_stub.h
+    LIBRARIES
+      llxml
+      llmath
+      llcommon
+    INCLUDE_DIRS
+      ${CMAKE_CURRENT_SOURCE_DIR}
+      ${CMAKE_CURRENT_SOURCE_DIR}/gtests/stubs
+      $<TARGET_PROPERTY:llrender,INTERFACE_INCLUDE_DIRECTORIES>
+    )
 
-  # INTEGRATION TESTS
+  # INTEGRATION TESTS (tut)
+  include(LLAddBuildTest)
   set(test_libs llui llmessage llcorehttp llxml llrender llcommon ll::hunspell )
   LL_ADD_INTEGRATION_TEST(llurlentry llurlentry.cpp "${test_libs}")
 endif(LL_TESTS)

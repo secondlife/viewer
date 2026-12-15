@@ -2440,92 +2440,81 @@ if (PACKAGE AND (RELEASE_CRASH_REPORTING OR NON_RELEASE_CRASH_REPORTING) AND VIE
 endif ()
 
 if (LL_TESTS)
-  # To add a viewer unit test, just add the test .cpp file below
-  # This creates a separate test project per file listed.
   include(LLAddBuildTest)
-  SET(viewer_TEST_SOURCE_FILES
-    llagentaccess.cpp
-    llchatservicehistorycore.cpp
-    llconversationlog.cpp
-    lldateutil.cpp
-#    llmediadataclient.cpp
-    lllogininstance.cpp
-    llremoteparcelrequest.cpp
-    llviewerhelputil.cpp
-    llversioninfo.cpp
-#    llvocache.cpp
-    llworldmap.cpp
-    llworldmipmap.cpp
-  )
+  include(LLAddGTest)
 
-  set_source_files_properties(
-    llworldmap.cpp
-    llworldmipmap.cpp
-    PROPERTIES
-    LL_TEST_ADDITIONAL_SOURCE_FILES
-    tests/llviewertexture_stub.cpp
-    #llviewertexturelist.cpp
-  )
-
-#  set_source_files_properties(
-#    llvocache.cpp
-#    PROPERTIES
-#    LL_TEST_ADDITIONAL_SOURCE_FILES ../llmessage/lldatapacker.cpp
-#    LL_TEST_ADDITIONAL_PROJECTS "llprimitive"
-#  )
-
-  set(test_libs
+  # UNIT TESTS
+  #
+  # Each viewer module gets its own executable, UNIT_TEST_newview_<module>,
+  # built from the module's source (and SOURCES) alone: no other viewer code
+  # is built in.  The rest of the viewer that the module calls is replaced
+  # by stubs, in the test or in gtests/stubs.  The viewer's libraries are
+  # linked.
+  set(viewer_unit_test_LIBRARIES
+    lllogin
+    llappearance
+    llprimitive
+    llplugin
+    llui
+    llxml
+    llmessage
+    llcorehttp
     llfilesystem
     llmath
     llcommon
-    llmessage
-    llcorehttp
-    llxml
-    llui
-    llplugin
-    llappearance
-    llprimitive
-    lllogin
-  )
+    )
+  set(viewer_unit_test_INCLUDE_DIRS
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${CMAKE_CURRENT_SOURCE_DIR}/gtests/stubs
+    ${CMAKE_CURRENT_BINARY_DIR} # generated llversioninfovars.h
+    )
+  foreach (lib llmessage llaudio llcharacter llimage llinventory llplugin llprimitive llrender llui
+               llfilesystem llwindow lllogin llappearance)
+    list(APPEND viewer_unit_test_INCLUDE_DIRS $<TARGET_PROPERTY:${lib},INTERFACE_INCLUDE_DIRECTORIES>)
+  endforeach ()
 
-  set_property(SOURCE
-    ${viewer_TEST_SOURCE_FILES}
-    PROPERTY
-    LL_TEST_ADDITIONAL_LIBRARIES
-    ${test_libs}
-  )
+  function(viewer_unit_test module)
+    cmake_parse_arguments(ARG "" "" "SOURCES" ${ARGN})
+    ll_add_gtest(newview_${module}
+      TYPE UNIT
+      MODULE newview
+      SOURCES
+        gtests/unit/${module}_test.cpp
+        ${module}.cpp
+        ${ARG_SOURCES}
+      LIBRARIES ${viewer_unit_test_LIBRARIES}
+      INCLUDE_DIRS ${viewer_unit_test_INCLUDE_DIRS}
+      )
+  endfunction ()
 
-  set_source_files_properties(
-    llworldmap.cpp
-    llworldmipmap.cpp
-    PROPERTIES
-    LL_TEST_ADDITIONAL_SOURCE_FILES
-    tests/llviewertexture_stub.cpp
-  )
-
-  set_source_files_properties(
-    lllogininstance.cpp
-    PROPERTIES
-    LL_TEST_ADDITIONAL_SOURCE_FILES
-    llversioninfo.cpp
-  )
-
-  LL_ADD_PROJECT_UNIT_TESTS(${VIEWER_BINARY_NAME} "${viewer_TEST_SOURCE_FILES}")
+  viewer_unit_test(llagentaccess)
+  viewer_unit_test(llchatservicehistorycore)
+  viewer_unit_test(llconversationlog)
+  viewer_unit_test(lldateutil)
+  # lllogininstance uses the real llversioninfo.cpp.
+  viewer_unit_test(lllogininstance SOURCES llversioninfo.cpp)
+  viewer_unit_test(llremoteparcelrequest)
+  viewer_unit_test(llviewerhelputil)
+  viewer_unit_test(llversioninfo)
+  viewer_unit_test(llworldmap    SOURCES gtests/stubs/llviewertexture_stub.cpp)
+  viewer_unit_test(llworldmipmap SOURCES gtests/stubs/llviewertexture_stub.cpp)
+  # (llmediadataclient and llvocache have tut tests in tests/ that are not
+  # built.)
 
   #set(TEST_DEBUG on)
   LL_ADD_INTEGRATION_TEST(cppfeatures
     ""
-    "${test_libs}"
+    "${viewer_unit_test_LIBRARIES}"
   )
 
   LL_ADD_INTEGRATION_TEST(llsechandler_basic
     llsechandler_basic.cpp
-    "${test_libs}"
+    "${viewer_unit_test_LIBRARIES}"
   )
 
   LL_ADD_INTEGRATION_TEST(llsecapi
     llsecapi.cpp
-    "${test_libs}"
+    "${viewer_unit_test_LIBRARIES}"
   )
 
   set(llslurl_test_sources
@@ -2535,7 +2524,7 @@ if (LL_TESTS)
 
   LL_ADD_INTEGRATION_TEST(llslurl
     "${llslurl_test_sources}"
-    "${test_libs}"
+    "${viewer_unit_test_LIBRARIES}"
   )
 
   set(llviewercontrollistener_test_sources
@@ -2548,20 +2537,20 @@ if (LL_TESTS)
 
   LL_ADD_INTEGRATION_TEST(llviewercontrollistener
     "${llviewercontrollistener_test_sources}"
-    "${test_libs}"
+    "${viewer_unit_test_LIBRARIES}"
   )
 
   LL_ADD_INTEGRATION_TEST(llviewernetwork
     llviewernetwork.cpp
-    "${test_libs}"
+    "${viewer_unit_test_LIBRARIES}"
   )
 
   LL_ADD_INTEGRATION_TEST(llviewerassetstats
     llviewerassetstats.cpp
-    "${test_libs}"
+    "${viewer_unit_test_LIBRARIES}"
   )
 
-  LL_ADD_INTEGRATION_TEST(llhttpretrypolicy "llhttpretrypolicy.cpp" "${test_libs}")
+  LL_ADD_INTEGRATION_TEST(llhttpretrypolicy "llhttpretrypolicy.cpp" "${viewer_unit_test_LIBRARIES}")
 
   set(lltextureinfo_test_sources
     lltextureinfo.cpp
@@ -2570,8 +2559,8 @@ if (LL_TESTS)
     ../llxml/llxmlparser.cpp
     ../llcommon/commoncontrol.cpp
   )
-  LL_ADD_INTEGRATION_TEST(lltextureinfo "${lltextureinfo_test_sources}" "${test_libs}")
-  #LL_ADD_INTEGRATION_TEST(lltextureinfodetails "" "${test_libs}") test cases currently empty
+  LL_ADD_INTEGRATION_TEST(lltextureinfo "${lltextureinfo_test_sources}" "${viewer_unit_test_LIBRARIES}")
+  #LL_ADD_INTEGRATION_TEST(lltextureinfodetails "" "${viewer_unit_test_LIBRARIES}") test cases currently empty
 
   # GoogleTest suites for llvoicewebrtc.cpp.  The file is compiled as is,
   # against stubs for the rest of the viewer (gtests/llvoicewebrtc_stubs.cpp)

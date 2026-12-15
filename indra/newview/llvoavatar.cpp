@@ -8354,7 +8354,7 @@ bool LLVOAvatar::isWearingWearableType(LLWearableType::EType type) const
 LLViewerObject *    LLVOAvatar::findAttachmentByID( const LLUUID & target_id ) const
 {
     for(attachment_map_t::const_iterator attachment_points_iter = mAttachmentPoints.begin();
-        attachment_points_iter != gAgentAvatarp->mAttachmentPoints.end();
+        attachment_points_iter != mAttachmentPoints.end();
         ++attachment_points_iter)
     {
         LLViewerJointAttachment* attachment = attachment_points_iter->second;
@@ -10716,7 +10716,7 @@ void LLVOAvatar::dumpArchetypeXML(const std::string& prefix, bool group_by_weara
             {
                 S32 num_scale_overrides;
                 std::set<LLVector3> distinct_scale_overrides;
-                pJoint->getAllAttachmentPosOverrides(num_scale_overrides, distinct_scale_overrides);
+                pJoint->getAllAttachmentScaleOverrides(num_scale_overrides, distinct_scale_overrides);
                 apr_file_printf( file, "\t\t<joint_scale name=\"%s\" scale=\"%f %f %f\" mesh_id=\"%s\" count=\"%d\" distinct=\"%d\"/>\n",
                                  pJoint->getName().c_str(), scale[0], scale[1], scale[2], mesh_id.asString().c_str(),
                                  num_scale_overrides, (S32) distinct_scale_overrides.size());

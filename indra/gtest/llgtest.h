@@ -17,8 +17,7 @@
  * Lesser General Public License for more details.
  *
  * You should have received a copy of the GNU Lesser General Public
- * License along with this library; if not, write to the Free Software
- * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
+ * License along with this library.  If not, see <http://www.gnu.org/licenses/>.
  *
  * Linden Research, Inc., 945 Battery Street, San Francisco, CA  94111  USA
  * $/LicenseInfo$
@@ -30,6 +29,15 @@
 // This header intentionally depends only on GoogleTest and the standard
 // library (no llcommon), so it can be used to test libraries that must not
 // pull in viewer code, such as llwebrtc.
+
+// X11 headers (included via the viewer precompiled header) define macros that
+// collide with GoogleTest's None type and Bool() generator.
+#ifdef None
+#undef None
+#endif
+#ifdef Bool
+#undef Bool
+#endif
 
 #include <gtest/gtest.h>
 #include <gmock/gmock.h>

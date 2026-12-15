@@ -2622,6 +2622,7 @@ void LLPipeline::markOccluder(LLSpatialGroup* group)
             group->setOcclusionState(LLSpatialGroup::ACTIVE_OCCLUSION);
 
             if (parent &&
+                parent->getParent() &&
                 !parent->isOcclusionState(LLSpatialGroup::ACTIVE_OCCLUSION) &&
                 parent->getElementCount() == 0 &&
                 parent->needsUpdate())
@@ -9928,6 +9929,8 @@ void LLPipeline::generateSunShadow(LLCamera& camera)
 {
     if (!sRenderDeferred || RenderShadowDetail <= 0)
     {
+        // No projector shadow maps will be rendered, so drop stale assignment.
+        mShadowSpotLight[0] = mShadowSpotLight[1] = NULL;
         return;
     }
 

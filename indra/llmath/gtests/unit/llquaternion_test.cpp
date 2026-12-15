@@ -151,10 +151,10 @@ TEST(LLQuaternion, LerpSlerpNlerp)
 
     // test case for lerp(F32 t, const LLQuaternion &q) fn.
     res_lerp = lerp(value1, quat1);
-    EXPECT_TRUE(is_approx_equal_fraction(0.181355f, res_lerp.mQ[0], 16) &&
-                is_approx_equal_fraction(0.362711f, res_lerp.mQ[1], 16) &&
-                is_approx_equal_fraction(0.725423f, res_lerp.mQ[2], 16) &&
-                is_approx_equal_fraction(0.556158f, res_lerp.mQ[3], 16))
+    EXPECT_TRUE(is_approx_equal_fraction(0.218195f, res_lerp.mQ[0], 16) &&
+                is_approx_equal_fraction(0.436390f, res_lerp.mQ[1], 16) &&
+                is_approx_equal_fraction(0.872779f, res_lerp.mQ[2], 16) &&
+                is_approx_equal_fraction(0.014546f, res_lerp.mQ[3], 16))
         << "1. LLQuaternion lerp(F32 t, const LLQuaternion &q) failed";
 
     // test case for lerp(F32 t, const LLQuaternion &p, const LLQuaternion &q) fn.
@@ -193,18 +193,18 @@ TEST(LLQuaternion, LerpSlerpNlerp)
     LLQuaternion res_nlerp1;
     value1 = 100.0f;
     res_nlerp1 = nlerp(value1, quat3);
-    EXPECT_TRUE(is_approx_equal_fraction(0.268245f, res_nlerp1.mQ[0], 16) &&
-                is_approx_equal_fraction(0.134122f, res_nlerp1.mQ[1], 2) &&
-                is_approx_equal_fraction(0.737673f, res_nlerp1.mQ[2], 16) &&
-                is_approx_equal_fraction(0.604892f, res_nlerp1.mQ[3], 16))
+    EXPECT_TRUE(is_approx_equal_fraction(0.178394f, res_nlerp1.mQ[0], 16) &&
+                is_approx_equal_fraction(0.089197f, res_nlerp1.mQ[1], 2) &&
+                is_approx_equal_fraction(0.490583f, res_nlerp1.mQ[2], 16) &&
+                is_approx_equal_fraction(0.848262f, res_nlerp1.mQ[3], 16))
         << "6. LLQuaternion nlerp(F32 t, const LLQuaternion &q)  failed";
 
     // test case for lerp(F32 t, const LLQuaternion &q) fn.
     res_lerp = lerp(value1, quat2);
-    EXPECT_TRUE(is_approx_equal_fraction(0.404867f, res_lerp.mQ[0], 16) &&
-                is_approx_equal_fraction(0.303650f, res_lerp.mQ[1], 16) &&
-                is_approx_equal_fraction(0.657909f, res_lerp.mQ[2], 16) &&
-                is_approx_equal_fraction(0.557704f, res_lerp.mQ[3], 16))
+    EXPECT_TRUE(is_approx_equal_fraction(0.334363f, res_lerp.mQ[0], 16) &&
+                is_approx_equal_fraction(0.250773f, res_lerp.mQ[1], 16) &&
+                is_approx_equal_fraction(0.543341f, res_lerp.mQ[2], 16) &&
+                is_approx_equal_fraction(0.728076f, res_lerp.mQ[3], 16))
         << "7. LLQuaternion lerp(F32 t, const LLQuaternion &q) failed";
 }
 

@@ -145,19 +145,51 @@ if (USE_PRECOMPILED_HEADERS)
     target_precompile_headers(llfilesystem REUSE_FROM llprecompiled)
 endif ()
 
-# Add tests
 if (LL_TESTS)
-    include(LLAddBuildTest)
-    # UNIT TESTS
-    SET(llfilesystem_TEST_SOURCE_FILES
-    lldiriterator.cpp
+  include(LLAddGTest)
+
+  # UNIT TESTS
+  #
+  # Each module gets its own executable, UNIT_TEST_llfilesystem_<module>,
+  # built from the module's source alone: llfilesystem itself is not linked.
+  # The rest of llfilesystem that the module calls is replaced by the failing
+  # stubs in gtests/stubs (STUBS), so a unit test that wanders into another
+  # module fails and says so: such tests belong in the integration tests below.
+  function(llfilesystem_unit_test module)
+    cmake_parse_arguments(ARG "" "" "TESTS;SOURCES;STUBS" ${ARGN})
+    set(stub_sources)
+    foreach (stub ${ARG_STUBS})
+      list(APPEND stub_sources gtests/stubs/${stub}_stub.cpp)
+    endforeach ()
+    ll_add_gtest(llfilesystem_${module}
+      TYPE UNIT
+      SOURCES
+        ${ARG_TESTS}
+        ${ARG_SOURCES}
+        ${stub_sources}
+        gtests/stubs/llfilesystem_stub.h
+      LIBRARIES
+        llcommon
+      INCLUDE_DIRS
+        ${CMAKE_CURRENT_SOURCE_DIR}
+        ${CMAKE_CURRENT_SOURCE_DIR}/gtests/stubs
+      )
+  endfunction ()
+
+  # lldir.cpp defines gDirUtil as the platform's LLDir subclass, so it needs
+  # a stub of that class (lldir_platform) as well as of LLDirIterator.
+  llfilesystem_unit_test(lldir         TESTS gtests/unit/lldir_test.cpp          SOURCES lldir.cpp          STUBS lldir_platform lldiriterator)
+  llfilesystem_unit_test(lldiriterator TESTS gtests/unit/lldiriterator_test.cpp  SOURCES lldiriterator.cpp)
+
+  # INTEGRATION TESTS
+  #
+  # Tests of the platform's LLDir, against the real llfilesystem library.
+  ll_add_gtest(llfilesystem
+    TYPE INTEGRATION
+    SOURCES
+      gtests/integration/lldir_test.cpp
+    LIBRARIES
+      llfilesystem
+      llcommon
     )
-
-    LL_ADD_PROJECT_UNIT_TESTS(llfilesystem "${llfilesystem_TEST_SOURCE_FILES}")
-
-    # INTEGRATION TESTS
-    set(test_libs llmath llcommon llfilesystem )
-
-    # TODO: Some of these need refactoring to be proper Unit tests rather than Integration tests.
-    LL_ADD_INTEGRATION_TEST(lldir "" "${test_libs}")
 endif (LL_TESTS)

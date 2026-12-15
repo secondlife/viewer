@@ -3,9 +3,6 @@
 project(login)
 
 include(00-Common)
-if(LL_TESTS)
-  include(LLAddBuildTest)
-endif(LL_TESTS)
 include(LLCommon)
 include(LLCoreHttp)
 
@@ -35,15 +32,18 @@ target_link_libraries(lllogin
         llxml
     )
 
-if(LL_TESTS)
-  SET(lllogin_TEST_SOURCE_FILES
-      lllogin.cpp
-      )
-  set_source_files_properties(
-    lllogin.cpp
-    PROPERTIES
-    LL_TEST_ADDITIONAL_LIBRARIES llmessage llcorehttp llcommon
-    )
+if (LL_TESTS)
+  include(LLAddGTest)
 
-  LL_ADD_PROJECT_UNIT_TESTS(lllogin "${lllogin_TEST_SOURCE_FILES}")
-endif(LL_TESTS)
+  # Builds lllogin.cpp into the test rather than linking lllogin, which only
+  # needs llcommon.
+  ll_add_gtest(lllogin
+    TYPE UNIT
+    MODULE lllogin
+    SOURCES
+      gtests/unit/lllogin_test.cpp
+      lllogin.cpp
+    LIBRARIES llcommon
+    INCLUDE_DIRS ${CMAKE_CURRENT_SOURCE_DIR}
+    )
+endif ()

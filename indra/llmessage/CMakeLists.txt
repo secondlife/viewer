@@ -199,15 +199,57 @@ endif ()
 
 # tests
 if (LL_TESTS)
-  SET(llmessage_TEST_SOURCE_FILES
-    llcoproceduremanager.cpp
-    llnamevalue.cpp
-    lltrustedmessageservice.cpp
-    lltemplatemessagedispatcher.cpp
-    )
-  set_property( SOURCE ${llmessage_TEST_SOURCE_FILES} PROPERTY LL_TEST_ADDITIONAL_LIBRARIES llmath llcorehttp)
-  LL_ADD_PROJECT_UNIT_TESTS(llmessage "${llmessage_TEST_SOURCE_FILES}")
+  include(LLAddGTest)
 
+  # UNIT TESTS
+  #
+  # Each module gets its own executable, UNIT_TEST_llmessage_<module>, built
+  # from the module's source alone: llmessage itself is not linked.  The rest
+  # of llmessage that the module calls is replaced by the failing stubs in
+  # gtests/stubs (STUBS), or by test doubles in the test itself, so a unit
+  # test that wanders into another module fails and says so.
+  function(llmessage_unit_test module)
+    cmake_parse_arguments(ARG "" "" "TESTS;SOURCES;STUBS" ${ARGN})
+    set(stub_sources)
+    foreach (stub ${ARG_STUBS})
+      list(APPEND stub_sources gtests/stubs/${stub}_stub.cpp)
+    endforeach ()
+    ll_add_gtest(llmessage_${module}
+      TYPE UNIT
+      MODULE llmessage
+      SOURCES
+        ${ARG_TESTS}
+        ${ARG_SOURCES}
+        ${stub_sources}
+        gtests/stubs/llmessage_stub.h
+      LIBRARIES
+        llcorehttp
+        llmath
+        llcommon
+      INCLUDE_DIRS
+        ${CMAKE_CURRENT_SOURCE_DIR}
+        ${CMAKE_CURRENT_SOURCE_DIR}/gtests/stubs
+      )
+  endfunction ()
+
+  llmessage_unit_test(llcoproceduremanager
+    TESTS   gtests/unit/llcoproceduremanager_test.cpp
+    SOURCES llcoproceduremanager.cpp
+    STUBS   llcorehttputil)
+  llmessage_unit_test(llnamevalue
+    TESTS   gtests/unit/llnamevalue_test.cpp
+    SOURCES llnamevalue.cpp)
+  # LLHost (llhost.cpp, net.cpp) is built in as a value type.
+  llmessage_unit_test(lltemplatemessagedispatcher
+    TESTS   gtests/unit/lltemplatemessagedispatcher_test.cpp
+    SOURCES lltemplatemessagedispatcher.cpp llhost.cpp net.cpp
+    STUBS   lltemplatemessagereader)
+  llmessage_unit_test(lltrustedmessageservice
+    TESTS   gtests/unit/lltrustedmessageservice_test.cpp
+    SOURCES lltrustedmessageservice.cpp llhost.cpp net.cpp
+    STUBS   llhttpnode lliosocket)
+
+  # INTEGRATION TESTS (tut)
   #    set(TEST_DEBUG on)
 
   set(test_libs

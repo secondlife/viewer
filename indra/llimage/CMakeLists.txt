@@ -67,13 +67,27 @@ if (USE_PRECOMPILED_HEADERS)
   target_precompile_headers(llimage REUSE_FROM llprecompiled)
 endif ()
 
-# Add tests
 if (LL_TESTS)
-  SET(llimage_TEST_SOURCE_FILES
-    llimageworker.cpp
+  include(LLAddGTest)
+
+  # UNIT TESTS
+  #
+  # UNIT_TEST_llimage_llimageworker is built from llimageworker.cpp alone:
+  # llimage itself is not linked.  The rest of llimage it calls is replaced by
+  # the failing stubs in gtests/stubs, so a unit test that wanders into
+  # another module fails and says so.
+  ll_add_gtest(llimage_llimageworker
+    TYPE UNIT
+    MODULE llimage
+    SOURCES
+      gtests/unit/llimageworker_test.cpp
+      llimageworker.cpp
+      gtests/stubs/llimage_stub.cpp
+      gtests/stubs/llimage_stub.h
+    LIBRARIES
+      llcommon
+    INCLUDE_DIRS
+      ${CMAKE_CURRENT_SOURCE_DIR}
+      ${CMAKE_CURRENT_SOURCE_DIR}/gtests/stubs
     )
-  LL_ADD_PROJECT_UNIT_TESTS(llimage "${llimage_TEST_SOURCE_FILES}")
 endif (LL_TESTS)
-
-
-

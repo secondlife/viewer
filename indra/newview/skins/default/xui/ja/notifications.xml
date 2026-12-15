@@ -2796,7 +2796,7 @@ https://community.secondlife.com/knowledgebase/%E6%97%A5%E6%9C%AC%E8%AA%9E%E3%83
 		</tag>
 		<usetemplate canceltext="キャンセル" name="yesnocancelbuttons" notext="すべての不動産" yestext="この不動産"/>
 	</notification>
-	<notification label="不動産を選択" name="EstateBannedAgentAdd">この不動産限定でアクセスを拒否しますか？それとも、[ALL_ESTATE]へのアクセスを拒否しますか？
+	<notification label="不動産を選択" name="EstateBannedAgentAdd">この不動産限定でアクセスを拒否しますか？それとも、[ALL_ESTATES]へのアクセスを拒否しますか？
     <tag>
 			confirm
 		</tag>
@@ -4305,7 +4305,7 @@ Webページにリンクすると、他人がこの場所に簡単にアクセ�
 		</form>
 	</notification>
 	<notification name="RegionRestartMinutes">
-		このリージョン「[NAME]」は、[SECONDS]分後に再起動されます。
+		このリージョン「[NAME]」は、[MINUTES]分後に再起動されます。
 このまま、このリージョンに留まっているとログアウトされます。
 	</notification>
 	<notification name="RegionRestartSeconds">
