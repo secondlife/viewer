@@ -8,8 +8,6 @@ include(LLCommon)
 include(LLCoreHttp)
 include(LLAddBuildTest)
 include(Python)
-include(Tut)
-include(Python)
 
 set(llmessage_SOURCE_FILES
     llassetstorage.cpp
@@ -249,35 +247,53 @@ if (LL_TESTS)
     SOURCES lltrustedmessageservice.cpp llhost.cpp net.cpp
     STUBS   llhttpnode lliosocket)
 
-  # INTEGRATION TESTS (tut)
-  #    set(TEST_DEBUG on)
+  # INTEGRATION TESTS
+  #
+  # Against the real llmessage library and what it uses.  Each gets its own
+  # executable, INTEGRATION_TEST_llmessage_<name>, built from
+  # gtests/integration/<name>_test.cpp (plus SOURCES), so that tests of
+  # process-wide state (the message system, HTTP node registrations,
+  # singletons) can't affect one another.  They link llcommon_gtest_support
+  # (see indra/llcommon/CMakeLists.txt), which sets llcommon up as the old
+  # tut harness did.  gtests/support has helpers shared by these tests.
+  function(llmessage_integration_test name)
+    cmake_parse_arguments(ARG "" "" "SOURCES" ${ARGN})
+    ll_add_gtest(llmessage_${name}
+      TYPE INTEGRATION
+      SOURCES
+        gtests/integration/${name}_test.cpp
+        ${ARG_SOURCES}
+      LIBRARIES
+        llcommon_gtest_support
+        llfilesystem
+        llmath
+        llcorehttp
+        llmessage
+        llcommon
+      INCLUDE_DIRS
+        ${CMAKE_CURRENT_SOURCE_DIR}
+        ${CMAKE_CURRENT_SOURCE_DIR}/gtests
+      )
+  endfunction ()
 
-  set(test_libs
-          llfilesystem
-          llmath
-          llcorehttp
-          llmessage
-          llcommon
-          )
-
-  LL_ADD_INTEGRATION_TEST(io "tests/llpipeutil.cpp" "${test_libs}")
-  LL_ADD_INTEGRATION_TEST(llavatarnamecache "" "${test_libs}")
-  LL_ADD_INTEGRATION_TEST(llbuffer "" "${test_libs}")
-  LL_ADD_INTEGRATION_TEST(lldatapacker "" "${test_libs}")
-  LL_ADD_INTEGRATION_TEST(llhost "" "${test_libs}")
-  LL_ADD_INTEGRATION_TEST(llhttpnode "" "${test_libs}")
-  LL_ADD_INTEGRATION_TEST(lliohttpserver "tests/llpipeutil.cpp" "${test_libs}")
-  LL_ADD_INTEGRATION_TEST(llsdmessagebuilder "" "${test_libs}")
-  LL_ADD_INTEGRATION_TEST(llsdmessagereader "" "${test_libs}")
-  LL_ADD_INTEGRATION_TEST(llmessageconfig "" "${test_libs}")
-  LL_ADD_INTEGRATION_TEST(llmessagetemplate "" "${test_libs}")
-  LL_ADD_INTEGRATION_TEST(llmessagetemplateparser "" "${test_libs}")
-  LL_ADD_INTEGRATION_TEST(llpartdata "" "${test_libs}")
-  LL_ADD_INTEGRATION_TEST(llservicebuilder "" "${test_libs}")
-  LL_ADD_INTEGRATION_TEST(lltemplatemessagebuilder "" "${test_libs}")
-  LL_ADD_INTEGRATION_TEST(llxfer_file "" "${test_libs}")
-  LL_ADD_INTEGRATION_TEST(llzerocode "" "${test_libs}")
-  LL_ADD_INTEGRATION_TEST(llxorcipher "" "${test_libs}")
-  LL_ADD_INTEGRATION_TEST(message "" "${test_libs}")
+  llmessage_integration_test(io                SOURCES gtests/support/llpipeutil.cpp gtests/support/llpipeutil.h)
+  llmessage_integration_test(llavatarnamecache)
+  llmessage_integration_test(llbuffer)
+  llmessage_integration_test(lldatapacker)
+  llmessage_integration_test(llhost)
+  llmessage_integration_test(llhttpnode)
+  llmessage_integration_test(lliohttpserver    SOURCES gtests/support/llpipeutil.cpp gtests/support/llpipeutil.h)
+  llmessage_integration_test(llmessageconfig)
+  llmessage_integration_test(llmessagetemplate)
+  llmessage_integration_test(llmessagetemplateparser)
+  llmessage_integration_test(llpartdata)
+  llmessage_integration_test(llsdmessagebuilder)
+  llmessage_integration_test(llsdmessagereader)
+  llmessage_integration_test(llservicebuilder)
+  llmessage_integration_test(lltemplatemessagebuilder)
+  llmessage_integration_test(llxfer_file)
+  llmessage_integration_test(llxorcipher)
+  llmessage_integration_test(llzerocode)
+  llmessage_integration_test(message)
 endif (LL_TESTS)
 

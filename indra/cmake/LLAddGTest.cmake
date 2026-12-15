@@ -38,18 +38,17 @@
 #                     tests how modules work together.  Target
 #                     INTEGRATION_TEST_<name>, ctest labels "gtest" and
 #                     "integration".
-#   Run just one kind with  ctest -L unit  or  ctest -L integration.  The
-#   older tut tests from LLAddBuildTest.cmake carry the same labels (plus
-#   "tut"), so these select every test of that kind.
+#   Run just one kind with  ctest -L unit  or  ctest -L integration.
 #
 # In IDEs that show folders (Visual Studio, Xcode), unit tests go under
-# Tests/Unit Tests/<module> and integration tests under Tests/Integration Tests.
+# Tests/Unit Tests/<module> and integration tests under
+# Tests/Integration Tests/<module>.
 #
 # Options:
 #   TYPE          UNIT (default) or INTEGRATION; see above.
-#   MODULE        For unit tests only, the module they belong to, which names
-#                 their IDE folder.  Defaults to the current project (llmath,
-#                 llwebrtc, ...; newview for the viewer's own tests).
+#   MODULE        The module the test belongs to, which names its IDE folder.
+#                 Defaults to the current project (llmath, llwebrtc, ...;
+#                 newview for the viewer's own tests).
 #   SOURCES       Test sources (required).
 #   LIBRARIES     Libraries/targets the test links against, in addition to
 #                 GoogleTest/GoogleMock and llgtest_main.
@@ -58,6 +57,11 @@
 #   DEPENDS       Extra targets that must be built before the test runs
 #                 (e.g. a shared library that is loaded at runtime).
 #   ARGS          Extra command-line arguments passed when ctest runs it.
+#   WRAPPER       A command that ctest runs instead, with the test's command
+#                 line appended, e.g. a script that starts a server for the
+#                 test to talk to and then runs it.  It may begin with options
+#                 for cmake/run_build_test.py, such as -Dvar=value to set (or
+#                 -Dvar to unset) an environment variable.
 #   RESOURCE_LOCK Name of a ctest resource lock; tests holding the same lock
 #                 never run concurrently under ctest -j (e.g. tests that
 #                 compete for the same ports or devices).
@@ -92,12 +96,8 @@ function(ll_add_gtest name)
   cmake_parse_arguments(PARSE_ARGV 1 ARG
       "PER_TEST_PROCESS"
       "RESOURCE_LOCK;TYPE;MODULE"
-      "SOURCES;LIBRARIES;INCLUDE_DIRS;DEFINITIONS;DEPENDS;ARGS")
+      "SOURCES;LIBRARIES;INCLUDE_DIRS;DEFINITIONS;DEPENDS;ARGS;WRAPPER")
 
-  if (ARG_MODULE AND ARG_TYPE STREQUAL "INTEGRATION")
-    message(FATAL_ERROR "ll_add_gtest(${name}): MODULE only applies to unit tests; "
-                        "integration tests all go in one Tests/Integration Tests folder")
-  endif ()
   if (NOT ARG_MODULE)
     LL_TEST_MODULE_NAME(ARG_MODULE "${PROJECT_NAME}")
   endif ()
@@ -108,7 +108,7 @@ function(ll_add_gtest name)
   elseif (ARG_TYPE STREQUAL "INTEGRATION")
     set(target INTEGRATION_TEST_${name})
     set(type_label integration)
-    set(ide_folder "Tests/Integration Tests")
+    set(ide_folder "Tests/Integration Tests/${ARG_MODULE}")
   else ()
     message(FATAL_ERROR "ll_add_gtest(${name}): TYPE must be UNIT or INTEGRATION, not '${ARG_TYPE}'")
   endif ()
@@ -165,6 +165,7 @@ function(ll_add_gtest name)
     set(ctest_names)
     foreach (gtest_name ${gtest_names})
       LL_TEST_COMMAND(test_cmd "${test_lib_path}"
+          ${ARG_WRAPPER}
           $<TARGET_FILE:${target}>
           --gtest_filter=${gtest_name}
           --gtest_output=xml:${CMAKE_CURRENT_BINARY_DIR}/${target}/${gtest_name}.xml
@@ -178,6 +179,7 @@ function(ll_add_gtest name)
     endforeach ()
   else ()
     LL_TEST_COMMAND(test_cmd "${test_lib_path}"
+        ${ARG_WRAPPER}
         $<TARGET_FILE:${target}>
         --gtest_output=xml:${CMAKE_CURRENT_BINARY_DIR}/${target}.xml
         ${ARG_ARGS})

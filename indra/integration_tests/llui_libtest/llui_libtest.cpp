@@ -44,7 +44,6 @@
 
 #include <iostream>
 
-// *TODO: switch to using TUT
 // *TODO: teach Parabuild about this program, run automatically after full builds
 
 // I believe these must be globals, not stack variables.  JC

@@ -16,7 +16,7 @@
 * Missing or pending build results are not themselves code defects. Leave CI enforcement to repository checks.
 * Do not claim a build or test passed unless its result is available.
 * Recommend regression tests where practical; identify interactive verification separately from automated coverage.
-* The codebase is mid-transition from the legacy CxxTest-based harness (`LL_ADD_PROJECT_UNIT_TESTS`, `LL_ADD_INTEGRATION_TEST`) to GoogleTest (`ll_add_gtest`). Both patterns are currently valid and coexist across modules;
+* C++ tests use GoogleTest, declared with `ll_add_gtest` (see `indra/cmake/LLAddGTest.cmake`); the legacy tut harness has been removed.
 
 ## Platform compatibility
 

@@ -90,6 +90,6 @@ if __name__ == "__main__":
     # Pass the selected port number to the subject test program via the
     # environment. We don't want to impose requirements on the test program's
     # command-line parsing -- and anyway, for C++ integration tests, that's
-    # performed in TUT code rather than our own.
+    # performed in GoogleTest code rather than our own.
     os.environ["PORT"] = str(xmlrpcd.server_port)
     sys.exit(run(server_inst=xmlrpcd, *sys.argv[1:]))

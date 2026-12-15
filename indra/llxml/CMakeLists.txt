@@ -41,22 +41,22 @@ endif ()
 # tests
 
 if (LL_TESTS)
-    # unit tests
+    include(LLAddGTest)
 
-    SET(llxml_TEST_SOURCE_FILES
-      # none yet!
+    # INTEGRATION TESTS
+    #
+    # Against the real llxml library.  They link llcommon_gtest_support (see
+    # indra/llcommon/CMakeLists.txt), which sets llcommon up as the old tut
+    # harness did.
+    ll_add_gtest(llxml
+      TYPE INTEGRATION
+      SOURCES
+        gtests/integration/llcontrol_test.cpp
+        gtests/integration/llxmlnode_test.cpp
+      LIBRARIES
+        llcommon_gtest_support
+        llxml
+        llmath
+        llcommon
       )
-    LL_ADD_PROJECT_UNIT_TESTS(llxml "${llxml_TEST_SOURCE_FILES}")
-
-    # integration tests
-
-    #    set(TEST_DEBUG on)
-    set(test_libs
-            llxml
-            llmath
-            llcommon
-            )
-
-    LL_ADD_INTEGRATION_TEST(llcontrol "" "${test_libs}")
-    LL_ADD_INTEGRATION_TEST(llxmlnode "" "${test_libs}")
 endif (LL_TESTS)

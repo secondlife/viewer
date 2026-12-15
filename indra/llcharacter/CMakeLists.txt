@@ -73,12 +73,18 @@ endif ()
 
 
 if (LL_TESTS)
-  include(LLAddBuildTest)
-#   SET(llcharacter_TEST_SOURCE_FILES
-#     )
-#   LL_ADD_PROJECT_UNIT_TESTS(llcharacter "${llcharacter_TEST_SOURCE_FILES}")
+  include(LLAddGTest)
 
-  #set(TEST_DEBUG on)
-  set(test_libs llcommon llmath)
-  LL_ADD_INTEGRATION_TEST(lljoint "lljoint.cpp" "${test_libs}")
-endif()
+  # INTEGRATION TESTS
+  #
+  # Tests of llcharacter working with llmath, against the real libraries.
+  ll_add_gtest(llcharacter
+    TYPE INTEGRATION
+    SOURCES
+      gtests/integration/lljoint_test.cpp
+    LIBRARIES
+      llcharacter
+      llmath
+      llcommon
+    )
+endif (LL_TESTS)

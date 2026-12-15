@@ -65,17 +65,27 @@ endif ()
 
 #add unit tests
 if (LL_TESTS)
-    INCLUDE(LLAddBuildTest)
-    SET(llinventory_TEST_SOURCE_FILES
-      # no real unit tests yet!
-      )
-    LL_ADD_PROJECT_UNIT_TESTS(llinventory "${llinventory_TEST_SOURCE_FILES}")
+    include(LLAddGTest)
 
-    #set(TEST_DEBUG on)
-    set(test_libs llinventory llmath llcorehttp llfilesystem )
-    LL_ADD_INTEGRATION_TEST(inventorymisc "" "${test_libs}")
-    LL_ADD_INTEGRATION_TEST(llparcel "" "${test_libs}")
-    LL_ADD_INTEGRATION_TEST(llpermissions "" "${test_libs}")
-    LL_ADD_INTEGRATION_TEST(llsaleinfo "" "${test_libs}")
-    LL_ADD_INTEGRATION_TEST(lluserrelations "" "${test_libs}")
+    # INTEGRATION TESTS
+    #
+    # Against the real llinventory library and what it uses.  They link
+    # llcommon_gtest_support (see indra/llcommon/CMakeLists.txt), which sets
+    # llcommon up as the old tut harness did.
+    ll_add_gtest(llinventory
+      TYPE INTEGRATION
+      SOURCES
+        gtests/integration/inventorymisc_test.cpp
+        gtests/integration/llparcel_test.cpp
+        gtests/integration/llpermissions_test.cpp
+        gtests/integration/llsaleinfo_test.cpp
+        gtests/integration/lluserrelations_test.cpp
+      LIBRARIES
+        llcommon_gtest_support
+        llinventory
+        llmath
+        llcorehttp
+        llfilesystem
+        llcommon
+      )
 endif (LL_TESTS)

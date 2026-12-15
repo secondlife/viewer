@@ -2,9 +2,9 @@
  * @file   is_approx_equal_fraction.h
  * @author Nat Goodspeed
  * @date   2009-01-28
- * @brief  lltut.h uses is_approx_equal_fraction(). Moved to this header
- *         file in llcommon so we can use lltut.h for llcommon tests without
- *         making llcommon depend on llmath.
+ * @brief  is_approx_equal_fraction(), in its own header file in llcommon
+ *         so that llcommon tests can use it without making llcommon depend
+ *         on llmath.
  *
  * $LicenseInfo:firstyear=2009&license=viewerlgpl$
  * Second Life Viewer Source Code
