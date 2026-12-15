@@ -137,6 +137,32 @@ private:
     bool mActive = false;
 };
 } // namespace
+#elif defined(__APPLE__)
+#include <pthread/qos.h>
+
+namespace
+{
+// Darwin has no equivalent of Windows' global timer-tick resolution; its scheduler
+// is QoS-based instead, and a plain std::thread/pthread's default QoS class is
+// still subject to real timer coalescing -- nanosleep()/sleep_for() calls get
+// bucketed onto a coarser wake-up grid the lower a thread's QoS is, the same
+// symptom as Windows' default ~15.6ms tick. Raising this (main loop) thread's own
+// QoS to QOS_CLASS_USER_INTERACTIVE -- the same class AppKit gives the main thread
+// of a foreground, actively-used app -- asks the kernel for its tightest timer-
+// coalescing window and least scheduling latency, without the stricter real-time
+// guarantees (and risk of being demoted hard if a deadline's missed) of a full
+// thread_policy_set(THREAD_TIME_CONSTRAINT_POLICY) real-time thread -- that's meant
+// for audio-callback-style threads with a fixed, known period, and this one also
+// does variable IPC/paint work, not just sleep-wake. Not yet confirmed effective
+// live -- see the 2026-12-15 QA frame-consistency investigation.
+class ScopedTimerResolution
+{
+public:
+    ScopedTimerResolution() { pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE, 0); }
+    ScopedTimerResolution(const ScopedTimerResolution&) = delete;
+    ScopedTimerResolution& operator=(const ScopedTimerResolution&) = delete;
+};
+} // namespace
 #endif
 
 using namespace cefshm_demo;
@@ -767,8 +793,9 @@ int run_producer(int argc, char** argv)
         log_info(banner.str());
     }
 
-#if defined(_WIN32)
-    // For the main loop below. See ScopedTimerResolution.
+#if defined(_WIN32) || defined(__APPLE__)
+    // For the main loop below. See ScopedTimerResolution (Linux has no equivalent
+    // mechanism yet -- not investigated).
     ScopedTimerResolution timer_resolution;
 #endif
 
