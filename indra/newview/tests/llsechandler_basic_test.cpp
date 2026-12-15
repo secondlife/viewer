@@ -41,14 +41,11 @@
 #include <openssl/pem.h>
 #include <openssl/err.h>
 #include <openssl/evp.h>
-#include "llxorcipher.h"
 #include <openssl/ossl_typ.h>
 #include <openssl/x509.h>
 #include <openssl/x509v3.h>
-#include <openssl/pem.h>
 #include <openssl/asn1.h>
 #include <openssl/rand.h>
-#include <openssl/err.h>
 #include "../llmachineid.h"
 
 #define ensure_throws(str, exc_type, cert, func, ...) \
@@ -128,11 +125,14 @@ S32 LLMachineID::getLegacyID(unsigned char *unique_id, size_t len)
 S32 LLMachineID::init() { return 1; }
 
 
-LLCertException::LLCertException(const LLSD& cert_data, const std::string& msg)
+LLCertException::LLCertException(const LLSD& cert_data, const std::string& msg, bool log_cert_warnings)
     : LLException(msg),
     mCertData(cert_data)
 {
-    LL_WARNS("SECAPI") << "Certificate Error: " << msg << LL_ENDL;
+    if (log_cert_warnings)
+        LL_WARNS("SECAPI") << "Certificate Error: " << msg << LL_ENDL;
+    else
+        LL_DEBUGS("SECAPI") << "Certificate Error: " << msg << LL_ENDL;
 }
 
 
@@ -354,7 +354,6 @@ namespace tut
         "zkSr+fakyHutqLzJBHzVTKTSi1QjiWiGTgc22bw=\n"
         "-----END CERTIFICATE-----\n"
     );
-
 
     const std::string mPemIntermediateCert(
         "Certificate:\n"
@@ -1070,8 +1069,12 @@ namespace tut
         X509_free(found_x509);
 
         find_info["subjectKeyIdentifier"] = "00:00:00:00"; // bogus
-        current_cert =test_vector->find(find_info);
+        current_cert = test_vector->find(find_info);
         ensure("didn't find cert", current_cert == test_vector->end());
+
+        // try to instantiate a vector from the OS system store
+        test_vector = new LLSystemCertificateVector(true);
+        ensure("found certs from system store", test_vector->size() > 0);
     }
 
     // test cert store
@@ -1124,7 +1127,6 @@ namespace tut
         X509_free(test_cert);
         current_cert++;
         ensure("end of cert store", current_cert == test_store->end());
-
     }
 
     // cert name wildcard matching
