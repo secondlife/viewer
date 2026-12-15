@@ -78,6 +78,67 @@
 #include <unistd.h> // readlink, isatty
 #endif
 
+#if defined(_WIN32)
+#include <timeapi.h> // timeBeginPeriod; WIN32_LEAN_AND_MEAN leaves mmsystem.h out of windows.h
+
+#ifndef PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION
+#define PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION 0x4 // Windows SDK 10.0.22000+
+#endif
+
+namespace
+{
+// Asks Windows for a 1 ms timer resolution while the main loop runs. Without it this
+// process runs on the default ~15.6 ms timer tick: the loop's 1 ms sleep_for() really
+// lasts about 15.6 ms, and timed work (begin frames, heartbeats, audio pumping) lands on
+// that coarse grid, so frames reach the Viewer at uneven intervals. The Viewer's own
+// timeBeginPeriod() call (LLWindowWin32Thread::run()) no longer helps here: since
+// Windows 10 2004 the setting is per process. Windows 11 may also ignore the request for
+// a process it considers invisible, which this one (no window) is, unless it opts out
+// of that throttling first.
+class ScopedTimerResolution
+{
+public:
+    ScopedTimerResolution()
+    {
+        PROCESS_POWER_THROTTLING_STATE throttling{};
+        throttling.Version = PROCESS_POWER_THROTTLING_CURRENT_VERSION;
+        throttling.ControlMask = PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION;
+        throttling.StateMask = 0; // keep honouring this process's timer resolution
+        // Looked up at run time: the build's _WIN32_WINNT hides SetProcessInformation().
+        using SetProcessInformationFn = BOOL(WINAPI*)(HANDLE, PROCESS_INFORMATION_CLASS, LPVOID, DWORD);
+        if (HMODULE kernel32 = GetModuleHandleW(L"kernel32.dll"))
+        {
+            if (auto set_process_information = reinterpret_cast<SetProcessInformationFn>(
+                    reinterpret_cast<void*>(GetProcAddress(kernel32, "SetProcessInformation"))))
+            {
+                set_process_information(GetCurrentProcess(), ProcessPowerThrottling, &throttling, sizeof(throttling));
+            }
+        }
+
+        TIMECAPS caps{};
+        if (timeGetDevCaps(&caps, sizeof(caps)) == TIMERR_NOERROR)
+        {
+            mPeriod = std::clamp<UINT>(1, caps.wPeriodMin, caps.wPeriodMax);
+            mActive = (timeBeginPeriod(mPeriod) == TIMERR_NOERROR);
+        }
+    }
+    ~ScopedTimerResolution()
+    {
+        if (mActive)
+        {
+            timeEndPeriod(mPeriod);
+        }
+    }
+    ScopedTimerResolution(const ScopedTimerResolution&) = delete;
+    ScopedTimerResolution& operator=(const ScopedTimerResolution&) = delete;
+
+private:
+    UINT mPeriod = 0;
+    bool mActive = false;
+};
+} // namespace
+#endif
+
 using namespace cefshm_demo;
 
 namespace {
@@ -705,6 +766,11 @@ int run_producer(int argc, char** argv)
                << "0 committed until requested";
         log_info(banner.str());
     }
+
+#if defined(_WIN32)
+    // For the main loop below. See ScopedTimerResolution.
+    ScopedTimerResolution timer_resolution;
+#endif
 
     LLShmCommand cmd;
 
