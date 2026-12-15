@@ -57,9 +57,11 @@ LLViewerWindowListener::LLViewerWindowListener(LLViewerWindow* llviewerwindow):
 //  saveSnapshotArgs["type"] = LLSD::String();
     add("saveSnapshot",
         "Save screenshot: [\"filename\"], [\"width\"], [\"height\"], [\"showui\"], [\"showhud\"], [\"rebuild\"], [\"type\"]\n"
-        "type: \"COLOR\", \"DEPTH\"\n"
+        "type: \"COLOR\", \"DEPTH\", \"DEPTH24\"\n"
         "In a DEPTH image, a pixel's value is its distance from the camera: 0 is the near plane,\n"
         "and 255 is the draw distance (the setting RenderFarClip).\n"
+        "A DEPTH24 image stores a pixel's distance from the camera as a 24-bit number from 0 to\n"
+        "16777215: red * 65536 + green * 256 + blue. 0 is the near plane, and 16777215 is 1024 m.\n"
         "The file name's extension sets the format: .png, .jpg or .jpeg. Any other name saves a BMP.\n"
         "Don't save a depth image as a JPEG, because JPEG changes the values.\n"
         "Post on [\"reply\"] an event containing [\"ok\"]. If [\"type\"] isn't recognized,\n"
@@ -80,6 +82,7 @@ void LLViewerWindowListener::saveSnapshot(const LLSD& event) const
 #define tp(name) types[#name] = LLSnapshotModel::SNAPSHOT_TYPE_##name
     tp(COLOR);
     tp(DEPTH);
+    tp(DEPTH24);
 #undef  tp
     // Our add() call should ensure that the incoming LLSD does in fact
     // contain our required arguments. Deal with the optional ones.

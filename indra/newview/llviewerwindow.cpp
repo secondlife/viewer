@@ -5371,7 +5371,7 @@ bool LLViewerWindow::rawSnapshot(LLImageRaw *raw, S32 image_width, S32 image_hei
         if ((image_width <= gGLManager.mGLMaxTextureSize && image_height <= gGLManager.mGLMaxTextureSize) &&
             (image_width > window_width || image_height > window_height) && LLPipeline::sRenderDeferred && !show_ui)
         {
-            U32 color_fmt = type == LLSnapshotModel::SNAPSHOT_TYPE_DEPTH ? GL_DEPTH_COMPONENT : GL_RGBA;
+            U32 color_fmt = type == LLSnapshotModel::SNAPSHOT_TYPE_COLOR ? GL_RGBA : GL_DEPTH_COMPONENT;
             if (scratch_space.allocate(image_width, image_height, color_fmt, true))
             {
                 original_width = (S32)gPipeline.mRT->width;
@@ -5539,7 +5539,7 @@ bool LLViewerWindow::rawSnapshot(LLImageRaw *raw, S32 image_width, S32 image_hei
                                      raw->getData() + output_buffer_offset
                                      );
                         }
-                        else // LLSnapshotModel::SNAPSHOT_TYPE_DEPTH
+                        else // LLSnapshotModel::SNAPSHOT_TYPE_DEPTH or SNAPSHOT_TYPE_DEPTH24
                         {
                             LLPointer<LLImageRaw> depth_line_buffer = new LLImageRaw(read_width, 1, sizeof(GL_FLOAT)); // need to store floating point values
                             glReadPixels(
@@ -5554,11 +5554,26 @@ bool LLViewerWindow::rawSnapshot(LLImageRaw *raw, S32 image_width, S32 image_hei
                                 F32 depth_float = *(F32*)(depth_line_buffer->getData() + (i * sizeof(F32)));
 
                                 F32 linear_depth_float = 1.f / (depth_conversion_factor_1 - (depth_float * depth_conversion_factor_2));
-                                U8 depth_byte = F32_to_U8(linear_depth_float, LLViewerCamera::getInstance()->getNear(), LLViewerCamera::getInstance()->getFar());
                                 // write converted scanline out to result image
-                                for (S32 j = 0; j < raw->getComponents(); j++)
+                                U8* pixel = raw->getData() + output_buffer_offset + (i * raw->getComponents());
+                                if (type == LLSnapshotModel::SNAPSHOT_TYPE_DEPTH24)
                                 {
-                                    *(raw->getData() + output_buffer_offset + (i * raw->getComponents()) + j) = depth_byte;
+                                    // The distance as a 24-bit number. Its range is fixed: from the near
+                                    // plane to the depth buffer's far plane. Red is its most significant
+                                    // byte, and blue is the least significant.
+                                    F32 fraction = (llclamp(linear_depth_float, depth_near, depth_far) - depth_near) / (depth_far - depth_near);
+                                    U32 depth_24 = (U32)llfloor(fraction * 0xFFFFFF);
+                                    pixel[0] = (U8)(depth_24 >> 16);
+                                    pixel[1] = (U8)(depth_24 >> 8);
+                                    pixel[2] = (U8)depth_24;
+                                }
+                                else
+                                {
+                                    U8 depth_byte = F32_to_U8(linear_depth_float, LLViewerCamera::getInstance()->getNear(), LLViewerCamera::getInstance()->getFar());
+                                    for (S32 j = 0; j < raw->getComponents(); j++)
+                                    {
+                                        pixel[j] = depth_byte;
+                                    }
                                 }
                             }
                         }
