@@ -281,6 +281,15 @@ void LLFloaterWebContent::onOpen(const LLSD& key)
 
     // tell the browser instance to load the specified URL
     open_media(params);
+
+    // Give the browser panel real Viewer keyboard focus, matching a desktop
+    // browser's frontmost tab always owning input focus. Without this, the
+    // page's own on-load focus() calls (e.g. a search/filter field's caret)
+    // are purely cosmetic until the user clicks into the floater once --
+    // openFloater()'s own generic focusFirstItem() runs before onOpen(), and
+    // isn't guaranteed to land on the browser panel over other tab-stops
+    // such as the address bar.
+    mWebBrowser->setFocus(true);
 }
 
 //virtual
