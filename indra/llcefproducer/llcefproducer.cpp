@@ -1442,6 +1442,22 @@ int run_producer(int argc, char** argv)
     double         tick_log_sum_ms      = 0.0;
     double         tick_log_sum_sq_ms   = 0.0;
     double         tick_log_max_ms      = 0.0;
+    // 2026-12-16 addition: split tick_log's combined DoMessageLoopWork()+Tick()
+    // timing into its two halves -- a macOS QA test showed tick_log itself
+    // costing ~12ms/call even at live=1-2 (Windows: sub-ms at the same count),
+    // and the external_message_pump 10ms-cap/autorelease-pool hypothesis this
+    // was first suspected to be was ruled out by reading CEF's own source
+    // (we never set that flag, so CefDoMessageLoopWork() is a plain
+    // base::RunLoop::RunUntilIdle() with no such cap). This tells us which of
+    // the two calls the cost is actually in before reaching for a profiler.
+    std::uint64_t  pump_log_count       = 0;
+    double         pump_log_sum_ms      = 0.0;
+    double         pump_log_sum_sq_ms   = 0.0;
+    double         pump_log_max_ms      = 0.0;
+    std::uint64_t  cef_tick_log_count     = 0;
+    double         cef_tick_log_sum_ms    = 0.0;
+    double         cef_tick_log_sum_sq_ms = 0.0;
+    double         cef_tick_log_max_ms    = 0.0;
     std::uint64_t  loop_log_count       = 0;
     double         loop_log_sum_ms      = 0.0;
     double         loop_log_sum_sq_ms   = 0.0;
@@ -1718,14 +1734,27 @@ int run_producer(int argc, char** argv)
         // Pumps every live browser and the resize-confirmation watchdog.
         const auto tick_start = std::chrono::steady_clock::now();
         llCefBrowserLib::DoMessageLoopWork();
+        const auto pump_end = std::chrono::steady_clock::now();
         manager->Tick();
-        const double tick_ms = std::chrono::duration<double, std::milli>(
-            std::chrono::steady_clock::now() - tick_start).count();
+        const auto tick_end = std::chrono::steady_clock::now();
+        const double pump_ms = std::chrono::duration<double, std::milli>(pump_end - tick_start).count();
+        const double cef_tick_ms = std::chrono::duration<double, std::milli>(tick_end - pump_end).count();
+        const double tick_ms = pump_ms + cef_tick_ms;
 
         ++tick_log_count;
         tick_log_sum_ms    += tick_ms;
         tick_log_sum_sq_ms += tick_ms * tick_ms;
         tick_log_max_ms    = std::max(tick_log_max_ms, tick_ms);
+
+        ++pump_log_count;
+        pump_log_sum_ms    += pump_ms;
+        pump_log_sum_sq_ms += pump_ms * pump_ms;
+        pump_log_max_ms    = std::max(pump_log_max_ms, pump_ms);
+
+        ++cef_tick_log_count;
+        cef_tick_log_sum_ms    += cef_tick_ms;
+        cef_tick_log_sum_sq_ms += cef_tick_ms * cef_tick_ms;
+        cef_tick_log_max_ms    = std::max(cef_tick_log_max_ms, cef_tick_ms);
 
         for (std::size_t i = 0; i < slots.size(); ++i)
         {
@@ -2083,6 +2112,22 @@ int run_producer(int argc, char** argv)
                        << "ms max=" << tick_log_max_ms << "ms";
             log_info(tick_stats.str());
 
+            const double pump_mean = pump_log_sum_ms / double(std::max<std::uint64_t>(pump_log_count, 1));
+            const double pump_variance = pump_log_sum_sq_ms / double(std::max<std::uint64_t>(pump_log_count, 1)) - pump_mean * pump_mean;
+            std::ostringstream pump_stats;
+            pump_stats << "[pump-stats] n=" << pump_log_count
+                       << " mean=" << pump_mean << "ms stddev=" << std::sqrt(std::max(pump_variance, 0.0))
+                       << "ms max=" << pump_log_max_ms << "ms";
+            log_info(pump_stats.str());
+
+            const double cef_tick_mean = cef_tick_log_sum_ms / double(std::max<std::uint64_t>(cef_tick_log_count, 1));
+            const double cef_tick_variance = cef_tick_log_sum_sq_ms / double(std::max<std::uint64_t>(cef_tick_log_count, 1)) - cef_tick_mean * cef_tick_mean;
+            std::ostringstream cef_tick_stats;
+            cef_tick_stats << "[cef-tick-stats] n=" << cef_tick_log_count
+                       << " mean=" << cef_tick_mean << "ms stddev=" << std::sqrt(std::max(cef_tick_variance, 0.0))
+                       << "ms max=" << cef_tick_log_max_ms << "ms";
+            log_info(cef_tick_stats.str());
+
             const double loop_mean = loop_log_sum_ms / double(std::max<std::uint64_t>(loop_log_count, 1));
             const double loop_variance = loop_log_sum_sq_ms / double(std::max<std::uint64_t>(loop_log_count, 1)) - loop_mean * loop_mean;
             std::ostringstream loop_stats;
@@ -2117,6 +2162,14 @@ int run_producer(int argc, char** argv)
             tick_log_sum_ms = 0.0;
             tick_log_sum_sq_ms = 0.0;
             tick_log_max_ms = 0.0;
+            pump_log_count = 0;
+            pump_log_sum_ms = 0.0;
+            pump_log_sum_sq_ms = 0.0;
+            pump_log_max_ms = 0.0;
+            cef_tick_log_count = 0;
+            cef_tick_log_sum_ms = 0.0;
+            cef_tick_log_sum_sq_ms = 0.0;
+            cef_tick_log_max_ms = 0.0;
             loop_log_count = 0;
             loop_log_sum_ms = 0.0;
             loop_log_sum_sq_ms = 0.0;
