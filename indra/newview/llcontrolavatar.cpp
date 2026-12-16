@@ -169,6 +169,19 @@ void LLControlAvatar::matchVolumeTransform()
         else
         {
             getNewConstraintFixups(new_pos_fixup, new_scale_fixup);
+
+            // Only update the scale fixup once per extents recalculation.
+            // The skeleton scale changes immediately, but the extents update less often.
+            // Reusing stale extents causes the object to repeatedly shrink and grow.
+            U32 extents_generation = getAnimExtentsGeneration();
+            if (extents_generation == mScaleFixupExtentsGeneration)
+            {
+                new_scale_fixup = mScaleConstraintFixup;
+            }
+            else if (box_valid_and_non_zero(getLastAnimExtents()))
+            {
+                mScaleFixupExtentsGeneration = extents_generation;
+            }
         }
         mPositionConstraintFixup = new_pos_fixup;
         mScaleConstraintFixup = new_scale_fixup;

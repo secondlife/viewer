@@ -731,9 +731,12 @@ public:
     S32         mLastImpostorUpdateReason;
     F32SecondsImplicit mLastImpostorUpdateFrameTime;
     const LLVector3*  getLastAnimExtents() const { return mLastAnimExtents; }
+    // Incremented when mLastAnimExtents is recalculated from scratch.
+    U32         getAnimExtentsGeneration() const { return mAnimExtentsGeneration; }
     void        setNeedsExtentUpdate(bool val) { mNeedsExtentUpdate = val; }
 
 private:
+    U32         mAnimExtentsGeneration = 0;
     LLVector3   mImpostorOffset;
     LLVector2   mImpostorDim;
     // This becomes true in the constructor and false after the first

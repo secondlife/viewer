@@ -98,6 +98,7 @@ public:
 
     LLVector3 mPositionConstraintFixup;
     F32 mScaleConstraintFixup;
+    U32 mScaleFixupExtentsGeneration = 0;
 
     static const F32 MAX_LEGAL_OFFSET;
     static const F32 MAX_LEGAL_SIZE;
