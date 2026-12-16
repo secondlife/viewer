@@ -56,7 +56,10 @@ LLViewerWindowListener::LLViewerWindowListener(LLViewerWindow* llviewerwindow):
     add("saveSnapshot",
         "Save screenshot: [\"filename\"], [\"width\"], [\"height\"], [\"showui\"], [\"showhud\"], [\"rebuild\"], [\"type\"]\n"
         "type: \"COLOR\", \"DEPTH\"\n"
-        "Post on [\"reply\"] an event containing [\"ok\"]",
+        "In a DEPTH image, a pixel's value is its distance from the camera: 0 is the near plane,\n"
+        "and 255 is the draw distance (the setting RenderFarClip).\n"
+        "Post on [\"reply\"] an event containing [\"ok\"]. If [\"type\"] isn't recognized,\n"
+        "then [\"ok\"] is false, and the event also contains [\"error\"]",
         &LLViewerWindowListener::saveSnapshot,
         saveSnapshotArgs);
     add("requestReshape",
@@ -94,9 +97,12 @@ void LLViewerWindowListener::saveSnapshot(const LLSD& event) const
         TypeMap::const_iterator found = types.find(event["type"]);
         if (found == types.end())
         {
-            LL_ERRS("LLViewerWindowListener") << "LLViewerWindowListener::saveSnapshot(): "
-                                              << "unrecognized type " << event["type"] << LL_ENDL;
-        return;
+            // This is the caller's mistake, so report it to the caller. Don't
+            // end the viewer because of it.
+            LL_WARNS("LLViewerWindowListener") << "LLViewerWindowListener::saveSnapshot(): "
+                                               << "unrecognized type " << event["type"] << LL_ENDL;
+            sendReply(llsd::map("ok", false, "error", "unrecognized type " + event["type"].asString()), event);
+            return;
         }
         type = found->second;
     }
