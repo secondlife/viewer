@@ -162,6 +162,25 @@ bool LLFloaterBufferedDraw::isForeground(LLFloater* self) const
 
 void LLFloaterBufferedDraw::drawBuffered(LLFloater* self, const std::function<void()>& draw_content)
 {
+    // TODO:
+    // - Inherit LLFloater from LLFloaterBufferedDraw, handling floaters fully individually is too much work.
+    // - Rework LLFloaterBufferedDraw to accept llview or lluictrl, not floaters
+    // - Support 'modes' like off|10 fps|events
+    // - Rework how this works with dependee floaters ('apply now' pickers should refresh parent)
+    // - Transparency support? Most floaters don't need it, but there might be use cases.
+    // - Consider a better way of working with shadows
+    // - Refreshing 'foreground' at full fps is overkill, it's this way because draw() often contains
+    // update logic. Find a way to resolve that.
+    // - Ideally LLFloaterBufferedDraw sgould be event driven (mouse hover, enter, leave), not '10 fps' driven
+    // This is intended to be used in LLFloater, menus and toolbars, with each deciding
+    // individually when to enable collection and whether it should work based of FPS or
+    // events. CEF probably can't use this.
+    LLCachedControl<bool> buffers_enabled(gSavedSettings, "CollectFloaterRenderBuffers", true);
+    if (!buffers_enabled)
+    {
+        draw_content();
+        return;
+    }
     const LLRect local_rect = self->getLocalRect();
 
     if (local_rect.getWidth() <= 0 || local_rect.getHeight() <= 0)
