@@ -713,8 +713,16 @@ private:
     long long mEmbeddedFileDialogId = 0;
     // See updateEmbeddedBrowserEvents()'s AuthRequest case and
     // LLViewerMedia::onAuthSubmit() -- echoed back via
-    // LLEmbeddedBrowser::respondToAuthRequest().
+    // LLEmbeddedBrowser::respondToAuthRequest(). 0 means no request is
+    // currently outstanding -- real ids from CEF are never 0. Both this and
+    // mEmbeddedAuthNotificationId below are reset once the request is
+    // resolved, whether by the user answering it (onAuthSubmit()) or by
+    // focus() cancelling it because the user looked away -- see focus()'s own
+    // comment on why a stale, already-resolved id here would be a problem.
     long long mEmbeddedAuthRequestId = 0;
+    // The "AuthRequest" LLNotification's own id, so focus() can find and
+    // cancel it if the user looks away before answering -- see focus().
+    LLUUID mEmbeddedAuthNotificationId;
     // See getStatusText() above.
     std::string mEmbeddedStatusText;
     // See getDebugMessageText() above.

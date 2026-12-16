@@ -1491,6 +1491,10 @@ void LLViewerMedia::onAuthSubmit(const LLSD& notification, const LLSD& response)
         {
             LLEmbeddedBrowser::getInstance()->respondToAuthRequest(impl->mEmbeddedBrowserId, impl->mEmbeddedAuthRequestId,
                                                                     response["ok"], response["username"], response["password"]);
+            // Resolved -- see focus()'s own comment on why a stale id here
+            // would be a problem for a later look-away on this same impl.
+            impl->mEmbeddedAuthRequestId = 0;
+            impl->mEmbeddedAuthNotificationId.setNull();
             return;
         }
 
@@ -3396,6 +3400,27 @@ void LLViewerMediaImpl::focus(bool focus)
     if (mUseEmbeddedBrowser)
     {
         LLEmbeddedBrowser::getInstance()->setFocus(mEmbeddedBrowserId, focus);
+
+        // Looking away from a prim with an outstanding HTTP auth prompt left
+        // that prompt (an ordinary LLNotification, not tied to focus at all)
+        // showing indefinitely regardless of what's actually focused -- QA
+        // repro: look at an auth-requiring prim (prompt appears, correct),
+        // look at a different, unrelated prim instead (prompt stays up,
+        // wrong). Cancel it here and tell CEF's still-pending callback not to
+        // proceed, same as the user clicking the dialog's own Cancel button,
+        // rather than leaving both the UI and the producer-side callback
+        // dangling until the user happens to come back and answer it.
+        if (!focus && mEmbeddedAuthRequestId != 0)
+        {
+            LLNotificationPtr auth_notification = LLNotifications::instance().find(mEmbeddedAuthNotificationId);
+            if (auth_notification)
+            {
+                LLNotifications::instance().cancel(auth_notification);
+            }
+            LLEmbeddedBrowser::getInstance()->respondToAuthRequest(mEmbeddedBrowserId, mEmbeddedAuthRequestId, false, "", "");
+            mEmbeddedAuthRequestId = 0;
+            mEmbeddedAuthNotificationId.setNull();
+        }
     }
     else if (mMediaSource)
     {
@@ -5387,7 +5412,11 @@ void LLViewerMediaImpl::updateEmbeddedBrowserEvents()
                 auth_request_params.substitutions = args;
                 auth_request_params.payload = LLSD().with("media_id", mTextureId);
                 auth_request_params.functor.function = boost::bind(&LLViewerMedia::authSubmitCallback, _1, _2);
-                LLNotifications::instance().add(auth_request_params);
+                LLNotificationPtr auth_notification = LLNotifications::instance().add(auth_request_params);
+                // See focus()'s own comment -- lets a later look-away find and
+                // cancel this specific notification rather than leaving it to
+                // persist regardless of what's focused.
+                mEmbeddedAuthNotificationId = auth_notification ? auth_notification->id() : LLUUID::null;
                 break;
             }
 
