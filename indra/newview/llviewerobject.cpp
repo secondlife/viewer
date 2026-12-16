@@ -1259,6 +1259,25 @@ U32 LLViewerObject::processUpdateMessage(LLMessageSystem *mesgsys,
     {
         mesgsys->getU64Fast(_PREHASH_RegionData, _PREHASH_RegionHandle, region_handle);
         LLViewerRegion* regionp = LLWorld::getInstance()->getRegionFromHandle(region_handle);
+
+        // Terse updates carry only kinematics (pos/vel/acc/rot/omega), and those are written into
+        // the object while parsing below. Reject an out-of-order one now, before it can touch the
+        // region state (time dilation) or overwrite the velocity and acceleration of a newer
+        // update (the later packet-id check only protects position and rotation). Packet ids
+        // are only comparable within one circuit, so this applies to the region the object is
+        // already in; a packet from another region is a region change, handled below.
+        if (update_type == OUT_TERSE_IMPROVED && regionp && regionp == mRegionp)
+        {
+            const TPACKETID terse_packet_id = mesgsys->getCurrentRecvPacketID();
+            if (terse_packet_id < mLatestRecvPacketID &&
+                mLatestRecvPacketID - terse_packet_id < 65536)
+            {
+                LL_VEHICLE_LOG() << getID() << " dropped out-of-order terse update, packet "
+                    << terse_packet_id << " < latest " << mLatestRecvPacketID << LL_ENDL;
+                return retval;
+            }
+        }
+
         if(regionp != mRegionp && regionp && mRegionp)//region cross
         {
             //this is the redundant position and region update, but it is necessary in case the viewer misses the following
@@ -1301,22 +1320,6 @@ U32 LLViewerObject::processUpdateMessage(LLMessageSystem *mesgsys,
         mesgsys->getU16Fast(_PREHASH_RegionData, _PREHASH_TimeDilation, time_dilation16);
         time_dilation = ((F32) time_dilation16) / 65535.f;
         mRegionp->setTimeDilation(time_dilation);
-    }
-
-    // Terse updates carry only kinematics (pos/vel/acc/rot/omega), and those are written into the
-    // object while parsing below. Reject an out-of-order one now, before it can overwrite the
-    // velocity and acceleration of a newer update (the later packet-id check only protects
-    // position and rotation).
-    if (mesgsys != NULL && update_type == OUT_TERSE_IMPROVED)
-    {
-        const TPACKETID terse_packet_id = mesgsys->getCurrentRecvPacketID();
-        if (terse_packet_id < mLatestRecvPacketID &&
-            mLatestRecvPacketID - terse_packet_id < 65536)
-        {
-            LL_VEHICLE_LOG() << getID() << " dropped out-of-order terse update, packet "
-                << terse_packet_id << " < latest " << mLatestRecvPacketID << LL_ENDL;
-            return retval;
-        }
     }
 
     // this will be used to determine if we've really changed position
