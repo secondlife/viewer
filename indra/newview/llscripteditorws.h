@@ -224,7 +224,7 @@ public:
                                                       const LLUUID& script_id = LLUUID::null);
 
     void onStarted() override;
-    void onStopped() override;
+    void onStopped(bool was_accepting) override;
     void onConnectionOpened(const LLWebsocketMgr::WSConnection::ptr_t& connection) override;
     void onConnectionClosed(const LLWebsocketMgr::WSConnection::ptr_t& connection) override;
 

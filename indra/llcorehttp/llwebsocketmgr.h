@@ -228,7 +228,7 @@ public:
         virtual ~WSServer();
 
         virtual void    onStarted() {}
-        virtual void    onStopped() {}
+        virtual void    onStopped(bool was_accepting) {}
 
         virtual void    onConnectionOpened(const WSConnection::ptr_t& connection) { }
         virtual void    onConnectionClosed(const WSConnection::ptr_t& connection) { }
@@ -266,7 +266,7 @@ public:
         virtual WSConnection::ptr_t connectionFactory(WSServer::ptr_t server, connection_h handle);
 
         bool            start();
-        void            stop();
+        bool            stop();
 
         bool            sendMessageTo(const connection_h& handle, const std::string& message);
 
@@ -284,6 +284,8 @@ public:
         void            closeAllConnections(U16 code = 1001, const std::string& reason = "Server shutting down");
 
     private:
+        bool            stop(std::unique_lock<LLMutex>& lock);
+
         using connection_map_t = std::map<connection_h, WSConnection::ptr_t, std::owner_less<connection_h> >;
 
         WSConnection::ptr_t getConnection(const connection_h& handle);
@@ -301,6 +303,8 @@ public:
         std::thread                  mServerThread;        ///< Thread running the ASIO event loop
         std::atomic<bool>            mShouldStop{ false }; ///< Thread-safe stop flag
         std::atomic<bool>            mRunning{ false };     ///< True from just before the I/O thread launches until it exits
+        bool                         mStopping{ false }; ///< Reserved until join and cleanup finish
+        bool                         mWasAccepting{ false }; ///< Written by the worker, read after join
         mutable LLMutex              mThreadMutex;         ///< Mutex for thread synchronization
     };
 
