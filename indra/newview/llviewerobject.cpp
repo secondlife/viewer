@@ -2397,6 +2397,12 @@ U32 LLViewerObject::processUpdateMessage(LLMessageSystem *mesgsys,
         return retval;
     }
     mLatestRecvPacketID = packet_id;
+    if (update_type == OUT_TERSE_IMPROVED)
+    {
+        // An accepted (not out-of-order) terse update: the simulator still has the object, so a
+        // deferred kill (VehicleKillDelay) is not wanted any more.
+        gObjectList.cancelDeferredKill(getID());
+    }
     }
 
     // Set the change flags for scale
