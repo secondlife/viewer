@@ -60,10 +60,19 @@ struct LLDragDropWin32State
     // drag number in the high half, last effect answered by the viewer in the low half
     std::atomic<uint64_t> mAnswer{ 0 };
 
-    unsigned session() const { return unsigned( mAnswer >> 32 ); }
-    DWORD effect() const { return DWORD( mAnswer & 0xFFFFFFFF ); }
+    static constexpr DWORD ANSWERED = 0x100; // not a DROPEFFECT bit
+    static constexpr DWORD ALLOWED = DROPEFFECT_COPY | DROPEFFECT_MOVE | DROPEFFECT_LINK;
 
-    // window thread: start the next drag with no effect yet
+    unsigned session() const { return unsigned( mAnswer >> 32 ); }
+
+    // reply for the source: copy until the viewer has answered this drag, then its answer
+    DWORD reply( DWORD offered ) const
+    {
+        const uint64_t current = mAnswer;
+        return ( ( current & ANSWERED ) ? DWORD( current & ALLOWED ) : DROPEFFECT_COPY ) & offered;
+    }
+
+    // window thread: start the next drag with no answer yet
     void newSession() { mAnswer = uint64_t( session() + 1 ) << 32; }
 
     // main thread: ignored if another drag has started meanwhile
@@ -71,7 +80,7 @@ struct LLDragDropWin32State
     {
         uint64_t current = mAnswer;
         while ( unsigned( current >> 32 ) == drag
-            && !mAnswer.compare_exchange_weak( current, ( uint64_t( drag ) << 32 ) | value ) )
+            && !mAnswer.compare_exchange_weak( current, ( uint64_t( drag ) << 32 ) | value | ANSWERED ) )
         {
         }
     }
@@ -142,6 +151,8 @@ class LLDragDropWin32Target:
         {
             FORMATETC fmtetc = { CF_TEXT, 0, DVASPECT_CONTENT, -1, TYMED_HGLOBAL };
 
+            const DWORD offered = *pdwEffect;
+
             // answers of an earlier drag no longer count
             mState->newSession();
             mAllowDrop = false;
@@ -164,6 +175,7 @@ class LLDragDropWin32Target:
                             mDropUrl.assign( data, strnlen( data, size ) );
                             mAllowDrop = true;
                             postRequest( pt, LLWindowCallbacks::DNDA_START_TRACKING );
+                            *pdwEffect = mState->reply( offered );
                         }
 
                         if ( data )
@@ -191,7 +203,7 @@ class LLDragDropWin32Target:
             if ( mAllowDrop )
             {
                 postRequest( pt, LLWindowCallbacks::DNDA_TRACK );
-                *pdwEffect = mState->effect() & *pdwEffect;
+                *pdwEffect = mState->reply( *pdwEffect );
             }
             else
             {
@@ -216,9 +228,9 @@ class LLDragDropWin32Target:
         {
             if ( mAllowDrop )
             {
-                // the viewer decides; the cached effect is only the reply to the source
+                // the viewer decides; this reply is only for the source
                 postRequest( pt, LLWindowCallbacks::DNDA_DROPPED );
-                *pdwEffect = mState->effect() & *pdwEffect;
+                *pdwEffect = mState->reply( *pdwEffect );
             }
             else
             {
