@@ -72,6 +72,7 @@
 #if defined(_WIN32)
 #include <windows.h> // GetModuleFileNameA, AllocConsole, WinMain
 #elif defined(__APPLE__)
+#include <CoreFoundation/CoreFoundation.h> // CFRunLoopRunInMode -- see the 2026-12-16 pump-stats diagnostic
 #include <climits>       // PATH_MAX
 #include <mach-o/dyld.h> // _NSGetExecutablePath
 #include <unistd.h>      // isatty
@@ -1400,6 +1401,30 @@ int run_producer(int argc, char** argv)
     // already returned by now. See ScopedTimerResolution (Linux has no equivalent
     // mechanism yet -- not investigated).
     ScopedTimerResolution timer_resolution;
+#endif
+
+#if defined(__APPLE__)
+    // TEMPORARY DIAGNOSTIC, added 2026-12-16 for the same QA frame-consistency
+    // investigation -- strip this back out once resolved either way, alongside the
+    // pump/tick/loop/repaint-stats logging below. pump-stats showed the ~12ms/call
+    // DoMessageLoopWork() cost flat regardless of live instance count (1 vs 2) --
+    // not the November OnPaint-scales-with-instances issue, something structural to
+    // macOS instead. CEF's own DoMessageLoopWork() is a plain base::RunLoop::
+    // RunUntilIdle() into Chromium's CFRunLoop-based UI-thread pump (Chromium's
+    // base/message_loop/message_pump_mac.mm; very different from Windows' PeekMessage-
+    // based pump, which is cheap to drain from any thread with no setup). This process's
+    // main loop never runs an actual CFRunLoop/NSRunLoop of its own -- it's a plain
+    // sleep_for(1ms) C++ loop -- and CEF's own sample apps instead drive their external
+    // pump via a CFRunLoopTimer registered on a real run loop (see
+    // main_message_loop_external_pump_mac.mm in CEF's own shared test code). Draining a
+    // CFRunLoop-based pump from a thread with no run loop of its own may force an
+    // expensive per-call fallback instead of injecting into an already-running one.
+    // This one-time, do-nothing call (timeout 0, returnAfterSourceHandled true) just
+    // establishes a run loop context on this thread before the main loop starts, to
+    // test that theory cheaply -- if pump-stats drops substantially with this in place,
+    // it confirms the theory before committing to the bigger architectural change
+    // (external_message_pump=true driven by a real CFRunLoopTimer) that would require.
+    CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0, true);
 #endif
 
     LLShmCommand cmd;
