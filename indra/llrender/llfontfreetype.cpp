@@ -723,6 +723,10 @@ LLFontGlyphInfo* LLFontFreetype::addGlyphFromFont(const LLFontFreetype *fontp, l
             || pixel_mode == FT_PIXEL_MODE_GRAY4)
         {
             // need to expand packed N-bit bitmap to 8-bit graymap.
+            if (buffer_row_stride < 0 && height > 0)
+            {
+                buffer_data -= (height - 1) * buffer_row_stride;
+            }
             S32 bits_per_pixel = (pixel_mode == FT_PIXEL_MODE_MONO) ? 1
                 : (pixel_mode == FT_PIXEL_MODE_GRAY2) ? 2
                 : 4;
@@ -735,7 +739,7 @@ LLFontGlyphInfo* LLFontFreetype::addGlyphFromFont(const LLFontFreetype *fontp, l
                 S32 bm_row_offset = buffer_row_stride * ypos;
                 for (xpos = 0; xpos < width; ++xpos)
                 {
-                    U32 bm_col_offsetbyte = xpos / pixels_per_byte;
+                    S32 bm_col_offsetbyte = xpos / pixels_per_byte;
                     U32 shift_from_msb = (pixels_per_byte - 1 - (xpos % pixels_per_byte)) * bits_per_pixel;
                     U32 val = (buffer_data[bm_row_offset + bm_col_offsetbyte] >> shift_from_msb) & max_val;
                     tmp_graydata[width * ypos + xpos] =
@@ -764,10 +768,9 @@ LLFontGlyphInfo* LLFontFreetype::addGlyphFromFont(const LLFontFreetype *fontp, l
         // Downsample RGB subpixel triplets to plain 8-bit grayscale luma.
         const U8* src = fontp->mFTFace->glyph->bitmap.buffer;
         S32 src_pitch = fontp->mFTFace->glyph->bitmap.pitch;
-        if (src_pitch < 0)
+        if (src_pitch < 0 && fontp->mFTFace->glyph->bitmap.rows > 0)
         {
-            src += (static_cast<S32>(fontp->mFTFace->glyph->bitmap.rows) - 1) * src_pitch;
-            src_pitch = -src_pitch;
+            src -= (static_cast<S32>(fontp->mFTFace->glyph->bitmap.rows) - 1) * src_pitch;
         }
         U8* tmp_graydata = new U8[width * height];
 
