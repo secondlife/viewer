@@ -868,11 +868,12 @@ void LLViewerObjectList::update(LLAgent &agent)
     // that time is spent tapering the motion off.  (These were previously swapped, which made
     // objects run at full speed for the whole interval and then stop abruptly.)
     LLViewerObject::setMaxUpdateInterpolationTime( interp_time );
-    // phase-out must start after 0 (0 would disable it) and before the maximum time
+    // phase-out must start after 0 (0 would disable it) and not after the maximum time
+    // (equal to it when the configured phase-out is 0: no taper, the motion simply stops)
     F32 phase_out_start = 0.f;
     if (interp_time > 0.f)
     {
-        phase_out_start = llmin(llmax(interp_time - phase_out_time, 0.05f), interp_time * 0.99f);
+        phase_out_start = llmin(llmax(interp_time - phase_out_time, 0.05f), interp_time);
     }
     LLViewerObject::setPhaseOutUpdateInterpolationTime( phase_out_start );
     LLViewerObject::setMaxRegionCrossingInterpolationTime(region_interp_time);
