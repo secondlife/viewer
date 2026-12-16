@@ -5213,7 +5213,7 @@ bool LLViewerWindow::saveSnapshot(const std::string& filepath, S32 image_width, 
     LLPointer<LLImageRaw> raw = new LLImageRaw;
     // Don't keep the window's aspect ratio: an image with another aspect ratio
     // shows the middle of the window's view, instead of the whole view stretched.
-    bool success = rawSnapshot(raw, image_width, image_height, false, false, show_ui, show_hud, do_rebuild, false, show_balance, type, MAX_SNAPSHOT_IMAGE_SIZE, format == LLSnapshotModel::SNAPSHOT_FORMAT_BMP);
+    bool success = rawSnapshot(raw, image_width, image_height, false, false, show_ui, show_hud, do_rebuild, false, show_balance, type, MAX_SNAPSHOT_IMAGE_SIZE, false);
 
     if (success)
     {
