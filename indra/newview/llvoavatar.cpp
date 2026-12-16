@@ -1378,6 +1378,7 @@ void LLVOAvatar::updateSpatialExtents(LLVector4a& newMin, LLVector4a &newMax)
         mLastAnimExtents[1].set(newMax.getF32ptr());
         mLastAnimBasePos = mPelvisp->getWorldPosition();
         mNeedsExtentUpdate = false;
+        mAnimExtentsGeneration++;
     }
     else
     {
