@@ -63,6 +63,7 @@
 #define MATERIALS_PUT_MAX_ENTRIES                 50
 
 static constexpr size_t MATERIALS_MAX_UNZIPPED_SIZE = 1024 * 1024; // 1 MB (sanity check, only need 1KB per material)
+static constexpr size_t MATERIALS_GET_ALL_MAX_UNZIPPED_SIZE = 256 * 1024 * 1024;  // 256 MB (Get all region list can contain several thousand materials for a busy region)
 
 
 
@@ -460,8 +461,8 @@ void LLMaterialMgr::onGetAllResponse(bool success, const LLSD& content, const LL
 {
     if (!success)
     {
-        // *TODO: is there any kind of error handling we can do here?
         LL_WARNS("Materials")<< "failed"<<LL_ENDL;
+        onGetAllFailed(region_id);
         return;
     }
 
@@ -472,10 +473,11 @@ void LLMaterialMgr::onGetAllResponse(bool success, const LLSD& content, const LL
     const LLSD::Binary& content_binary = content[MATERIALS_CAP_ZIP_FIELD].asBinary();
 
     LLSD response_data;
-    U32 uzip_result = LLUZipHelper::unzip_llsd(response_data, content_binary.data(), static_cast<S32>(content_binary.size()), MATERIALS_MAX_UNZIPPED_SIZE);
+    U32 uzip_result = LLUZipHelper::unzip_llsd(response_data, content_binary.data(), static_cast<S32>(content_binary.size()), MATERIALS_GET_ALL_MAX_UNZIPPED_SIZE);
     if (uzip_result != LLUZipHelper::ZR_OK)
     {
         LL_WARNS("Materials") << "Cannot unzip LLSD binary content: " << uzip_result << LL_ENDL;
+        onGetAllFailed(region_id);
         return;
     }
 
@@ -520,6 +522,16 @@ void LLMaterialMgr::onGetAllResponse(bool success, const LLSD& content, const LL
     LL_DEBUGS("Materials")<< "recording that getAll has been done for region id " << region_id << LL_ENDL;
     mGetAllRequested.insert(region_id); // prevents subsequent getAll requests for this region
     mGetAllPending.erase(region_id);    // Invalidates region_id
+}
+
+void LLMaterialMgr::onGetAllFailed(const LLUUID& region_id)
+{
+    // processGetQueue holds a region's per-object requests back until its getAll is done, so a getAll that keeps
+    // failing (an error reply, a list over its unzip cap) left every material of the region unloaded.
+    // If errored, count it as done so per-object lookups can work as expected.
+    mGetAllRequested.insert(region_id);
+    mGetAllPending.erase(region_id);
+    mGetAllCallbacks.erase(region_id);
 }
 
 void LLMaterialMgr::onPutResponse(bool success, const LLSD& content)
@@ -810,13 +822,14 @@ void LLMaterialMgr::processGetAllQueue()
     {
         getall_queue_t::iterator itRegion = loopRegion++;
 
-        const LLUUID& region_id = *itRegion;
+        // Copy the id and update the queue and pending state before launching: the coroutine
+        // starts right away and its early exits call clearGetQueues(), which erases both.
+        LLUUID region_id = *itRegion;
+        mGetAllQueue.erase(itRegion);
+        mGetAllPending[region_id] = LLFrameTimer::getTotalSeconds();
 
         LLCoros::instance().launch("LLMaterialMgr::processGetAllQueueCoro", boost::bind(&LLMaterialMgr::processGetAllQueueCoro,
             this, region_id));
-
-        mGetAllPending.insert(std::pair<LLUUID, F64>(region_id, LLFrameTimer::getTotalSeconds()));
-        mGetAllQueue.erase(itRegion);   // Invalidates region_id
     }
 }
 
