@@ -599,22 +599,56 @@ LLFontGlyphInfo* LLFontFreetype::addGlyphFromFont(const LLFontFreetype *fontp, l
     llassert(!mIsFallback);
     fontp->renderGlyph(requested_glyph_type, glyph_index, wch);
 
+    const FT_Pixel_Mode pixel_mode = static_cast<FT_Pixel_Mode>(fontp->mFTFace->glyph->bitmap.pixel_mode);
+    bool use_placeholder = false;
     EFontGlyphType bitmap_glyph_type = EFontGlyphType::Unspecified;
-    switch (fontp->mFTFace->glyph->bitmap.pixel_mode)
+    switch (pixel_mode)
     {
         case FT_PIXEL_MODE_MONO:
         case FT_PIXEL_MODE_GRAY:
+        case FT_PIXEL_MODE_GRAY2:
+        case FT_PIXEL_MODE_GRAY4:
+        case FT_PIXEL_MODE_LCD:
+        case FT_PIXEL_MODE_LCD_V:
             bitmap_glyph_type = EFontGlyphType::Grayscale;
             break;
         case FT_PIXEL_MODE_BGRA:
             bitmap_glyph_type = EFontGlyphType::Color;
             break;
         default:
-            llassert_always(true);
+            // Some fonts produce pixel modes we don't know how to upload.
+            // Show a placeholder.
+            LL_WARNS("Font") << "Unsupported FreeType pixel_mode "
+                << (S32)fontp->mFTFace->glyph->bitmap.pixel_mode
+                << " for char U+" << std::hex << (U32)wch << std::dec
+                << "; using placeholder." << LL_ENDL;
+            bitmap_glyph_type = EFontGlyphType::Grayscale;
+            use_placeholder = true;
             break;
     }
     S32 width = fontp->mFTFace->glyph->bitmap.width;
     S32 height = fontp->mFTFace->glyph->bitmap.rows;
+
+    // LCD/LCD_V bitmaps pack 3 subpixels (R,G,B) per logical pixel along the
+    // hinted axis; collapse that axis back down to logical glyph dimensions
+    // since we're downsampling to plain grayscale.
+    if (pixel_mode == FT_PIXEL_MODE_LCD)
+    {
+        width /= 3;
+    }
+    else if (pixel_mode == FT_PIXEL_MODE_LCD_V)
+    {
+        height /= 3;
+    }
+
+    if (use_placeholder && (width <= 0 || height <= 0))
+    {
+        // No usable size info (common for FT_PIXEL_MODE_NONE); fall back to
+        // the font's nominal glyph cell so the placeholder is visible and
+        // participates sanely in layout.
+        width = llmax((S32)(mFTFace->size->metrics.max_advance >> 6), 1);
+        height = llmax((S32)(mFTFace->size->metrics.height >> 6), 1);
+    }
 
     S32 pos_x, pos_y;
     U32 bitmap_num;
@@ -627,16 +661,16 @@ LLFontGlyphInfo* LLFontFreetype::addGlyphFromFont(const LLFontFreetype *fontp, l
     gi->mBitmapEntry = std::make_pair(bitmap_glyph_type, bitmap_num);
     gi->mWidth = width;
     gi->mHeight = height;
-    gi->mXBearing = fontp->mFTFace->glyph->bitmap_left;
-    gi->mYBearing = fontp->mFTFace->glyph->bitmap_top;
+    gi->mXBearing = use_placeholder ? 0 : fontp->mFTFace->glyph->bitmap_left;
+    gi->mYBearing = use_placeholder ? height : fontp->mFTFace->glyph->bitmap_top;
     // FreeType fills these when the glyph has been auto-hinted; they describe how
     // much the hinter nudged the left/right side bearings (in 26.6 pixels). Keep
     // them so inter-glyph spacing can be corrected in getXKerning().
-    gi->mLsbDelta = (S32)fontp->mFTFace->glyph->lsb_delta;
-    gi->mRsbDelta = (S32)fontp->mFTFace->glyph->rsb_delta;
+    gi->mLsbDelta = use_placeholder ? 0 : (S32)fontp->mFTFace->glyph->lsb_delta;
+    gi->mRsbDelta = use_placeholder ? 0 : (S32)fontp->mFTFace->glyph->rsb_delta;
     // Convert these from 26.6 units to float pixels.
-    gi->mXAdvanceRaw = fontp->mFTFace->glyph->advance.x / 64.f;
-    gi->mYAdvance = fontp->mFTFace->glyph->advance.y / 64.f;
+    gi->mXAdvanceRaw = use_placeholder ? (F32)(width + 1) : fontp->mFTFace->glyph->advance.x / 64.f;
+    gi->mYAdvance = use_placeholder ? 0.f : fontp->mFTFace->glyph->advance.y / 64.f;
 
     if (mWeight > 0 && wch >= '0' && wch <= '9')
     {
@@ -655,17 +689,45 @@ LLFontGlyphInfo* LLFontFreetype::addGlyphFromFont(const LLFontFreetype *fontp, l
         insertGlyphInfo(wch, gi_temp);
     }
 
-    if (fontp->mFTFace->glyph->bitmap.pixel_mode == FT_PIXEL_MODE_MONO
-        || fontp->mFTFace->glyph->bitmap.pixel_mode == FT_PIXEL_MODE_GRAY)
+    if (use_placeholder)
+    {
+        // Draw a simple hollow box ("tofu") as the missing-glyph indicator:
+        // full coverage on the border, none in the interior.
+        // Might be better to use a .nodef glyph, but it isn't guaranteed
+        // to have the suported pixel mode.
+        std::vector<U8> box_data(width * height, 0);
+        for (S32 x = 0; x < width; ++x)
+        {
+            box_data[x] = 255;                              // top row
+            box_data[(height - 1) * width + x] = 255;        // bottom row
+        }
+        for (S32 y = 0; y < height; ++y)
+        {
+            box_data[y * width] = 255;                       // left column
+            box_data[y * width + (width - 1)] = 255;         // right column
+        }
+
+        setSubImageLuminanceAlpha(pos_x, pos_y, bitmap_num, width, height, box_data.data(), width);
+    }
+    else if (pixel_mode == FT_PIXEL_MODE_MONO
+        || pixel_mode == FT_PIXEL_MODE_GRAY
+        || pixel_mode == FT_PIXEL_MODE_GRAY2
+        || pixel_mode == FT_PIXEL_MODE_GRAY4)
     {
         U8 *buffer_data = fontp->mFTFace->glyph->bitmap.buffer;
         S32 buffer_row_stride = fontp->mFTFace->glyph->bitmap.pitch;
         U8 *tmp_graydata = nullptr;
 
-        if (fontp->mFTFace->glyph->bitmap.pixel_mode
-            == FT_PIXEL_MODE_MONO)
+        if (pixel_mode == FT_PIXEL_MODE_MONO
+            || pixel_mode == FT_PIXEL_MODE_GRAY2
+            || pixel_mode == FT_PIXEL_MODE_GRAY4)
         {
-            // need to expand 1-bit bitmap to 8-bit graymap.
+            // need to expand packed N-bit bitmap to 8-bit graymap.
+            S32 bits_per_pixel = (pixel_mode == FT_PIXEL_MODE_MONO) ? 1
+                : (pixel_mode == FT_PIXEL_MODE_GRAY2) ? 2
+                : 4;
+            S32 pixels_per_byte = 8 / bits_per_pixel;
+            U32 max_val = (1u << bits_per_pixel) - 1;
             tmp_graydata = new U8[width * height];
             S32 xpos, ypos;
             for (ypos = 0; ypos < height; ++ypos)
@@ -673,14 +735,11 @@ LLFontGlyphInfo* LLFontFreetype::addGlyphFromFont(const LLFontFreetype *fontp, l
                 S32 bm_row_offset = buffer_row_stride * ypos;
                 for (xpos = 0; xpos < width; ++xpos)
                 {
-                    U32 bm_col_offsetbyte = xpos / 8;
-                    U32 bm_col_offsetbit = 7 - (xpos % 8);
-                    U32 bit =
-                    !!(buffer_data[bm_row_offset
-                               + bm_col_offsetbyte
-                       ] & (1 << bm_col_offsetbit) );
-                    tmp_graydata[width*ypos + xpos] =
-                        255 * bit;
+                    U32 bm_col_offsetbyte = xpos / pixels_per_byte;
+                    U32 shift_from_msb = (pixels_per_byte - 1 - (xpos % pixels_per_byte)) * bits_per_pixel;
+                    U32 val = (buffer_data[bm_row_offset + bm_col_offsetbyte] >> shift_from_msb) & max_val;
+                    tmp_graydata[width * ypos + xpos] =
+                        (U8)((val * 255) / max_val);
                 }
             }
             // use newly-built graymap.
@@ -699,7 +758,45 @@ LLFontGlyphInfo* LLFontFreetype::addGlyphFromFont(const LLFontFreetype *fontp, l
         if (tmp_graydata)
             delete[] tmp_graydata;
     }
-    else if (fontp->mFTFace->glyph->bitmap.pixel_mode == FT_PIXEL_MODE_BGRA)
+    else if (pixel_mode == FT_PIXEL_MODE_LCD
+             || pixel_mode == FT_PIXEL_MODE_LCD_V)
+    {
+        // Downsample RGB subpixel triplets to plain 8-bit grayscale luma.
+        const U8* src = fontp->mFTFace->glyph->bitmap.buffer;
+        S32 src_pitch = fontp->mFTFace->glyph->bitmap.pitch;
+        if (src_pitch < 0)
+        {
+            src += (static_cast<S32>(fontp->mFTFace->glyph->bitmap.rows) - 1) * src_pitch;
+            src_pitch = -src_pitch;
+        }
+        U8* tmp_graydata = new U8[width * height];
+
+        for (S32 ypos = 0; ypos < height; ++ypos)
+        {
+            for (S32 xpos = 0; xpos < width; ++xpos)
+            {
+                const U8* px = (pixel_mode == FT_PIXEL_MODE_LCD)
+                    ? (src + ypos * src_pitch + xpos * 3)
+                    : (src + (ypos * 3) * src_pitch + xpos);
+                U32 r, g, b;
+                if (pixel_mode == FT_PIXEL_MODE_LCD)
+                {
+                    r = px[0]; g = px[1]; b = px[2];
+                }
+                else // LCD_V: subpixels stacked vertically, one row apart
+                {
+                    r = px[0 * src_pitch];
+                    g = px[1 * src_pitch];
+                    b = px[2 * src_pitch];
+                }
+                tmp_graydata[ypos * width + xpos] = (U8)((r + g + b) / 3);
+            }
+        }
+
+        setSubImageLuminanceAlpha(pos_x, pos_y, bitmap_num, width, height, tmp_graydata, width);
+        delete[] tmp_graydata;
+    }
+    else if (pixel_mode == FT_PIXEL_MODE_BGRA)
     {
         setSubImageBGRA(pos_x,
                         pos_y,
