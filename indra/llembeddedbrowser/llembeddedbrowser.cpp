@@ -380,6 +380,12 @@ bool LLEmbeddedBrowserTab::connectToProducer()
         pack_f32(zoom_payload, mPageZoom);
         mSub->send(kSetPageZoom, zoom_payload, 4);
     }
+    if (mRenderScale != 1.0f)
+    {
+        std::uint8_t scale_payload[4];
+        pack_f32(scale_payload, mRenderScale);
+        mSub->send(kSetRenderScale, scale_payload, 4);
+    }
     if (mRenderRateFps != 0 || mRenderRateTier != 0)
     {
         std::vector<std::uint8_t> rate_payload(5 + mRenderRateUrl.size());
@@ -1038,6 +1044,23 @@ void LLEmbeddedBrowserTab::setPageZoom(float zoom)
         std::uint8_t payload[4];
         pack_f32(payload, zoom);
         mSub->send(kSetPageZoom, payload, 4);
+    }
+}
+
+void LLEmbeddedBrowserTab::setRenderScale(float scale)
+{
+    LLMutexLock lock(&mPixelMutex);
+    if (scale == mRenderScale)
+    {
+        return;
+    }
+    // Recorded unconditionally and replayed by connectToProducer(), same as mPageZoom.
+    mRenderScale = scale;
+    if (mSub)
+    {
+        std::uint8_t payload[4];
+        pack_f32(payload, scale);
+        mSub->send(kSetRenderScale, payload, 4);
     }
 }
 
@@ -2208,6 +2231,14 @@ void LLEmbeddedBrowser::setPageZoom(unsigned int id, float zoom)
     if (auto tab = findTab(id))
     {
         tab->setPageZoom(zoom);
+    }
+}
+
+void LLEmbeddedBrowser::setRenderScale(unsigned int id, float scale)
+{
+    if (auto tab = findTab(id))
+    {
+        tab->setRenderScale(scale);
     }
 }
 

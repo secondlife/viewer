@@ -119,6 +119,7 @@ namespace cefshm_demo
         kSetFocus    = 17, // data = {uint8 focus} -- CEF only, no LibVLC equivalent.
         kExecuteJavaScript = 21, // text payload -- CEF only, no LibVLC equivalent.
         kSetPageZoom = 24, // data = {float32 zoomFactor} -- CEF only, no LibVLC equivalent.
+        kSetRenderScale = 59, // data = {float32 scale} -- CEF only, no LibVLC equivalent.
         kCut   = 27, // CEF only, no LibVLC equivalent.
         kCopy  = 28, // CEF only, no LibVLC equivalent.
         kPaste = 29, // CEF only, no LibVLC equivalent.

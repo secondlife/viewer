@@ -1845,6 +1845,13 @@ int run_producer(int argc, char** argv)
                     }
                     break;
                 }
+                case kSetRenderScale: {
+                    float scale;
+                    if (unpack_f32(cmd.data.data(), cmd.data.size(), scale)) {
+                        manager->SetRenderScale(s.cefHandle, scale);
+                    }
+                    break;
+                }
                 case kCut:
                     manager->Cut(s.cefHandle);
                     break;

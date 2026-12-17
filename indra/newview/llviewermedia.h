@@ -489,13 +489,17 @@ public:
     // calculateInterest() and every frame by updateVolume().
     void updateEarDistance();
     // The size and page zoom the embedded-browser tab renders at: mMediaWidth/mMediaHeight
-    // (or the default size) and mZoomFactor, halved while mEmbeddedBrowserHalfSize.
+    // (or the default size) and mZoomFactor -- see updateEmbeddedBrowserRenderScale() for the
+    // separate, orthogonal render-scale reduction applied at low priority, which never
+    // touches either of these.
     void getEmbeddedBrowserSize(S32& width, S32& height, F64& zoom) const;
     void applyEmbeddedBrowserSize();
-    // Switches small or far in-world media to half size and back -- see setPriority().
-    void updateEmbeddedBrowserHalfSize(bool in_world);
+    // Switches small or far in-world media to a reduced render scale and back -- see
+    // setPriority().
+    void updateEmbeddedBrowserRenderScale(bool in_world);
     // Whether the camera is both close to and squarely facing this media's object --
-    // exempts it from half size unconditionally, same as focus/hover. See its own comment.
+    // exempts it from the low-priority render scale unconditionally, same as focus/hover.
+    // See its own comment.
     bool isLookedAtDirectly() const;
     S32 getProximity() const { return mProximity; };
     F64 getProximityDistance() const { return mProximityDistance; };
@@ -641,13 +645,15 @@ private:
     // hidden (LLEmbeddedBrowser::setHidden()) -- see setPriority().
     unsigned int mEmbeddedBrowserAppliedRank = 0;
     bool mEmbeddedBrowserHidden = false;
-    // Whether the tab renders at half size (see updateEmbeddedBrowserHalfSize()), kept for a
-    // new tab of the same media, and since when it has been at low priority (-1: not).
-    bool mEmbeddedBrowserHalfSize = false;
+    // Whether the tab renders at the low-priority render scale (see
+    // updateEmbeddedBrowserRenderScale()), kept for a new tab of the same media, and since
+    // when it has been at low priority (-1: not).
+    bool mEmbeddedBrowserLowPriorityScale = false;
     F64 mEmbeddedBrowserLowPrioritySince = -1.0;
-    // Since when priority has been back at normal-or-above while still at half size (-1: not) --
-    // the recovery-side hysteresis in updateEmbeddedBrowserHalfSize(), separate from the
-    // focus/hover case (which clears half size instantly, no dwell at all).
+    // Since when priority has been back at normal-or-above while still at the low-priority
+    // render scale (-1: not) -- the recovery-side hysteresis in
+    // updateEmbeddedBrowserRenderScale(), separate from the focus/hover case (which restores
+    // full scale instantly, no dwell at all).
     F64 mEmbeddedBrowserNormalPrioritySince = -1.0;
 
     // A newly computed rank higher than mEmbeddedBrowserAppliedRank is a demotion

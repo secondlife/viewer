@@ -2205,36 +2205,54 @@ static const S32 DEFAULT_EMBEDDED_BROWSER_WIDTH = 1024;
 static const S32 DEFAULT_EMBEDDED_BROWSER_HEIGHT = 1024;
 
 // In-world embedded-browser media that has been at low or slideshow priority for this
-// long in a row is rendered at half size -- see updateEmbeddedBrowserHalfSize(). Pages
-// smaller than EMBEDDED_BROWSER_HALF_SIZE_MIN in either dimension are left alone.
-static const F64 EMBEDDED_BROWSER_HALF_SIZE_DELAY = 10.0;
-static const S32 EMBEDDED_BROWSER_HALF_SIZE_MIN = 256;
+// long in a row renders at a reduced CEF render scale -- see
+// updateEmbeddedBrowserRenderScale(). Pages smaller than
+// EMBEDDED_BROWSER_LOW_PRIORITY_SCALE_MIN in either dimension are left alone (not enough
+// pixels at stake to be worth the quality hit).
+static const F64 EMBEDDED_BROWSER_LOW_PRIORITY_SCALE_DELAY = 10.0;
+static const S32 EMBEDDED_BROWSER_LOW_PRIORITY_SCALE_MIN = 256;
+
+// The render scale applied while at low/slideshow priority -- see
+// updateEmbeddedBrowserRenderScale(). Quarters the actual pixel count CEF rasterizes (same
+// saving the old half-size-the-viewport scheme aimed for), but via
+// LLEmbeddedBrowser::setRenderScale() (CEF's own device_scale_factor) rather than resizing
+// the browser's CSS/DIP viewport -- the page's own innerWidth/clientWidth/media queries,
+// and anything that measures its own container size (video players, maps, canvas/WebGL
+// content), see exactly the same viewport at this scale as at 1.0. Replaces a 2026-11-28
+// community contribution (see LLViewerMediaImpl::getEmbeddedBrowserSize()'s old half-size
+// branch, since removed) that resized the viewport and compensated with page zoom instead --
+// mathematically sound for plain CSS-responsive pages, but still handed any
+// container-size-driven content a smaller screen to redraw itself for, which is what made it
+// look jarring (QA report, 2026-12-17): a video player or map widget doesn't just reflow,
+// it can decide to render completely different content at a smaller size.
+static const float EMBEDDED_BROWSER_LOW_PRIORITY_RENDER_SCALE = 0.5f;
 
 // How close ("standing directly in front of it") and how centered in the camera's forward
 // direction ("looking directly at it") in-world media must be to unconditionally exempt it
-// from half size below, the same as focus/hover -- see isLookedAtDirectly(). This is
-// independent of the mouse-driven hover-pick (LLViewerMediaFocus's hover target): that
-// tracks the OS cursor's last screen position, which can easily not be over the media at all
-// while simply walking toward it and facing it with the keyboard (cursor parked wherever it
-// last was), and isn't maintained at all in mouselook -- see
-// LLToolPie::teleportToClickedLocation()'s own comment on that. A real per-object raycast
-// would be more precise (e.g. would also account for occlusion) but means a full scene
-// intersection test every frame for every in-world media impl; this cheap angle+distance
-// check is a deliberate approximation, good enough for "close and squarely facing it," the
-// actual reported symptom.
+// from the low-priority render scale below, the same as focus/hover -- see
+// isLookedAtDirectly(). This is independent of the mouse-driven hover-pick
+// (LLViewerMediaFocus's hover target): that tracks the OS cursor's last screen position,
+// which can easily not be over the media at all while simply walking toward it and facing it
+// with the keyboard (cursor parked wherever it last was), and isn't maintained at all in
+// mouselook -- see LLToolPie::teleportToClickedLocation()'s own comment on that. A real
+// per-object raycast would be more precise (e.g. would also account for occlusion) but means
+// a full scene intersection test every frame for every in-world media impl; this cheap
+// angle+distance check is a deliberate approximation, good enough for "close and squarely
+// facing it," the actual reported symptom.
 static const F32 EMBEDDED_BROWSER_LOOKED_AT_MAX_DISTANCE = 10.0f;
 static const F32 EMBEDDED_BROWSER_LOOKED_AT_MIN_COS = 0.906308f; // cos(25 degrees)
 
-// Recovering from half size back to full size via priority alone (no focus/hover -- see
-// updateEmbeddedBrowserHalfSize()) requires normal-or-above priority to hold for this long
-// first. Added as hysteresis: in a scene with several media sources competing for the
-// PluginInstancesNormal budget, small camera movements can tip the "closest N" ranking back
-// and forth every recompute pass, and an instant, undebounced recovery turned each of those
-// tips into a brief, isolated flash of full resolution rather than smoothing anything.
-// Deliberately much shorter than EMBEDDED_BROWSER_HALF_SIZE_DELAY -- genuinely regaining and
-// holding a normal-priority slot should still feel responsive, just not flicker on a single
-// transient tip.
-static const F64 EMBEDDED_BROWSER_HALF_SIZE_RECOVER_DELAY = 2.0;
+// Recovering from the low-priority render scale back to full scale via priority alone (no
+// focus/hover -- see updateEmbeddedBrowserRenderScale()) requires normal-or-above priority to
+// hold for this long first. Added as hysteresis: in a scene with several media sources
+// competing for the PluginInstancesNormal budget, small camera movements can tip the
+// "closest N" ranking back and forth every recompute pass, and an instant, undebounced
+// recovery turned each of those tips into a brief, isolated flash of full resolution rather
+// than smoothing anything. Deliberately much shorter than
+// EMBEDDED_BROWSER_LOW_PRIORITY_SCALE_DELAY -- genuinely regaining and holding a
+// normal-priority slot should still feel responsive, just not flicker on a single transient
+// tip.
+static const F64 EMBEDDED_BROWSER_LOW_PRIORITY_SCALE_RECOVER_DELAY = 2.0;
 
 // Mirrors MIN_UI_SCALE/MAX_UI_SCALE in llviewerwindow.cpp: the page zoom applied to
 // embedded-browser content ultimately comes from UIScaleFactor (via
@@ -2852,7 +2870,7 @@ void LLViewerMediaImpl::setSize(int width, int height)
         if (width > 0 && height > 0)
         {
             // The zoom too: it goes with the size when the size is fitted to the
-            // buffer limit or halved -- see getEmbeddedBrowserSize().
+            // buffer limit -- see getEmbeddedBrowserSize().
             applyEmbeddedBrowserSize();
         }
     }
@@ -2886,16 +2904,6 @@ void LLViewerMediaImpl::getEmbeddedBrowserSize(S32& width, S32& height, F64& zoo
         zoom *= fit;
     }
 
-    if (mEmbeddedBrowserHalfSize && width >= EMBEDDED_BROWSER_HALF_SIZE_MIN && height >= EMBEDDED_BROWSER_HALF_SIZE_MIN)
-    {
-        // Half the pixels each way at half the page zoom: the page keeps the same CSS
-        // viewport, so the same layout, with a quarter of the pixels to paint, copy and
-        // upload. Mouse input already maps to the tab's real size (scaleTextureCoords()),
-        // and interest and priority keep using mMediaWidth/mMediaHeight.
-        width /= 2;
-        height /= 2;
-        zoom *= 0.5;
-    }
 }
 
 //////////////////////////////////////////////////////////////////////////////////////////
@@ -2936,36 +2944,42 @@ void LLViewerMediaImpl::applyEmbeddedBrowserSize()
 }
 
 //////////////////////////////////////////////////////////////////////////////////////////
-void LLViewerMediaImpl::updateEmbeddedBrowserHalfSize(bool in_world)
+void LLViewerMediaImpl::updateEmbeddedBrowserRenderScale(bool in_world)
 {
     // In-world media at low or slideshow priority (small, far, or beyond the
-    // PluginInstancesNormal budget) for EMBEDDED_BROWSER_HALF_SIZE_DELAY seconds in a row is
-    // rendered at half size and half the page zoom -- see getEmbeddedBrowserSize(). Focus,
-    // or simply being the hover-pick target (the same signal LLToolPie uses for the media
-    // cursor -- i.e. what the user is actually looking at/pointing at right now), clears
-    // half size instantly and unconditionally: whatever the user is directly looking at
-    // must never be degraded, no matter how many other media sources are competing for the
-    // PluginInstancesNormal budget around it. Recovering to full size any other way
-    // (priority alone climbing back to normal, with no focus/hover) requires
-    // EMBEDDED_BROWSER_HALF_SIZE_RECOVER_DELAY seconds of sustained normal-or-above priority
-    // first -- hysteresis added after a dense scene of competing media sources was observed
-    // flapping in and out of half size as the "closest N" ranking shifted with small camera
-    // movements, each shift looking like a sudden, isolated resolution change. Out of view,
-    // or while the viewer doesn't have focus (when updateMedia() caps every media at low
-    // priority), it keeps its size, so switching windows doesn't resize anything. UI and
-    // parcel media are never halved.
-    static LLCachedControl<bool> half_size_enabled(gSavedSettings, "EmbeddedBrowserHalfSizeLowPriority", true);
-    bool half_size = mEmbeddedBrowserHalfSize;
+    // PluginInstancesNormal budget) for EMBEDDED_BROWSER_LOW_PRIORITY_SCALE_DELAY seconds in
+    // a row renders at EMBEDDED_BROWSER_LOW_PRIORITY_RENDER_SCALE -- see that constant's own
+    // comment for why this is a render-scale change (CEF's device_scale_factor) rather than a
+    // viewport resize. Focus, or simply being the hover-pick target (the same signal
+    // LLToolPie uses for the media cursor -- i.e. what the user is actually looking
+    // at/pointing at right now), restores full scale instantly and unconditionally: whatever
+    // the user is directly looking at must never be degraded, no matter how many other media
+    // sources are competing for the PluginInstancesNormal budget around it. Recovering any
+    // other way (priority alone climbing back to normal, with no focus/hover) requires
+    // EMBEDDED_BROWSER_LOW_PRIORITY_SCALE_RECOVER_DELAY seconds of sustained normal-or-above
+    // priority first -- hysteresis added after a dense scene of competing media sources was
+    // observed flapping in and out of the low-priority scale as the "closest N" ranking
+    // shifted with small camera movements, each shift looking like a sudden, isolated
+    // sharpness change. Out of view, or while the viewer doesn't have focus (when
+    // updateMedia() caps every media at low priority), it keeps its scale, so switching
+    // windows doesn't change anything. UI and parcel media are never scaled down.
+    static LLCachedControl<bool> low_priority_scale_enabled(gSavedSettings, "EmbeddedBrowserLowPriorityRenderScale", true);
+    bool low_priority_scale = mEmbeddedBrowserLowPriorityScale;
+
+    const S32 width = (mMediaWidth > 0) ? mMediaWidth : DEFAULT_EMBEDDED_BROWSER_WIDTH;
+    const S32 height = (mMediaHeight > 0) ? mMediaHeight : DEFAULT_EMBEDDED_BROWSER_HEIGHT;
+    const bool big_enough_to_bother = width >= EMBEDDED_BROWSER_LOW_PRIORITY_SCALE_MIN
+        && height >= EMBEDDED_BROWSER_LOW_PRIORITY_SCALE_MIN;
 
     const bool looked_at = mHasFocus
         || (LLViewerMediaFocus::getInstance()->getHoverMediaImpl() == this)
         || isLookedAtDirectly();
 
-    if (!half_size_enabled() || !in_world || looked_at)
+    if (!low_priority_scale_enabled() || !in_world || !big_enough_to_bother || looked_at)
     {
         mEmbeddedBrowserLowPrioritySince = -1.0;
         mEmbeddedBrowserNormalPrioritySince = -1.0;
-        half_size = false;
+        low_priority_scale = false;
     }
     else if ((mPriority == LLPluginClassMedia::PRIORITY_LOW || mPriority == LLPluginClassMedia::PRIORITY_SLIDESHOW)
              && gFocusMgr.getAppHasFocus())
@@ -2977,16 +2991,16 @@ void LLViewerMediaImpl::updateEmbeddedBrowserHalfSize(bool in_world)
         {
             mEmbeddedBrowserLowPrioritySince = now;
         }
-        if (now - mEmbeddedBrowserLowPrioritySince >= EMBEDDED_BROWSER_HALF_SIZE_DELAY)
+        if (now - mEmbeddedBrowserLowPrioritySince >= EMBEDDED_BROWSER_LOW_PRIORITY_SCALE_DELAY)
         {
-            half_size = true;
+            low_priority_scale = true;
         }
     }
     else if (mPriority >= LLPluginClassMedia::PRIORITY_NORMAL)
     {
         mEmbeddedBrowserLowPrioritySince = -1.0;
 
-        if (!half_size)
+        if (!low_priority_scale)
         {
             mEmbeddedBrowserNormalPrioritySince = -1.0;
         }
@@ -2997,9 +3011,9 @@ void LLViewerMediaImpl::updateEmbeddedBrowserHalfSize(bool in_world)
             {
                 mEmbeddedBrowserNormalPrioritySince = now;
             }
-            if (now - mEmbeddedBrowserNormalPrioritySince >= EMBEDDED_BROWSER_HALF_SIZE_RECOVER_DELAY)
+            if (now - mEmbeddedBrowserNormalPrioritySince >= EMBEDDED_BROWSER_LOW_PRIORITY_SCALE_RECOVER_DELAY)
             {
-                half_size = false;
+                low_priority_scale = false;
                 mEmbeddedBrowserNormalPrioritySince = -1.0;
             }
         }
@@ -3008,19 +3022,20 @@ void LLViewerMediaImpl::updateEmbeddedBrowserHalfSize(bool in_world)
     {
         // PRIORITY_HIDDEN/STOPPED/UNLOADED, or LOW/SLIDESHOW while the viewer itself lacks
         // app focus (updateMedia() caps everything at low priority then) -- matches the
-        // original behavior: don't change size either way, just reset both dwell timers so
+        // original behavior: don't change scale either way, just reset both dwell timers so
         // a later real transition starts counting fresh rather than picking up stale
         // progress from before this state.
         mEmbeddedBrowserLowPrioritySince = -1.0;
         mEmbeddedBrowserNormalPrioritySince = -1.0;
     }
 
-    if (half_size != mEmbeddedBrowserHalfSize)
+    if (low_priority_scale != mEmbeddedBrowserLowPriorityScale)
     {
-        mEmbeddedBrowserHalfSize = half_size;
+        mEmbeddedBrowserLowPriorityScale = low_priority_scale;
         LL_DEBUGS("PluginPriority") << "embedded-browser media " << mTextureId
-            << (half_size ? " rendered at half size" : " back to full size") << LL_ENDL;
-        applyEmbeddedBrowserSize();
+            << (low_priority_scale ? " rendered at low-priority render scale" : " back to full render scale") << LL_ENDL;
+        LLEmbeddedBrowser::getInstance()->setRenderScale(mEmbeddedBrowserId,
+            low_priority_scale ? EMBEDDED_BROWSER_LOW_PRIORITY_RENDER_SCALE : 1.0f);
     }
 }
 
@@ -3480,7 +3495,7 @@ void LLViewerMediaImpl::setPageZoomFactor( double factor )
     {
         // Applied live if the tab already exists; otherwise a no-op here, picked up
         // by the current mZoomFactor applied right after tab creation in
-        // createMediaSource() below. Halved along with the tab's size, if it is.
+        // createMediaSource() below.
         S32 width = 0;
         S32 height = 0;
         F64 zoom = 1.0;
@@ -6316,7 +6331,7 @@ void LLViewerMediaImpl::setPriority(LLPluginClassMedia::EPriority priority)
                 << ") - " << url << LL_ENDL;
         };
 
-        updateEmbeddedBrowserHalfSize(is_debounced_embedded_browser);
+        updateEmbeddedBrowserRenderScale(is_debounced_embedded_browser);
 
         if (rank > mEmbeddedBrowserAppliedRank)
         {

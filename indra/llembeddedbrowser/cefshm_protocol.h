@@ -131,6 +131,17 @@ namespace cefshm_demo
                           // without changing the pixel buffer size (see LLMediaCtrl::reshape()'s
                           // embedded-browser special case, which keeps the requested width/height
                           // unscaled and routes LLUI::getScaleFactor() through here instead).
+        kSetRenderScale = 59, // data = {float32 scale} -- straight into llCefBrowserManager::
+                          // SetRenderScale(). Replaces the old half-size-at-low-priority scheme
+                          // (which halved kResize's width/height and kSetPageZoom's zoomFactor
+                          // together) -- see LLViewerMediaImpl::updateEmbeddedBrowserRenderScale().
+                          // Unlike either of those, this never changes anything the page itself
+                          // can measure (innerWidth, clientWidth, media queries, a canvas/video's
+                          // own container size all stay exactly the same): it asks CEF's own
+                          // GetScreenInfo() device_scale_factor to rasterize fewer physical pixels
+                          // for the SAME CSS/DIP viewport, so a low-priority page gets visibly
+                          // softer but never redraws genuinely different content. Clamped to
+                          // [0.25, 1.0] (downscale only); 1.0 is the default/a no-op.
         kCut   = 27, // empty payload -- straight into llCefBrowserManager::Cut(). Fire-and-forget,
                           // matching kExecuteJavaScript; there's no completion/result to report.
         kCopy  = 28, // empty payload -- straight into llCefBrowserManager::Copy().

@@ -268,6 +268,10 @@ class LLEmbeddedBrowserTab
         // Zooms the page's rendered content (CSS-pixel-level, like a browser's Ctrl+/Ctrl-)
         // without touching the pixel buffer size -- see LLViewerMediaImpl::setPageZoomFactor().
         void setPageZoom(float zoom);
+        // Renders at a lower pixel density than resize()'s own width/height for the SAME
+        // CSS/DIP viewport -- see kSetRenderScale's own comment in cefshm_protocol.h and
+        // LLViewerMediaImpl::updateEmbeddedBrowserRenderScale(). 1.0 (the default) is a no-op.
+        void setRenderScale(float scale);
         // Fire-and-forget, matching LLPluginClassMedia::executeJavaScript() -- no result is
         // returned to the caller.
         void executeJavaScript(const std::string& code);
@@ -466,9 +470,10 @@ class LLEmbeddedBrowserTab
         // The most recent setMuted() -- recorded and replayed by connectToProducer() the
         // same way as mVolume, under mPixelMutex.
         bool mMuted = false;
-        // The most recent setPageZoom() and setRenderRate() -- recorded and replayed by
-        // connectToProducer() the same way, under mPixelMutex.
+        // The most recent setPageZoom(), setRenderScale() and setRenderRate() -- recorded
+        // and replayed by connectToProducer() the same way, under mPixelMutex.
         float mPageZoom = 1.0f;
+        float mRenderScale = 1.0f;
         unsigned int mRenderRateFps = 0;
         unsigned int mRenderRateTier = 0;
         std::string mRenderRateUrl;
@@ -594,6 +599,7 @@ class LLEmbeddedBrowser : public LLSingleton<LLEmbeddedBrowser> {
         bool canGoForward(unsigned int id);
         void resize(unsigned int id, unsigned int width, unsigned int height);
         void setPageZoom(unsigned int id, float zoom);
+        void setRenderScale(unsigned int id, float scale);
         void executeJavaScript(unsigned int id, const std::string& code);
         void cut(unsigned int id);
         void copy(unsigned int id);
