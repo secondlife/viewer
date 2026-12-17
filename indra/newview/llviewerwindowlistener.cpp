@@ -35,6 +35,8 @@
 // std headers
 // external library headers
 // other Linden headers
+#include "lldir.h"
+#include "llviewercamera.h"
 #include "llviewerwindow.h"
 
 LLViewerWindowListener::LLViewerWindowListener(LLViewerWindow* llviewerwindow):
@@ -55,11 +57,17 @@ LLViewerWindowListener::LLViewerWindowListener(LLViewerWindow* llviewerwindow):
 //  saveSnapshotArgs["type"] = LLSD::String();
     add("saveSnapshot",
         "Save screenshot: [\"filename\"], [\"width\"], [\"height\"], [\"showui\"], [\"showhud\"], [\"rebuild\"], [\"type\"]\n"
-        "type: \"COLOR\", \"DEPTH\"\n"
+        "type: \"COLOR\", \"DEPTH\", \"DEPTH24\"\n"
         "In a DEPTH image, a pixel's value is its distance from the camera: 0 is the near plane,\n"
         "and 255 is the draw distance (the setting RenderFarClip).\n"
+        "A DEPTH24 image stores a pixel's distance from the camera as a 24-bit number from 0 to\n"
+        "16777215: red * 65536 + green * 256 + blue. 0 is the near plane, and 16777215 is 1024 m.\n"
+        "The file name's extension sets the format: .png, .jpg or .jpeg. Any other name saves a BMP.\n"
+        "Don't save a depth image as a JPEG, because JPEG changes the values.\n"
         "Post on [\"reply\"] an event containing [\"ok\"]. If [\"type\"] isn't recognized,\n"
-        "then [\"ok\"] is false, and the event also contains [\"error\"]",
+        "then [\"ok\"] is false, and the event also contains [\"error\"].\n"
+        "If [\"showui\"] is false, then the event also contains [\"fov\"]: the image's vertical field\n"
+        "of view, in radians",
         &LLViewerWindowListener::saveSnapshot,
         saveSnapshotArgs);
     add("requestReshape",
@@ -74,6 +82,7 @@ void LLViewerWindowListener::saveSnapshot(const LLSD& event) const
 #define tp(name) types[#name] = LLSnapshotModel::SNAPSHOT_TYPE_##name
     tp(COLOR);
     tp(DEPTH);
+    tp(DEPTH24);
 #undef  tp
     // Our add() call should ensure that the incoming LLSD does in fact
     // contain our required arguments. Deal with the optional ones.
@@ -106,8 +115,36 @@ void LLViewerWindowListener::saveSnapshot(const LLSD& event) const
         }
         type = found->second;
     }
-    bool ok = mViewerWindow->saveSnapshot(event["filename"], width, height, showui, showhud, rebuild, true /*L$ Balance*/, type);
-    sendReply(LLSDMap("ok", ok), event);
+    LLSnapshotModel::ESnapshotFormat format(LLSnapshotModel::SNAPSHOT_FORMAT_BMP);
+    std::string extension = gDirUtilp->getExtension(event["filename"]);
+    if (extension == "png")
+    {
+        format = LLSnapshotModel::SNAPSHOT_FORMAT_PNG;
+    }
+    else if (extension == "jpg" || extension == "jpeg")
+    {
+        format = LLSnapshotModel::SNAPSHOT_FORMAT_JPEG;
+    }
+    bool ok = mViewerWindow->saveSnapshot(event["filename"], width, height, showui, showhud, rebuild, true /*L$ Balance*/, type, format);
+
+    // Report the image's vertical field of view. Without the UI, the image shows the middle of
+    // the window's view, cropped to the image's aspect ratio. So an image with a wider aspect
+    // ratio than the window shows less of the view's height. With the UI, the camera's view
+    // covers only the world's part of the window, and not the whole image. So we report the
+    // field of view only for an image without the UI.
+    LLSD reply = llsd::map("ok", ok);
+    if (ok && !showui && width > 0 && height > 0)
+    {
+        F32 fov = LLViewerCamera::getInstance()->getView();
+        F32 window_aspect = (F32)mViewerWindow->getWindowWidthRaw() / (F32)mViewerWindow->getWindowHeightRaw();
+        F32 image_aspect = (F32)width / (F32)height;
+        if (image_aspect > window_aspect)
+        {
+            fov = 2.f * atanf(tanf(fov * 0.5f) * window_aspect / image_aspect);
+        }
+        reply["fov"] = fov;
+    }
+    sendReply(reply, event);
 }
 
 void LLViewerWindowListener::requestReshape(LLSD const & event_data) const
