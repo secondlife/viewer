@@ -48,6 +48,10 @@ class LLDragDropWin32
         bool init( HWND hWnd );
         void reset();
 
+        // main thread: release a waiting Drop(), refuse more until allowDrops() or init()
+        void cancelDrops();
+        void allowDrops();
+
         // main thread, once per frame
         void processRequests( LLWindowWin32* window );
 
@@ -77,6 +81,8 @@ class LLDragDropWin32
 
         bool init( HWND hWnd ) { return false; };
         void reset() { };
+        void cancelDrops() { };
+        void allowDrops() { };
         void processRequests( LLWindowWin32* window ) { };
 };
 #endif // LL_LLDRAGDROP32_H

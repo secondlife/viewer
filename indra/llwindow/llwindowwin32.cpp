@@ -1180,6 +1180,8 @@ void LLWindowWin32::close()
     {
         // a stuck window thread must not hang close()
         LLDragDropWin32* dragdrop = mDragDrop;
+        // the window thread may be waiting for us in Drop()
+        dragdrop->cancelDrops();
         auto released = std::make_shared<std::promise<void>>();
         std::future<void> done = released->get_future();
         if (!mWindowThread->Post(mWindowHandle, [dragdrop, released]()
@@ -2125,9 +2127,12 @@ void LLWindowWin32::recreateWindow(RECT window_rect, DWORD dw_ex_style, DWORD dw
         // PostMessage(oldHandle) because oldHandle won't be destroyed until
         // the window thread has retrieved and executed window_work.
         LL_DEBUGS("Window") << "posting window_work to message queue" << LL_ENDL;
+        // we are about to block: don't let a Drop() keep the window thread waiting for us
+        mDragDrop->cancelDrops();
         if (!mWindowThread->Post(oldWindowHandle, window_work))
         {
             LL_WARNS("Window") << "Failed to post window_work, window not recreated" << LL_ENDL;
+            mDragDrop->allowDrops();
             promise.set_value(std::make_pair(oldWindowHandle, oldDCHandle));
         }
     }

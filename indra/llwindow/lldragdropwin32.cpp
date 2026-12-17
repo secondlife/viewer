@@ -42,9 +42,75 @@
 #include <deque>
 #include <memory>
 
+// Longest Drop() waits for the viewer to take the drop, and then again for it to finish
+static constexpr DWORD DROP_TIMEOUT_MS = 5000;
+
+// One drop, shared by Drop() on the window thread and the main thread
+struct LLDragDropWin32Drop
+{
+    enum EStatus { PENDING, CLAIMED, CANCELLED };
+
+    std::atomic<EStatus> mStatus{ PENDING };
+    std::atomic<DWORD> mEffect{ DROPEFFECT_NONE };
+    const HANDLE mDone{ CreateEvent( NULL, TRUE, FALSE, NULL ) };
+
+    ~LLDragDropWin32Drop() { if ( mDone ) CloseHandle( mDone ); }
+
+    // the first caller to leave PENDING decides if the viewer acts
+    bool take( EStatus status )
+    {
+        EStatus expected = PENDING;
+        return mStatus.compare_exchange_strong( expected, status );
+    }
+};
+
+// wait while serving sent messages, so a SendMessage() from the main thread cannot deadlock
+static bool wait_serving_sent_messages( HANDLE done, HANDLE abort, DWORD timeout_ms )
+{
+    const HANDLE handles[] = { done, abort };
+    const DWORD count = abort ? 2 : 1; // no abort event if CreateEvent() failed
+    const ULONGLONG deadline = GetTickCount64() + timeout_ms;
+
+    for ( ULONGLONG now = GetTickCount64(); now < deadline; now = GetTickCount64() )
+    {
+        const DWORD result = MsgWaitForMultipleObjects( count, handles, FALSE, DWORD( deadline - now ), QS_SENDMESSAGE );
+        if ( result != WAIT_OBJECT_0 + count )
+        {
+            break; // done, aborted, timed out or failed
+        }
+
+        // delivers sent messages only; posted ones stay queued
+        MSG msg;
+        PeekMessage( &msg, NULL, 0, 0, PM_NOREMOVE | PM_QS_SENDMESSAGE );
+    }
+
+    return WaitForSingleObject( done, 0 ) == WAIT_OBJECT_0;
+}
+
+// The effect to tell the source: the viewer's, or the closest one the source allows.
+// The viewer has already acted, so never turn a copy or link into a move,
+// which would make the source delete its original.
+static DWORD fit_effect( DWORD viewer_effect, DWORD allowed )
+{
+    if ( viewer_effect & allowed )
+    {
+        return viewer_effect & allowed;
+    }
+    if ( viewer_effect == DROPEFFECT_NONE )
+    {
+        return DROPEFFECT_NONE;
+    }
+    if ( allowed & DROPEFFECT_COPY )
+    {
+        return DROPEFFECT_COPY;
+    }
+    return allowed & DROPEFFECT_LINK;
+}
+
 // State shared by the window thread, which receives the OS drag callbacks,
 // and the main thread, which passes them on to the viewer. The window thread
-// never waits for the main thread: it only appends to mRequests.
+// waits for the main thread only in Drop(), and never without a time limit.
+// Calls into the drag source (QueryGetData, GetData) are not bounded.
 struct LLDragDropWin32State
 {
     struct Request
@@ -53,11 +119,17 @@ struct LLDragDropWin32State
         POINT mPoint; // client coordinates
         std::string mUrl;
         unsigned mSession;
+        std::shared_ptr<LLDragDropWin32Drop> mDrop; // DNDA_DROPPED only
     };
+
+    // set while the window is being closed or recreated, to release Drop()
+    const HANDLE mAbort{ CreateEvent( NULL, TRUE, FALSE, NULL ) };
+
+    ~LLDragDropWin32State() { if ( mAbort ) CloseHandle( mAbort ); }
 
     LLMutex mMutex; // held briefly, never while the viewer runs
     std::deque<Request> mRequests;
-    // drag number in the high half, last effect answered by the viewer in the low half
+    // drag number in the high half, the viewer's last effect and the ANSWERED flag in the low half
     std::atomic<uint64_t> mAnswer{ 0 };
 
     static constexpr DWORD ANSWERED = 0x100; // not a DROPEFFECT bit
@@ -65,11 +137,12 @@ struct LLDragDropWin32State
 
     unsigned session() const { return unsigned( mAnswer >> 32 ); }
 
-    // reply for the source: copy until the viewer has answered this drag, then its answer
+    // reply for the source: copy until the viewer has answered this drag, then its answer,
+    // fitted like the reply to Drop() so the cursor matches what the drop will do
     DWORD reply( DWORD offered ) const
     {
         const uint64_t current = mAnswer;
-        return ( ( current & ANSWERED ) ? DWORD( current & ALLOWED ) : DROPEFFECT_COPY ) & offered;
+        return fit_effect( ( current & ANSWERED ) ? DWORD( current & ALLOWED ) : DROPEFFECT_COPY, offered );
     }
 
     // window thread: start the next drag with no answer yet
@@ -228,9 +301,8 @@ class LLDragDropWin32Target:
         {
             if ( mAllowDrop )
             {
-                // the viewer decides; this reply is only for the source
-                postRequest( pt, LLWindowCallbacks::DNDA_DROPPED );
-                *pdwEffect = mState->reply( *pdwEffect );
+                // the source acts on this effect, so it must be the viewer's answer
+                *pdwEffect = fit_effect( completeDrop( pt ), *pdwEffect );
             }
             else
             {
@@ -243,9 +315,46 @@ class LLDragDropWin32Target:
     ////////////////////////////////////////////////////////////////////////////////
     //
     private:
-        // Called on the window thread. Nothing is ever dropped or waited for:
-        // the main thread picks the requests up on its next frame.
-        void postRequest( POINTL pt, LLWindowCallbacks::DragNDropAction action )
+        // window thread: wait for the viewer, DROPEFFECT_NONE if it is too slow
+        DWORD completeDrop( POINTL pt )
+        {
+            auto drop = std::make_shared<LLDragDropWin32Drop>();
+            if ( !drop->mDone )
+            {
+                return DROPEFFECT_NONE;
+            }
+
+            postRequest( pt, LLWindowCallbacks::DNDA_DROPPED, drop );
+
+            if ( wait_serving_sent_messages( drop->mDone, mState->mAbort, DROP_TIMEOUT_MS ) )
+            {
+                return drop->mEffect;
+            }
+
+            const bool closing = WaitForSingleObject( mState->mAbort, 0 ) == WAIT_OBJECT_0;
+
+            // not started yet: make sure it never runs
+            if ( drop->take( LLDragDropWin32Drop::CANCELLED ) )
+            {
+                LL_WARNS("Window") << ( closing ? "Drop refused, the window is closing"
+                                                : "Drop refused, the viewer did not take it in time" ) << LL_ENDL;
+                return DROPEFFECT_NONE;
+            }
+
+            // the viewer is running it now, give it a chance to finish
+            if ( wait_serving_sent_messages( drop->mDone, mState->mAbort, DROP_TIMEOUT_MS ) )
+            {
+                return drop->mEffect;
+            }
+
+            LL_WARNS("Window") << ( closing ? "Drop abandoned, the window is closing"
+                                            : "Timed out waiting for the result of a drop" ) << LL_ENDL;
+            return DROPEFFECT_NONE;
+        }
+
+        // window thread: only queues, the main thread takes it on its next frame
+        void postRequest( POINTL pt, LLWindowCallbacks::DragNDropAction action,
+                          const std::shared_ptr<LLDragDropWin32Drop>& drop = nullptr )
         {
             POINT pt_client = { pt.x, pt.y };
             ScreenToClient( mAppWindowHandle, &pt_client );
@@ -263,7 +372,7 @@ class LLDragDropWin32Target:
                 return;
             }
 
-            requests.push_back( { action, pt_client, mDropUrl, session } );
+            requests.push_back( { action, pt_client, mDropUrl, session, drop } );
         }
 
         LONG mRefCount;
@@ -304,6 +413,7 @@ bool LLDragDropWin32::init( HWND hWnd )
         mState->mRequests.clear();
     }
     mState->newSession();
+    allowDrops();
 
     // S_FALSE only means OLE was already initialized on this thread
     HRESULT result = OleInitialize( NULL );
@@ -363,6 +473,20 @@ void LLDragDropWin32::reset()
 }
 
 ////////////////////////////////////////////////////////////////////////////////
+// main thread: call before blocking on the window thread, which may be in Drop()
+void LLDragDropWin32::cancelDrops()
+{
+    SetEvent( mState->mAbort );
+}
+
+////////////////////////////////////////////////////////////////////////////////
+//
+void LLDragDropWin32::allowDrops()
+{
+    ResetEvent( mState->mAbort );
+}
+
+////////////////////////////////////////////////////////////////////////////////
 // Main thread: hand the requests queued by the window thread to the viewer.
 void LLDragDropWin32::processRequests( LLWindowWin32* window )
 {
@@ -380,9 +504,16 @@ void LLDragDropWin32::processRequests( LLWindowWin32* window )
             gl_coord = LLCoordWindow( request.mPoint.x, request.mPoint.y ).convert();
         }
 
+        LLWindowCallbacks::DragNDropAction action = request.mAction;
+        if ( request.mDrop && !request.mDrop->take( LLDragDropWin32Drop::CLAIMED ) )
+        {
+            // the source was already told no: only remove the hover highlight
+            action = LLWindowCallbacks::DNDA_STOP_TRACKING;
+        }
+
         MASK mask = gKeyboard->currentMask( true );
         LLWindowCallbacks::DragNDropResult result =
-            window->completeDragNDropRequest( gl_coord, mask, request.mAction, request.mUrl );
+            window->completeDragNDropRequest( gl_coord, mask, action, request.mUrl );
 
         DWORD effect = DROPEFFECT_NONE;
         switch ( result )
@@ -402,6 +533,12 @@ void LLDragDropWin32::processRequests( LLWindowWin32* window )
         }
 
         mState->answer( request.mSession, effect );
+
+        if ( request.mDrop )
+        {
+            request.mDrop->mEffect = effect;
+            SetEvent( request.mDrop->mDone );
+        }
     }
 }
 
