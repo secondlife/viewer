@@ -39,6 +39,7 @@
 #include "../llui/lltrans.h"
 #include "llconversationmodel.h"
 #include "llconversationview.h"
+#include "llfloaterbuffereddraw.h"
 
 class LLButton;
 class LLLayoutPanel;
@@ -51,6 +52,7 @@ class LLSpeakerMgr;
 class LLFloaterIMContainer
     : public LLMultiFloater
     , public LLIMSessionObserver
+    , public LLFloaterBufferedDraw
 {
 public:
     LLFloaterIMContainer(const LLSD& seed, const Params& params = getDefaultParams());
@@ -64,12 +66,16 @@ public:
     /*virtual*/ void setVisibleAndFrontmost(bool take_focus=true, const LLSD& key = LLSD());
     /*virtual*/ void updateResizeLimits();
     /*virtual*/ void handleReshape(const LLRect& rect, bool by_user);
+    /*virtual*/ void onVisibilityChange(bool new_visibility);
+    /*virtual*/ void reshape(S32 width, S32 height, bool called_from_parent);
 
     void onCloseFloater(LLUUID& id);
 
     /*virtual*/ void addFloater(LLFloater* floaterp,
                                 bool select_added_floater,
                                 LLTabContainer::eInsertionPoint insertion_point = LLTabContainer::END);
+    /*virtual*/ void removeFloater(LLFloater* floaterp);
+
     void returnFloaterToHost();
     void showConversation(const LLUUID& session_id);
     void selectConversation(const LLUUID& session_id);

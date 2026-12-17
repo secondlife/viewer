@@ -1171,6 +1171,14 @@ void LLFloater::setSnappedTo(const LLView* snap_view)
     }
 }
 
+void LLFloater::dirtyRect()
+{
+    // Guarantee the generation bump lands directly on this floater,
+    // regardless of hosting/tabbing depth.
+    ++mRectDirtyGeneration;
+    LLView::dirtyRect();
+}
+
 void LLFloater::handleReshape(const LLRect& new_rect, bool by_user)
 {
     const LLRect old_rect = getRect();

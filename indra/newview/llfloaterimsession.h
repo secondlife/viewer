@@ -34,6 +34,7 @@
 #include "lltooldraganddrop.h"
 #include "llvoicechannel.h"
 #include "llvoiceclient.h"
+#include "llfloaterbuffereddraw.h"
 
 class LLAvatarName;
 class LLButton;
@@ -52,6 +53,7 @@ typedef boost::signals2::signal<void(const LLUUID& session_id)> floater_showed_s
 class LLFloaterIMSession
     : public LLVoiceClientStatusObserver
     , public LLFloaterIMSessionTab
+    , public LLFloaterBufferedDraw
 {
     LOG_CLASS(LLFloaterIMSession);
 public:
@@ -70,6 +72,9 @@ public:
     /*virtual*/ void setFocus(bool focus);
     // Check typing timeout timer.
 
+    /*virtual*/ void onOpen(const LLSD& key);
+    /*virtual*/ void onVisibilityChange(bool new_visibility);
+    /*virtual*/ void reshape(S32 width, S32 height, bool called_from_parent);
     /*virtual*/ void draw();
     /*virtual*/ bool handleDragAndDrop(S32 x, S32 y, MASK mask, bool drop,
         EDragAndDropType cargo_type,

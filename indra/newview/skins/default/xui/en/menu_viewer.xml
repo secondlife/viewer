@@ -3584,6 +3584,16 @@ function="World.EnvPreset"
                  function="ToggleControl"
                  parameter="CollectUIImageVertexBuffers" />
             </menu_item_check>
+            <menu_item_check
+             label="Collect Floater Render Buffers"
+             name="Collect Floater Render Buffers">
+                <menu_item_check.on_check
+                 function="CheckControl"
+                 parameter="CollectFloaterRenderBuffers" />
+                <menu_item_check.on_click
+                 function="ToggleControl"
+                 parameter="CollectFloaterRenderBuffers" />
+            </menu_item_check>
           <menu_item_separator />
           <menu_item_check
              label="Enable Shader Cache"
