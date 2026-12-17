@@ -156,12 +156,25 @@ const F32 VISUAL_SMOOTHING_MIN_SPEED_SQ = 1.f;      // m^2/s^2: only objects fas
 const F32 VISUAL_SNAP_SPEED_FACTOR = 0.25f;         // errors above speed * factor are real teleports...
 const F32 VISUAL_SNAP_MIN = 3.f;                    // ...but never below this (m)
 const F32 VISUAL_SNAP_MAX = 10.f;                   // ...nor above this (m)
-const F32 VISUAL_ROT_SNAP_RADIANS = 0.5f;           // ~29 degrees: a real change of attitude
+// A real change of attitude (collision, flip), not jitter: more than 0.5 rad (~29 degrees). For a
+// unit quaternion |w| = cos(angle / 2), so no acosf() is needed: cos(0.5 / 2) = 0.9689.
+const F32 VISUAL_ROT_SNAP_MIN_W = 0.9689f;
 
 // True if a render-only rotation offset is meaningfully different from identity (> ~0.16 degrees).
 static inline bool has_visual_rotation(const LLQuaternion& q)
 {
     return (1.f - fabsf(q.mQ[VW])) > 1.0e-6f;
+}
+
+// How long ago the data of the message being handled was valid, in seconds (0 if unknown).
+// Today this is only the wait in the viewer's receive queue (decoded on the UDP thread, handled
+// on the main thread). Network travel time and its jitter are NOT included: the update carries no
+// timestamp of the simulator's last physics step. If one ever becomes available, this is the
+// single place to return (client time - simulator timestamp, clock offset corrected) instead;
+// the caller's cap and its PingInterpolate adjustment would then need to be revisited.
+static F32 get_update_age_seconds(LLMessageSystem* mesgsys)
+{
+    return mesgsys ? mesgsys->getCurrentRecvQueueAgeSeconds() : 0.f;
 }
 
 const F64 INVENTORY_UPDATE_WAIT_TIME_DESYNC = 5; // seconds
@@ -1840,45 +1853,7 @@ U32 LLViewerObject::processUpdateMessage(LLMessageSystem *mesgsys,
                 LLVector3 vec;
                 dp->unpackVector3(vec, "Rot");
                 new_rot.unpackFromVector3(vec);
-                // This message carries no velocity/acceleration. For a brand new object zero is the
-                // only sensible value. With PhysicalKeepAccelOnFullUpdate a live physical object
-                // keeps its last known acceleration instead of losing it on every resent full
-                // update. The flags of this very update are not loaded yet at this point (the
-                // cached path calls loadFlags() afterwards and clears the acceleration again if
-                // physics has just been switched off, see LLViewerObjectList::processObjectUpdateFromCache).
-                static LLCachedControl<bool> keep_accel(gSavedSettings, "PhysicalKeepAccelOnFullUpdate", false);
-                if (!keep_accel || mDrawable.isNull() || !flagUsePhysics())
-                {
-                    setAcceleration(LLVector3::zero);
-                }
-
-                // These messages carry no velocity either. A physical object that has none gets one
-                // from two nearby samples, so it does not sit still until the first terse update.
-                static LLCachedControl<bool> estimate_velocity(gSavedSettings, "VehicleEstimateInitialVelocity", false);
-                if (estimate_velocity && !cur_parentp)
-                {
-                    // Time the sample was valid: now, minus the wait in the receive queue when known
-                    // (messages from the cache have none).
-                    const F32 sample_queue_age = mesgsys ? mesgsys->getCurrentRecvQueueAgeSeconds() : 0.f;
-                    const F64Seconds sample_time = (F64Seconds)(LLFrameTimer::getElapsedSeconds() - (F64)sample_queue_age);
-                    // Simulated time runs at time_dilation times the wall clock; the velocity is in
-                    // m per simulated second.
-                    const F32 sample_dilation = llmax(mRegionp ? mRegionp->getTimeDilation() : 1.f, 0.1f);
-                    const F32 sample_dt = (F32)(sample_time - mLastFullUpdateSecs).value() * sample_dilation;
-                    if (getVelocity().isExactlyZero() && flagUsePhysics()
-                        && mLastFullUpdateSecs > (F64Seconds)0.0 && sample_dt >= 0.05f && sample_dt <= 1.f)
-                    {
-                        const LLVector3 estimated = (new_pos_parent - mLastFullUpdatePos) / sample_dt;
-                        const F32 estimated_speed_sq = estimated.magVecSquared();
-                        if (llfinite(estimated_speed_sq) && estimated_speed_sq > 1.f
-                            && estimated_speed_sq < 60.f * 60.f)
-                        {
-                            setVelocity(estimated);
-                        }
-                    }
-                    mLastFullUpdatePos = new_pos_parent;
-                    mLastFullUpdateSecs = sample_time;
-                }
+                setAcceleration(LLVector3::zero);
 
                 U32 value;
                 dp->unpackU32(value, "SpecialCode");
@@ -2356,15 +2331,16 @@ U32 LLViewerObject::processUpdateMessage(LLMessageSystem *mesgsys,
         }
     }
 
-    // Position in a terse update was valid when the packet was decoded; it may have waited in the
-    // queue since (frame time budget in idleNetwork). Advance it by that wait.
+    // Position in a terse update was valid some time before we handle it (see
+    // get_update_age_seconds(): today the wait in the receive queue, caused by the frame time
+    // budget in idleNetwork). Advance it by that age.
     // PingInterpolate above adds half the ping (network latency: this adds up with the queue wait)
     // plus half a frame time, which is an estimate of this very wait: when it is on, that part
     // is subtracted so the wait is not counted twice.
     F32 recv_queue_age = 0.f;
     if (mesgsys != NULL && update_type == OUT_TERSE_IMPROVED)
     {
-        recv_queue_age = mesgsys->getCurrentRecvQueueAgeSeconds();
+        recv_queue_age = get_update_age_seconds(mesgsys);
     }
     static LLCachedControl<bool> queue_compensation(gSavedSettings, "ObjectUpdateQueueCompensation", true);
     if (queue_compensation && recv_queue_age > 0.f && !cur_parentp)
@@ -2397,12 +2373,6 @@ U32 LLViewerObject::processUpdateMessage(LLMessageSystem *mesgsys,
         return retval;
     }
     mLatestRecvPacketID = packet_id;
-    if (update_type == OUT_TERSE_IMPROVED)
-    {
-        // An accepted (not out-of-order) terse update: the simulator still has the object, so a
-        // deferred kill (VehicleKillDelay) is not wanted any more.
-        gObjectList.cancelDeferredKill(getID());
-    }
     }
 
     // Set the change flags for scale
@@ -2422,14 +2392,9 @@ U32 LLViewerObject::processUpdateMessage(LLMessageSystem *mesgsys,
     // Fast moving root objects (vehicles) whose corrections can be eased visually. The simulated
     // state is never altered by the smoothing, only the drawn position/rotation (mVisualOffset,
     // mVisualRotOffset); the vehicle we are seated on is left untouched.
-    // Terse updates and (re)sent full compressed/cached updates of a live physical object (these
-    // carry no velocity, the last known one is kept) are eased; other updates are not.
-    // Compressed updates straight from the network have the message system, cached ones do not,
-    // so the full update branch decides by update type only.
-    const bool smoothable_type =
-        (mesgsys != NULL && update_type == OUT_TERSE_IMPROVED)
-        || ((update_type == OUT_FULL_COMPRESSED || update_type == OUT_FULL_CACHED)
-            && flagUsePhysics());
+    // Terse updates of fast moving objects are eased; other updates are not (full updates of
+    // moving objects are rare, and objects loaded from the object cache are static).
+    const bool smoothable_type = (mesgsys != NULL && update_type == OUT_TERSE_IMPROVED);
     const bool smoothable_update =
         smoothable_type && !cur_parentp
         && !isAvatar() && !isSelected() && mDrawable.notNull()
@@ -2525,7 +2490,7 @@ U32 LLViewerObject::processUpdateMessage(LLMessageSystem *mesgsys,
             mVisualRotOffset = (~true_new) * getRotation() * mVisualRotOffset;
             mVisualRotOffset.normalize();
             // beyond ~29 degrees it is a real change of attitude (collision, flip), not jitter
-            if (2.f * acosf(llmin(fabsf(mVisualRotOffset.mQ[VW]), 1.f)) > VISUAL_ROT_SNAP_RADIANS)
+            if (fabsf(mVisualRotOffset.mQ[VW]) < VISUAL_ROT_SNAP_MIN_W)
             {
                 mVisualRotOffset = LLQuaternion();
             }
@@ -2692,7 +2657,10 @@ void LLViewerObject::idleUpdate(LLAgent &agent, const F64 &frame_time)
             }
             else
             {
-                const F32 keep = expf(-gFrameDTClamped / tau);
+                // Cheap stand-in for exp(-dt / tau): 1 / (1 + dt / tau) is stable for any ratio
+                // (1 - dt / tau would go negative above 1) and close to it for the small ratios
+                // seen at normal frame rates.
+                const F32 keep = 1.f / (1.f + gFrameDTClamped / tau);
                 mVisualOffset *= keep;
                 if (mVisualOffset.magVecSquared() < 0.0001f * 0.0001f)
                 {
@@ -2761,24 +2729,6 @@ void LLViewerObject::interpolateLinearMotion(const F64SecondsImplicit& frame_tim
 
     LLVector3 accel = getAcceleration();
     LLVector3 vel   = getVelocity();
-
-    static LLCachedControl<bool> accel_decay(gSavedSettings, "PhysicalAccelerationDecay", false);
-    if (accel_decay && flagUsePhysics())
-    {
-        // EXPERIMENTAL, off by default. A throttle/steering acceleration is rarely constant for
-        // long; integrating it blindly makes the vehicle overshoot and then snap back. Fade the
-        // horizontal part out between 0.25 s and 0.75 s after the last update. The vertical part is
-        // left alone (gravity: the simulator does not resend updates while the prediction holds).
-        // Beware: the same holds for any constant horizontal force, so measure before enabling.
-        const F64 DECAY_START = 0.25, DECAY_LENGTH = 0.5;
-        F64 t = time_since_last_update.value();
-        if (t > DECAY_START)
-        {
-            F32 scale = (F32)llclamp(1.0 - (t - DECAY_START) / DECAY_LENGTH, 0.0, 1.0);
-            accel.mV[VX] *= scale;
-            accel.mV[VY] *= scale;
-        }
-    }
 
     if (sMaxUpdateInterpolationTime <= (F64Seconds)0.0)
     {   // Old code path ... unbounded, simple interpolation
@@ -7586,21 +7536,6 @@ void LLViewerObject::applyAngularVelocity(F32 dt)
     //do target omega here
     mRotTime += dt;
     LLVector3 ang_vel = getAngularVelocity();
-
-    static LLCachedControl<bool> omega_decay(gSavedSettings, "PhysicalAngularDecay", false);
-    if (omega_decay && flagUsePhysics())
-    {
-        // EXPERIMENTAL, off by default (see PhysicalAccelerationDecay in interpolateLinearMotion):
-        // fade the spin of a physical object out between 0.25 s and 0.75 s after the last update.
-        // llSetTargetOmega objects are not physical, so they are not affected.
-        const F64Seconds since_message = LLFrameTimer::getElapsedSeconds() - mLastMessageUpdateSecs;
-        const F64 DECAY_START = 0.25, DECAY_LENGTH = 0.5;
-        const F64 t = since_message.value();
-        if (t > DECAY_START)
-        {
-            ang_vel *= (F32)llclamp(1.0 - (t - DECAY_START) / DECAY_LENGTH, 0.0, 1.0);
-        }
-    }
     F32 omega = ang_vel.magVecSquared();
     F32 angle = 0.0f;
     LLQuaternion dQ;

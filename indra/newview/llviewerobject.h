@@ -955,11 +955,6 @@ protected:
     LLVector3       mVisualOffset;
     LLQuaternion    mVisualRotOffset;   // drawn rotation = true rotation * this (LL order)
 
-    // Last full compressed/cached update seen (position, time): used to estimate a velocity when
-    // none arrives (VehicleEstimateInitialVelocity)
-    LLVector3       mLastFullUpdatePos;
-    F64Seconds      mLastFullUpdateSecs;
-
     // extra data sent from the sim...currently only used for tree species info
     U8* mData;
 

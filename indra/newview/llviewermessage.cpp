@@ -3729,13 +3729,6 @@ void process_kill_object(LLMessageSystem *mesgsys, void **user_data)
             LL_VEHICLE_LOG() << "kill " << id << " local " << local_id << " speed "
                 << objectp->getVelocity().length() << " m/s physics " << objectp->flagUsePhysics() << LL_ENDL;
 
-            // Fast moving physical objects may get their kill delayed (VehicleKillDelay): the cache
-            // entry and the selection are then cleaned up when it really happens.
-            if (gObjectList.deferKill(objectp, local_id, regionp))
-            {
-                continue;
-            }
-
             // Do the kill
             gObjectList.killObject(objectp);
         }
