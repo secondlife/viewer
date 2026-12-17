@@ -146,6 +146,7 @@ void LLStatsListener::getLoadingCounts(LLSD const & evt)
     // the decoding.
     S32 meshes = 0;
     S32 skins = 0;
+    if (gMeshRepo.mMeshMutex)
     {
         LLMutexLock lock(gMeshRepo.mMeshMutex);
         for (const auto& lod : gMeshRepo.mLoadingMeshes)
