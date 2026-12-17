@@ -113,6 +113,40 @@ namespace {
 
 }  // namespace
 
+///////////////////////////////////////////////////////////////////////////////////////////////
+
+void LLWebRTCLogAdapter::LogMessage(llwebrtc::LLWebRTCLogCallback::LogLevel level, const std::string& message)
+{
+    switch (level)
+    {
+    case llwebrtc::LLWebRTCLogCallback::LOG_LEVEL_VERBOSE:
+        LL_DEBUGS("Voice") << message << LL_ENDL;
+        break;
+    case llwebrtc::LLWebRTCLogCallback::LOG_LEVEL_INFO:
+        LL_INFOS("Voice") << message << LL_ENDL;
+        break;
+    case llwebrtc::LLWebRTCLogCallback::LOG_LEVEL_WARNING:
+        LL_WARNS("Voice") << message << LL_ENDL;
+        break;
+    case llwebrtc::LLWebRTCLogCallback::LOG_LEVEL_ERROR:
+        // use WARN so that we don't crash on a webrtc error.
+        // webrtc will force a crash on a fatal error.
+        LL_WARNS("Voice") << message << LL_ENDL;
+        break;
+    default:
+        break;
+    }
+}
+
+LLWebRTCLogAdapter& LLWebRTCLogAdapter::instance()
+{
+    // Leaked deliberately (new, never deleted): guarantees the instance is
+    // never torn down at static-destruction time, so it's always safe for
+    // llwebrtc to call into, even from a detached thread during an
+    // incomplete shutdown.
+    static LLWebRTCLogAdapter* sInstance = new LLWebRTCLogAdapter();
+    return *sInstance;
+}
 
 ///////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -291,7 +325,7 @@ void LLWebRTCVoiceClient::init(LLPumpIO* pump)
 
 void LLWebRTCVoiceClient::initWebRTC()
 {
-    llwebrtc::init(this);
+    llwebrtc::init(&LLWebRTCLogAdapter::instance());
 
     mWebRTCDeviceInterface = llwebrtc::getDeviceInterface();
     mWebRTCDeviceInterface->setDevicesObserver(this);

@@ -76,8 +76,7 @@ class LLWebRTCLogSink : public webrtc::LogSink
 public:
     LLWebRTCLogSink(LLWebRTCLogCallback* callback) : mCallback(callback) {}
 
-    // Destructor: close the log file
-    ~LLWebRTCLogSink() override { mCallback = nullptr; }
+    ~LLWebRTCLogSink() override = default;
 
     void OnLogMessage(const std::string& msg, webrtc::LoggingSeverity severity) override
     {
