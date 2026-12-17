@@ -308,6 +308,7 @@ LLViewerObject::LLViewerObject(const LLUUID &id, const LLPCode pcode, LLViewerRe
     mLastInterpUpdateSecs(0.f),
     mLastMessageUpdateSecs(0.f),
     mLatestRecvPacketID(0),
+    mLatestRecvPacketEpoch(0),
     mRegionCrossExpire(0),
     mData(NULL),
     mAudioSourcep(NULL),
@@ -1281,12 +1282,10 @@ U32 LLViewerObject::processUpdateMessage(LLMessageSystem *mesgsys,
         // already in; a packet from another region is a region change, handled below.
         if (update_type == OUT_TERSE_IMPROVED && regionp && regionp == mRegionp)
         {
-            const TPACKETID terse_packet_id = mesgsys->getCurrentRecvPacketID();
-            if (terse_packet_id < mLatestRecvPacketID &&
-                mLatestRecvPacketID - terse_packet_id < 65536)
+            if (isOutOfOrderPacket(mesgsys))
             {
                 LL_VEHICLE_LOG() << getID() << " dropped out-of-order terse update, packet "
-                    << terse_packet_id << " < latest " << mLatestRecvPacketID << LL_ENDL;
+                    << mesgsys->getCurrentRecvPacketID() << " < latest " << mLatestRecvPacketID << LL_ENDL;
                 return retval;
             }
         }
@@ -2365,14 +2364,12 @@ U32 LLViewerObject::processUpdateMessage(LLMessageSystem *mesgsys,
     // doing all the parenting, etc above?
     if(mesgsys != NULL)
     {
-    U32 packet_id = mesgsys->getCurrentRecvPacketID();
-    if (packet_id < mLatestRecvPacketID &&
-        mLatestRecvPacketID - packet_id < 65536)
+    if (isOutOfOrderPacket(mesgsys))
     {
         //skip application of this message, it's old
         return retval;
     }
-    mLatestRecvPacketID = packet_id;
+    mLatestRecvPacketID = mesgsys->getCurrentRecvPacketID();
     }
 
     // Set the change flags for scale
@@ -7369,6 +7366,22 @@ void LLViewerObject::setIncludeInSearch(bool include_in_search)
     setFlags(FLAGS_INCLUDE_IN_SEARCH, include_in_search);
 }
 
+bool LLViewerObject::isOutOfOrderPacket(LLMessageSystem* mesgsys)
+{
+    // Packet ids restart when the circuit is reset or revived: forget the
+    // stored id (this call updates it) if it belongs to an earlier sequence.
+    const U32 epoch = mesgsys->getCurrentRecvPacketEpoch();
+    if (epoch != mLatestRecvPacketEpoch)
+    {
+        mLatestRecvPacketEpoch = epoch;
+        mLatestRecvPacketID = 0;
+    }
+
+    const TPACKETID packet_id = mesgsys->getCurrentRecvPacketID();
+    return packet_id < mLatestRecvPacketID &&
+        mLatestRecvPacketID - packet_id < 65536;
+}
+
 void LLViewerObject::setRegion(LLViewerRegion *regionp)
 {
     if (!regionp)
@@ -7388,6 +7401,7 @@ void LLViewerObject::setRegion(LLViewerRegion *regionp)
     }
 
     mLatestRecvPacketID = 0;
+    mLatestRecvPacketEpoch = 0;
     mRegionp = regionp;
 
     for (child_list_t::iterator i = mChildList.begin(); i != mChildList.end(); ++i)

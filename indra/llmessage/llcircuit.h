@@ -28,6 +28,7 @@
 #ifndef LL_LLCIRCUIT_H
 #define LL_LLCIRCUIT_H
 
+#include <atomic>
 #include <map>
 #include <vector>
 
@@ -117,6 +118,7 @@ public:
     F32Milliseconds getPingDelayAveraged();
     F32Milliseconds getPingInTransitTime();
     U32         getPacketsIn() const;
+    U32         getPacketInEpoch() const { return mPacketInEpoch; }
     S32Bytes    getBytesIn() const;
     S32Bytes    getBytesOut() const;
     U32         getPacketsOut() const;
@@ -219,6 +221,7 @@ protected:
     TPACKETID       mPacketsOutID;
     TPACKETID       mPacketsInID;
     TPACKETID       mHighestPacketID;
+    std::atomic<U32> mPacketInEpoch; // changes whenever the incoming packet sequence is reset
 
 
     // Callback and data to run in the case of a circuit timeout.
