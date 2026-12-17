@@ -650,26 +650,6 @@ private:
     // focus/hover case (which clears half size instantly, no dwell at all).
     F64 mEmbeddedBrowserNormalPrioritySince = -1.0;
 
-    // TEMPORARY DIAGNOSTIC for the QA frame-rate-consistency investigation, added
-    // 2026-12-15 -- strip back out once resolved. Mirrors llcefproducer.cpp's own
-    // tick/loop/repaint-stats (see that file) on the Viewer side: this tab's own
-    // call-to-call interval between successful texture updates (update(), where
-    // preMediaTexUpdate() returns true), and how long the actual GL upload
-    // (doMediaTexUpdate()) itself takes -- the one stage of the pipeline neither
-    // producer-side fix (frame-snapshot reuse, 1ms timer resolution) could be
-    // confirmed against directly. mTexUpdateDiag*Duration* fields are written from
-    // whichever thread doMediaTexUpdate() actually runs on (main or the GL worker
-    // queue) with no lock -- acceptable for temporary, best-effort stat counters
-    // only, not for anything safety-critical.
-    F64 mTexUpdateDiagLastTime      = -1.0;
-    U32 mTexUpdateDiagCount         = 0;
-    F64 mTexUpdateDiagIntervalSum   = 0.0;
-    F64 mTexUpdateDiagIntervalSumSq = 0.0;
-    F64 mTexUpdateDiagIntervalMax   = 0.0;
-    F64 mTexUpdateDiagDurationSum   = 0.0;
-    F64 mTexUpdateDiagDurationSumSq = 0.0;
-    F64 mTexUpdateDiagDurationMax   = 0.0;
-    F64 mTexUpdateDiagWindowStart   = -1.0;
     // A newly computed rank higher than mEmbeddedBrowserAppliedRank is a demotion
     // and goes through these; anything else applies immediately.
     // Debounces a render-rate DEMOTION only (see EMBEDDED_BROWSER_RENDER_RATE_
