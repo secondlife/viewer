@@ -2657,10 +2657,10 @@ void LLViewerObject::idleUpdate(LLAgent &agent, const F64 &frame_time)
             }
             else
             {
-                // Cheap stand-in for exp(-dt / tau): 1 / (1 + dt / tau) is stable for any ratio
-                // (1 - dt / tau would go negative above 1) and close to it for the small ratios
-                // seen at normal frame rates.
-                const F32 keep = 1.f / (1.f + gFrameDTClamped / tau);
+                // Cheap stand-in for exp(-dt / tau), close to it for the small ratios seen at
+                // normal frame rates. It goes negative when dt > tau, hence the clamp: the whole
+                // offset is then dropped in this frame.
+                const F32 keep = llmax(0.f, 1.f - gFrameDTClamped / tau);
                 mVisualOffset *= keep;
                 if (mVisualOffset.magVecSquared() < 0.0001f * 0.0001f)
                 {
