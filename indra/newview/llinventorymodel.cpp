@@ -2352,7 +2352,6 @@ void LLInventoryModel::cache(
     }
 
     cat_array_t categories;
-    categories.push_back(root_cat);
     item_array_t items;
     uuid_set_t priority_cats;
     bool gather_priority_categories = agent_id == gAgentID;
@@ -2368,6 +2367,15 @@ void LLInventoryModel::cache(
         S32 descendents_actual = cat->getViewerDescendentCount();
         return (descendents_server == descendents_actual);
     };
+
+    // The root is saved only when complete, like every other folder. Its items
+    // are only saved when it is complete, so saving an incomplete root without
+    // them left a cache where the root's version still matched at the next login
+    // and its missing items were never fetched again.
+    if (should_cache_category(root_cat))
+    {
+        categories.push_back(root_cat);
+    }
 
     // Track which folders we've verified as cacheable descendants
     std::unordered_set<LLUUID> processed_folders;
@@ -2904,6 +2912,7 @@ bool LLInventoryModel::loadSkeleton(
     if(!temp_cats.empty())
     {
         update_map_t child_counts;
+        std::unordered_map<LLUUID, S32> saved_counts; // descendents each cached folder held when saved
         item_map_t possible_broken_links;
         cat_set_t invalid_categories; // Used to mark categories that weren't successfully loaded.
         const S32 NO_VERSION = LLViewerInventoryCategory::VERSION_UNKNOWN;
@@ -3020,6 +3029,11 @@ bool LLInventoryModel::loadSkeleton(
                 }
 
                 cached_ids.insert(tcat->getUUID());
+                if (cat->getDescendentCount() != LLViewerInventoryCategory::DESCENDENT_COUNT_UNKNOWN)
+                {
+                    // checked against what actually loads, below
+                    saved_counts[tcat->getUUID()] = cat->getDescendentCount();
+                }
                 cache_result->mNumCatsLoaded++;
 
                 // At the moment download does not provide a thumbnail
@@ -3244,9 +3258,30 @@ bool LLInventoryModel::loadSkeleton(
         // category which successfully cached so that we do not
         // needlessly fetch descendents for categories which we have.
         update_map_t::const_iterator no_child_counts = child_counts.end();
+        S32 incomplete_cats = 0;
         for(cat_set_t::iterator it = temp_cats.begin(); it != temp_cats.end(); ++it)
         {
             LLViewerInventoryCategory* cat = (*it).get();
+            if (cat->getVersion() != NO_VERSION)
+            {
+                // A folder whose cached contents differ in number from what it
+                // held when saved is incomplete in the cache. Trusting it would
+                // hide the missing contents for good, so fetch it instead.
+                auto saved = saved_counts.find(cat->getUUID());
+                if (saved != saved_counts.end())
+                {
+                    update_map_t::const_iterator loaded = child_counts.find(cat->getUUID());
+                    const S32 have = loaded != no_child_counts ? (*loaded).second.mValue : 0;
+                    if (have != saved->second)
+                    {
+                        LL_DEBUGS(LOG_INV) << "Cached category " << cat->getName() << " holds " << have
+                                           << " of the " << saved->second << " descendents it was saved with,"
+                                           << " invalidating" << LL_ENDL;
+                        cat->setVersion(NO_VERSION);
+                        ++incomplete_cats;
+                    }
+                }
+            }
             if(cat->getVersion() != NO_VERSION)
             {
                 update_map_t::const_iterator the_count = child_counts.find(cat->getUUID());
@@ -3260,6 +3295,11 @@ bool LLInventoryModel::loadSkeleton(
                     cat->setDescendentCount(0);
                 }
             }
+        }
+        if (incomplete_cats > 0)
+        {
+            LL_INFOS(LOG_INV) << "Invalidated " << incomplete_cats
+                              << " cached categories that did not hold what they were saved with" << LL_ENDL;
         }
 
         if(remove_inventory_file)
@@ -3951,6 +3991,11 @@ bool LLInventoryModel::loadFromFile(const std::string& filename,
                     LLPointer<LLViewerInventoryCategory> inv_cat = new LLViewerInventoryCategory(LLUUID::null);
                     if (inv_cat->importLLSDMap(*iter))
                     {
+                        // the count it was saved with (saveToFile), unknown in older caches
+                        if ((*iter).has("cached_descendents"))
+                        {
+                            inv_cat->setDescendentCount((*iter)["cached_descendents"].asInteger());
+                        }
                         categories.emplace(inv_cat->getUUID(), inv_cat);
                     }
                 }
@@ -4057,6 +4102,12 @@ bool LLInventoryModel::saveToFile(const std::string& filename,
             {
                 LLSD sd;
                 cat->exportLLSD(sd);
+                // How many descendents the folder holds, so loading can tell a
+                // folder saved with part of its contents from a complete one.
+                if (cat->getDescendentCount() != LLViewerInventoryCategory::DESCENDENT_COUNT_UNKNOWN)
+                {
+                    sd["cached_descendents"] = cat->getDescendentCount();
+                }
                 cat_array.append(sd);
                 cat_count++;
             }
