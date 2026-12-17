@@ -34,6 +34,9 @@
 constexpr F32 MIN_FLYCAM_SPEED_FACTOR = 0.5f;
 constexpr F32 MAX_FLYCAM_SPEED_FACTOR = 2.0f;
 constexpr F32 DEFAULT_FLYCAM_SPEED_FACTOR = 1.0f;
+constexpr F32 MIN_FLYCAM_TURN_SPEED_FACTOR = 0.5f;
+constexpr F32 MAX_FLYCAM_TURN_SPEED_FACTOR = 4.0f;
+constexpr F32 DEFAULT_FLYCAM_TURN_SPEED_FACTOR = 1.0f;
 
 class LLFlycam
 {
@@ -71,6 +74,11 @@ public:
     // SpeedFactor value (see LLGameControl::getSpeedFactor()).
     void setSpeedFactor(F32 speed_factor);
     F32 getSpeedFactor() const { return mSpeedFactor; }
+
+    // Extra multiplier on Pan/Tilt/Roll only (not movement), applied on top of
+    // mSpeedFactor. Clamped to [MIN/MAX_FLYCAM_TURN_SPEED_FACTOR].
+    void setTurnSpeedFactor(F32 turn_speed_factor);
+    F32 getTurnSpeedFactor() const { return mTurnSpeedFactor; }
 
     // Orbit modifier: while engaged, position is re-derived every integrate()
     // from the camera's own (pitch/yaw-rotated) forward axis so the camera
@@ -120,6 +128,7 @@ protected:
     F32 mView { DEFAULT_FIELD_OF_VIEW };
     bool mAllowRoll { false };
     F32 mSpeedFactor { DEFAULT_FLYCAM_SPEED_FACTOR };
+    F32 mTurnSpeedFactor { DEFAULT_FLYCAM_TURN_SPEED_FACTOR };
 
     // Orbit-in-progress state: see setOrbitEngaged()/setOrbitRadialRate() and
     // the orbit branch in integrate().
