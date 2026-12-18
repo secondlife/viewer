@@ -2467,7 +2467,24 @@ void LLInventoryModel::cache(
 
     if (categories.empty() && items.empty())
     {
-        LL_WARNS(LOG_INV) << "Nothing to cache for " << parent_folder_id << LL_ENDL;
+        // Nothing here is cacheable. When the root has a known version but an
+        // incomplete descendant count, the cache was written incomplete (old pre-fix cache or something went wrong!) 
+        // In this state, its root version can still match the inventory skeleton on next login
+        // We must clear the cache so it is not trusted as complete. (Which would block fetching!)
+        // VERSION_UNKNOWN just means inventory has not downloaded yet, do not treat it as a bad cache.
+        if (root_cat->getVersion() != LLViewerInventoryCategory::VERSION_UNKNOWN
+            && root_cat->getDescendentCount() != root_cat->getViewerDescendentCount())
+        {
+            std::string gzip_filename = getInvCacheAddres(agent_id);
+            gzip_filename.append(".gz");
+            LLFile::remove(gzip_filename, ENOENT);
+            LL_WARNS(LOG_INV) << "Removed stale inventory cache for incomplete root "
+                              << parent_folder_id << LL_ENDL;
+        }
+        else
+        {
+            LL_WARNS(LOG_INV) << "Nothing to cache for " << parent_folder_id << LL_ENDL;
+        }
         return;
     }
 
