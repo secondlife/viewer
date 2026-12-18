@@ -160,6 +160,12 @@ const F32 VISUAL_SNAP_MAX = 10.f;                   // ...nor above this (m)
 // unit quaternion |w| = cos(angle / 2), so no acosf() is needed: cos(0.5 / 2) = 0.9689.
 const F32 VISUAL_ROT_SNAP_MIN_W = 0.9689f;
 
+// Packet ids restart when the simulator circuit is revived (e.g. after reconnecting to the same
+// region), so the latest id seen for an object is forgotten after this long without an update.
+// A real out-of-order packet is only slightly older than the latest one and arrives within
+// milliseconds of it, while the object is still being updated.
+const F64 PACKET_ID_RESET_SECS = 0.5;
+
 // True if a render-only rotation offset is meaningfully different from identity (> ~0.16 degrees).
 static inline bool has_visual_rotation(const LLQuaternion& q)
 {
@@ -308,7 +314,6 @@ LLViewerObject::LLViewerObject(const LLUUID &id, const LLPCode pcode, LLViewerRe
     mLastInterpUpdateSecs(0.f),
     mLastMessageUpdateSecs(0.f),
     mLatestRecvPacketID(0),
-    mLatestRecvPacketEpoch(0),
     mRegionCrossExpire(0),
     mData(NULL),
     mAudioSourcep(NULL),
@@ -1282,10 +1287,11 @@ U32 LLViewerObject::processUpdateMessage(LLMessageSystem *mesgsys,
         // already in; a packet from another region is a region change, handled below.
         if (update_type == OUT_TERSE_IMPROVED && regionp && regionp == mRegionp)
         {
-            if (isOutOfOrderPacket(mesgsys))
+            const TPACKETID terse_packet_id = mesgsys->getCurrentRecvPacketID();
+            if (isOutOfOrderPacket(terse_packet_id))
             {
                 LL_VEHICLE_LOG() << getID() << " dropped out-of-order terse update, packet "
-                    << mesgsys->getCurrentRecvPacketID() << " < latest " << mLatestRecvPacketID << LL_ENDL;
+                    << terse_packet_id << " < latest " << mLatestRecvPacketID << LL_ENDL;
                 return retval;
             }
         }
@@ -2364,12 +2370,13 @@ U32 LLViewerObject::processUpdateMessage(LLMessageSystem *mesgsys,
     // doing all the parenting, etc above?
     if(mesgsys != NULL)
     {
-    if (isOutOfOrderPacket(mesgsys))
+    U32 packet_id = mesgsys->getCurrentRecvPacketID();
+    if (isOutOfOrderPacket(packet_id))
     {
         //skip application of this message, it's old
         return retval;
     }
-    mLatestRecvPacketID = mesgsys->getCurrentRecvPacketID();
+    mLatestRecvPacketID = packet_id;
     }
 
     // Set the change flags for scale
@@ -7366,18 +7373,16 @@ void LLViewerObject::setIncludeInSearch(bool include_in_search)
     setFlags(FLAGS_INCLUDE_IN_SEARCH, include_in_search);
 }
 
-bool LLViewerObject::isOutOfOrderPacket(LLMessageSystem* mesgsys)
+bool LLViewerObject::isOutOfOrderPacket(TPACKETID packet_id)
 {
-    // Packet ids restart when the circuit is reset or revived: forget the
-    // stored id (this call updates it) if it belongs to an earlier sequence.
-    const U32 epoch = mesgsys->getCurrentRecvPacketEpoch();
-    if (epoch != mLatestRecvPacketEpoch)
+    // The latest id belongs to the circuit sequence of that time: after a silence it is forgotten
+    // (this call updates it), so a restarted sequence is not rejected until it catches up.
+    const F64 secs_since_update = (F64)LLFrameTimer::getElapsedSeconds() - mLastMessageUpdateSecs.value();
+    if (secs_since_update > PACKET_ID_RESET_SECS)
     {
-        mLatestRecvPacketEpoch = epoch;
         mLatestRecvPacketID = 0;
     }
 
-    const TPACKETID packet_id = mesgsys->getCurrentRecvPacketID();
     return packet_id < mLatestRecvPacketID &&
         mLatestRecvPacketID - packet_id < 65536;
 }
@@ -7401,7 +7406,6 @@ void LLViewerObject::setRegion(LLViewerRegion *regionp)
     }
 
     mLatestRecvPacketID = 0;
-    mLatestRecvPacketEpoch = 0;
     mRegionp = regionp;
 
     for (child_list_t::iterator i = mChildList.begin(); i != mChildList.end(); ++i)

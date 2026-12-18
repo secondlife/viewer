@@ -618,8 +618,6 @@ public:
 
     S32 getCurrentSendTotal() const;
     TPACKETID getCurrentRecvPacketID() { return sCurrentRecvPacketID; }
-    // Circuit packet sequence (see LLCircuitData::getPacketInEpoch) of the current packet id, 0 if unknown.
-    U32 getCurrentRecvPacketEpoch() const { return sCurrentRecvPacketEpoch; }
 
     // Seconds the current message has waited between being decoded on the UDP
     // thread and being handled on the main thread (0 if unknown).
@@ -1058,7 +1056,6 @@ private:
     static thread_local S32 sIncomingCompressedSize;        // original size of compressed msg (0 if uncomp.)
     static thread_local TPACKETID sCurrentRecvPacketID;       // packet ID of current receive packet (for reporting)
     static thread_local F64 sCurrentRecvTimeSecs;             // time the current message was decoded (0 if unknown)
-    static thread_local U32 sCurrentRecvPacketEpoch;          // circuit packet sequence of sCurrentRecvPacketID
 
     // Socket I/O helpers
 

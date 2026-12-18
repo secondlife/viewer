@@ -51,5 +51,4 @@ public:
     S32                       mCompressedSize = 0;
     S32                       mReceiveSize = -1;
     F64                       mReceiveTimeSecs = 0.0; // totalTime() in seconds when decoded on the UDP thread
-    U32                       mPacketInEpoch = 0;     // circuit packet sequence the packet id belongs to
 };

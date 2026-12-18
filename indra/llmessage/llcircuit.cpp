@@ -64,8 +64,6 @@ const F32Seconds TARGET_PERIOD_LENGTH(5.f);
 const F32Seconds LL_DUPLICATE_SUPPRESSION_TIMEOUT(60.f); //this can be long, as time-based cleanup is
                                                     // only done when wrapping packetids, now...
 
-static std::atomic<U32> sPacketInEpochCounter(0);
-
 LLCircuitData::LLCircuitData(const LLHost &host, TPACKETID in_id,
                              const F32Seconds circuit_heartbeat_interval, const F32Seconds circuit_timeout)
 :   mHost (host),
@@ -73,7 +71,6 @@ LLCircuitData::LLCircuitData(const LLHost &host, TPACKETID in_id,
     mPacketsOutID(0),
     mPacketsInID(in_id),
     mHighestPacketID(in_id),
-    mPacketInEpoch(++sPacketInEpochCounter),
     mTimeoutCallback(nullptr),
     mTimeoutUserData(nullptr),
     mTrusted(false),
@@ -547,7 +544,6 @@ void LLCircuitData::setAlive(bool b_alive)
     {
         mPacketsOutID = 0;
         mPacketsInID = 0;
-        mPacketInEpoch = ++sPacketInEpochCounter;
         mbAlive = b_alive;
     }
     if (b_alive)
@@ -1365,7 +1361,6 @@ void LLCircuitData::setPacketInID(TPACKETID id)
 {
     id = id % LL_MAX_OUT_PACKET_ID;
     mPacketsInID = id;
-    mPacketInEpoch = ++sPacketInEpochCounter;
     mRecentlyReceivedReliablePackets.clear();
 
     mWrapID = id;
