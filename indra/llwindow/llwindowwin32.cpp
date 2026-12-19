@@ -672,6 +672,8 @@ public:
     // call GetMessage() and pull enqueue messages for later processing
     HWND mWindowHandleThrd = NULL;
     HDC mhDCThrd = 0;
+    // Keep the wrapper alive if shutdown detaches the window thread.
+    LLDragDropWin32 mDragDrop;
 
     // *HACK: Attempt to prevent startup crashes by deferring memory accounting
     // until after some graphics setup. See SL-20177. -Cosmic,2023-09-18
@@ -776,9 +778,6 @@ LLWindowWin32::LLWindowWin32(LLWindowCallbacks* callbacks,
     // Initialize the keyboard
     gKeyboard = new LLKeyboardWin32();
     gKeyboard->setCallbacks(callbacks);
-
-    // Initialize the Drag and Drop functionality
-    mDragDrop = new LLDragDropWin32;
 
     // Initialize (boot strap) the Language text input management,
     // based on the system's (user's) default settings.
@@ -1095,8 +1094,13 @@ LLWindowWin32::~LLWindowWin32()
         sWindowHandleForMessageBox = NULL;
     }
 
-    delete mDragDrop;
-    mDragDrop = NULL;
+    if (mWindowThread)
+    {
+        // On construction failure the thread may still be running without an HWND.
+        mWindowThread->close();
+        delete mWindowThread;
+        mWindowThread = NULL;
+    }
 
     delete [] mWindowTitle;
     mWindowTitle = NULL;
@@ -1106,9 +1110,6 @@ LLWindowWin32::~LLWindowWin32()
 
     delete [] mWindowClassName;
     mWindowClassName = NULL;
-
-    delete mWindowThread;
-    mWindowThread = NULL;
 }
 
 void LLWindowWin32::show()
@@ -1176,10 +1177,10 @@ void LLWindowWin32::close()
 
 #if LL_OS_DRAGDROP_ENABLED
     // drag and drop must be released by the thread that registered it
-    if (mDragDrop && mWindowThread)
+    if (mWindowThread)
     {
         // a stuck window thread must not hang close()
-        LLDragDropWin32* dragdrop = mDragDrop;
+        LLDragDropWin32* dragdrop = &mWindowThread->mDragDrop;
         // the window thread may be waiting for us in Drop()
         dragdrop->cancelDrops();
         auto released = std::make_shared<std::promise<void>>();
@@ -1191,14 +1192,10 @@ void LLWindowWin32::close()
         }))
         {
             LL_WARNS("Window") << "Could not post drag and drop release" << LL_ENDL;
-            // the posted function cannot run; do not delete the window-thread-owned wrapper
-            mDragDrop = NULL;
         }
         else if (done.wait_for(DRAGDROP_RELEASE_TIMEOUT) != std::future_status::ready)
         {
             LL_WARNS("Window") << "Timed out releasing drag and drop on the window thread" << LL_ENDL;
-            // leak it: the posted function may still run
-            mDragDrop = NULL;
         }
     }
 #endif
@@ -2066,7 +2063,7 @@ void LLWindowWin32::recreateWindow(RECT window_rect, DWORD dw_ex_style, DWORD dw
                     LL_WARNS("Window") << "Failed to ReleaseDC" << LL_ENDL;
                 }
 
-                mDragDrop->reset();
+                self->mDragDrop.reset();
 
                 // important to call DestroyWindow() from the window thread
                 if (!destroy_window_handler(oldWindowHandle))
@@ -2103,7 +2100,7 @@ void LLWindowWin32::recreateWindow(RECT window_rect, DWORD dw_ex_style, DWORD dw
                 self->mWindowHandleThrd = handle;
                 self->mhDCThrd = GetDC(handle);
                 // OLE drag and drop belongs to the thread pumping this window
-                mDragDrop->init(handle);
+                self->mDragDrop.init(handle);
             }
 
             updateWindowRect();
@@ -2128,11 +2125,11 @@ void LLWindowWin32::recreateWindow(RECT window_rect, DWORD dw_ex_style, DWORD dw
         // the window thread has retrieved and executed window_work.
         LL_DEBUGS("Window") << "posting window_work to message queue" << LL_ENDL;
         // we are about to block: don't let a Drop() keep the window thread waiting for us
-        mDragDrop->cancelDrops();
+        mWindowThread->mDragDrop.cancelDrops();
         if (!mWindowThread->Post(oldWindowHandle, window_work))
         {
             LL_WARNS("Window") << "Failed to post window_work, window not recreated" << LL_ENDL;
-            mDragDrop->allowDrops();
+            mWindowThread->mDragDrop.allowDrops();
             promise.set_value(std::make_pair(oldWindowHandle, oldDCHandle));
         }
     }
@@ -2553,10 +2550,10 @@ void LLWindowWin32::gatherInput(bool app_has_focus)
         }
     }
 
-    if (mDragDrop)
+    if (mWindowThread)
     {
         LL_PROFILE_ZONE_NAMED_CATEGORY_WIN32("gi - drag and drop");
-        mDragDrop->processRequests(this);
+        mWindowThread->mDragDrop.processRequests(this);
     }
 
     // send one and only one mouse move event per frame BEFORE handling mouse button presses
@@ -6097,6 +6094,8 @@ void LLWindowWin32::LLWindowWin32Thread::run()
     }
 
     pauseTimeout();
+    // Also covers a failed or timed out release post from close().
+    mDragDrop.reset();
     destroyWindow();
 
     if (mDeleteOnExit)
