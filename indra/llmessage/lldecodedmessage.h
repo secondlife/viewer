@@ -50,4 +50,6 @@ public:
     bool                      mTrusted = false;
     S32                       mCompressedSize = 0;
     S32                       mReceiveSize = -1;
+    F64                       mReceiveTimeSecs = 0.0; // steady clock in seconds when decoded on the UDP thread
+    U32                       mCircuitGeneration = 0;
 };
