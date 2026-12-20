@@ -1083,6 +1083,17 @@ void LLViewerObjectList::fetchObjectCostsCoro(std::string url)
         return;
     }
 
+    // The simulator fails the whole request when it asks for more than this
+    // many objects (ObjectCost_TooManyObjects). Leave the rest stale, the next
+    // fetchObjectCosts() requests them.
+    constexpr size_t MAX_OBJECT_COST_IDS = 500;
+    if (diff.size() > MAX_OBJECT_COST_IDS)
+    {
+        uuid_set_t::iterator split = std::next(diff.begin(), MAX_OBJECT_COST_IDS);
+        mStaleObjectCost.insert(split, diff.end());
+        diff.erase(split, diff.end());
+    }
+
     LLSD idList(LLSD::emptyArray());
 
     for (uuid_set_t::iterator it = diff.begin(); it != diff.end(); ++it)
