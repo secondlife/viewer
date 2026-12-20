@@ -31,6 +31,7 @@
 
 #include "llagent.h"
 #include "llgroupactions.h"
+#include "llpanelgroupnotices.h"
 #include "llinventoryicon.h"
 #include "llwindow.h"
 #include "v4color.h"
@@ -542,10 +543,28 @@ void LLGroupNoticeNotificationListItem::onClickAttachment()
         mAttachmentIconExp->setEnabled(false);
 
         //if attachment isn't openable - notify about saving
-        if (!isAttachmentOpenable(mInventoryOffer->mType)) {
-            LLNotifications::instance().add("AttachmentSaved", LLSD(), LLSD());
+        const bool notify_on_save = !isAttachmentOpenable(mInventoryOffer->mType);
+
+        if (mInventoryOffer->mHost == gAgent.getRegionHost())
+        {
+            if (notify_on_save)
+            {
+                LLNotifications::instance().add("AttachmentSaved", LLSD(), LLSD());
+            }
+            mInventoryOffer->forceResponse(IOR_ACCEPT);
         }
-        mInventoryOffer->forceResponse(IOR_ACCEPT);
+        else
+        {
+            const LLDate notice_date = mParams.time_stamp.notNull() ? mParams.time_stamp : mParams.received_time;
+            LLPanelGroupNotices::requestAttachmentRecovery(mGroupId,
+                                                           mParams.subject,
+                                                           mParams.sender,
+                                                           static_cast<U32>(notice_date.secondsSinceEpoch()),
+                                                           mInventoryOffer->mType,
+                                                           mInventoryOffer->mDesc,
+                                                           notify_on_save);
+            delete mInventoryOffer;
+        }
         mInventoryOffer = NULL;
     }
 }

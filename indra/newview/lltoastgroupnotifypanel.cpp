@@ -48,6 +48,7 @@
 #include "llagent.h"
 #include "llavatariconctrl.h"
 #include "llinventorytype.h"
+#include "llpanelgroupnotices.h"
 
 const S32 LLToastGroupNotifyPanel::DEFAULT_MESSAGE_MAX_LINE_COUNT   = 7;
 
@@ -193,8 +194,6 @@ void LLToastGroupNotifyPanel::onClickOk()
 void LLToastGroupNotifyPanel::onClickAttachment()
 {
     if (mInventoryOffer != NULL) {
-        mInventoryOffer->forceResponse(IOR_ACCEPT);
-
         LLTextBox * pAttachLink = getChild<LLTextBox> ("attachment");
         static const LLUIColor textColor = LLUIColorTable::instance().getColor(
                 "GroupNotifyDimmedTextColor");
@@ -205,10 +204,30 @@ void LLToastGroupNotifyPanel::onClickAttachment()
         pAttachIcon->setEnabled(false);
 
         //if attachment isn't openable - notify about saving
-        if (!isAttachmentOpenable(mInventoryOffer->mType)) {
-            LLNotifications::instance().add("AttachmentSaved", LLSD(), LLSD());
-        }
+        const bool notify_on_save = !isAttachmentOpenable(mInventoryOffer->mType);
 
+        if (mInventoryOffer->mHost == gAgent.getRegionHost())
+        {
+            if (notify_on_save)
+            {
+                LLNotifications::instance().add("AttachmentSaved", LLSD(), LLSD());
+            }
+            mInventoryOffer->forceResponse(IOR_ACCEPT);
+        }
+        else
+        {
+            const LLSD&  payload     = mNotification->getPayload();
+            const LLDate time_stamp  = mNotification->getDate();
+            const LLDate notice_date = time_stamp.notNull() ? time_stamp : payload["received_time"].asDate();
+            LLPanelGroupNotices::requestAttachmentRecovery(payload["group_id"].asUUID(),
+                                                           payload["subject"].asString(),
+                                                           payload["sender_name"].asString(),
+                                                           static_cast<U32>(notice_date.secondsSinceEpoch()),
+                                                           mInventoryOffer->mType,
+                                                           mInventoryOffer->mDesc,
+                                                           notify_on_save);
+            delete mInventoryOffer;
+        }
         mInventoryOffer = NULL;
     }
 }
