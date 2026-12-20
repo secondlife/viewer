@@ -1550,8 +1550,7 @@ void LLView::updateBoundingRect()
 LLRect LLView::calcScreenRect() const
 {
     LLRect screen_rect;
-    localPointToScreen(0, 0, &screen_rect.mLeft, &screen_rect.mBottom);
-    localPointToScreen(getRect().getWidth(), getRect().getHeight(), &screen_rect.mRight, &screen_rect.mTop);
+    localRectToScreen(getLocalRect(), &screen_rect);
     return screen_rect;
 }
 
