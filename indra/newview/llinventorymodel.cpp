@@ -79,7 +79,9 @@
 
 // Increment this if the inventory contents change in a non-backwards-compatible way.
 // For viewer 2, the addition of link items makes a pre-viewer-2 cache incorrect.
-const S32 LLInventoryModel::sCurrentInvCacheVersion = 6;
+// Version 7: New version saves each folder's descendent count, so folders cached incomplete can be detected
+//            Older caches may be in a broken state.
+const S32 LLInventoryModel::sCurrentInvCacheVersion = 7;
 bool LLInventoryModel::sFirstTimeInViewer2 = true;
 
 S32 LLInventoryModel::sPendingSystemFolders = 0;
@@ -2468,7 +2470,7 @@ void LLInventoryModel::cache(
     if (categories.empty() && items.empty())
     {
         // Nothing here is cacheable. When the root has a known version but an
-        // incomplete descendant count, the cache was written incomplete (old pre-fix cache or something went wrong!) 
+        // incomplete descendant count, the cache was written incomplete (old pre-fix cache or something went wrong!)
         // In this state, its root version can still match the inventory skeleton on next login
         // We must clear the cache so it is not trusted as complete. (Which would block fetching!)
         // VERSION_UNKNOWN just means inventory has not downloaded yet, do not treat it as a bad cache.
@@ -4008,7 +4010,7 @@ bool LLInventoryModel::loadFromFile(const std::string& filename,
                     LLPointer<LLViewerInventoryCategory> inv_cat = new LLViewerInventoryCategory(LLUUID::null);
                     if (inv_cat->importLLSDMap(*iter))
                     {
-                        // the count it was saved with (saveToFile), unknown in older caches
+                        // the count it was saved with (saveToFile), absent if it was unknown then
                         if ((*iter).has("cached_descendents"))
                         {
                             inv_cat->setDescendentCount((*iter)["cached_descendents"].asInteger());
