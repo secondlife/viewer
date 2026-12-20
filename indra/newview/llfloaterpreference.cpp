@@ -1802,6 +1802,14 @@ void LLFloaterPreference::onChangeMaturity()
 
     getChild<LLIconCtrl>("rating_icon_adult")->setVisible(sim_access == SIM_ACCESS_ADULT);
 
+    // Until the login response is processed the agent's access is still the PG default,
+    // not the account's: clearing here would turn off every Moderate and Adult search
+    // setting whenever Preferences is opened on the login screen.
+    if (LLStartUp::getStartupState() < STATE_WORLD_INIT)
+    {
+        return;
+    }
+
     // Update Legacy Search maturity settings
     bool can_access_mature = gAgent.canAccessMature();
     bool can_access_adult  = gAgent.canAccessAdult();
