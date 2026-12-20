@@ -1239,9 +1239,11 @@ void HttpCoroutineAdapter::cancelSuspendedOperation()
     HttpCoroHandler::ptr_t handler = mWeakHandler.lock();
     if ((request) && (handler) && (mYieldingHandle != LLCORE_HTTP_HANDLE_INVALID))
     {
+        // cleanState() clears mYieldingHandle, so keep it for the cancel
+        LLCore::HttpHandle yielding_handle = mYieldingHandle;
         cleanState();
         LL_INFOS() << "Canceling yielding request!" << LL_ENDL;
-        request->requestCancel(mYieldingHandle, handler);
+        request->requestCancel(yielding_handle, handler);
     }
 }
 
