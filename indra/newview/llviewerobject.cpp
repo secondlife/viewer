@@ -130,6 +130,13 @@ F64Seconds  LLViewerObject::sMaxUpdateInterpolationTime(3.0);       // For motio
 F64Seconds  LLViewerObject::sPhaseOutUpdateInterpolationTime(2.0);  // For motion interpolation: after Y seconds with no updates, taper off motion prediction
 F64Seconds  LLViewerObject::sMaxRegionCrossingInterpolationTime(1.0);// For motion interpolation: don't interpolate over this time on region crossing
 
+// static
+bool LLViewerObject::vehicleLogEnabled()
+{
+    static LLCachedControl<bool> enabled(gSavedSettings, "VehicleUpdateLog", false);
+    return enabled;
+}
+
 std::map<std::string, U32> LLViewerObject::sObjectDataMap;
 std::unordered_map<LLUUID, std::vector<LLViewerObject*>> LLViewerObject::sPendingUpdatesByOwner;
 
@@ -143,6 +150,38 @@ std::unordered_map<LLUUID, std::vector<LLViewerObject*>> LLViewerObject::sPendin
 const F32 PHYSICS_TIMESTEP = 1.f / 45.f;
 const U32 MAX_INV_FILE_READ_FAILS = 25;
 const S32 MAX_OBJECT_BINARY_DATA_SIZE = 60 + 16;
+
+// Tuning of the render-only smoothing of corrections to fast moving objects (vehicles)
+const F32 VISUAL_SMOOTHING_MIN_SPEED_SQ = 1.f;      // m^2/s^2: only objects faster than 1 m/s
+const F32 VISUAL_SNAP_SPEED_FACTOR = 0.25f;         // errors above speed * factor are real teleports...
+const F32 VISUAL_SNAP_MIN = 3.f;                    // ...but never below this (m)
+const F32 VISUAL_SNAP_MAX = 10.f;                   // ...nor above this (m)
+// A real change of attitude (collision, flip), not jitter: more than 0.5 rad (~29 degrees). For a
+// unit quaternion |w| = cos(angle / 2), so no acosf() is needed: cos(0.5 / 2) = 0.9689.
+const F32 VISUAL_ROT_SNAP_MIN_W = 0.9689f;
+
+// Packet ids restart when the simulator circuit is revived (e.g. after reconnecting to the same
+// region), so the latest id seen for an object is forgotten after this long without an update.
+// A real out-of-order packet is only slightly older than the latest one and arrives within
+// milliseconds of it, while the object is still being updated.
+const F64 PACKET_ID_RESET_SECS = 0.5;
+
+// True if a render-only rotation offset is meaningfully different from identity (> ~0.16 degrees).
+static inline bool has_visual_rotation(const LLQuaternion& q)
+{
+    return (1.f - fabsf(q.mQ[VW])) > 1.0e-6f;
+}
+
+// How long ago the data of the message being handled was valid, in seconds (0 if unknown).
+// Today this is only the wait in the viewer's receive queue (decoded on the UDP thread, handled
+// on the main thread). Network travel time and its jitter are NOT included: the update carries no
+// timestamp of the simulator's last physics step. If one ever becomes available, this is the
+// single place to return (client time - simulator timestamp, clock offset corrected) instead;
+// the caller's cap and its PingInterpolate adjustment would then need to be revisited.
+static F32 get_update_age_seconds(LLMessageSystem* mesgsys)
+{
+    return mesgsys ? mesgsys->getCurrentRecvQueueAgeSeconds() : 0.f;
+}
 
 const F64 INVENTORY_UPDATE_WAIT_TIME_DESYNC = 5; // seconds
 const F64 INVENTORY_UPDATE_WAIT_TIME_OUTDATED = 1;
@@ -1239,6 +1278,24 @@ U32 LLViewerObject::processUpdateMessage(LLMessageSystem *mesgsys,
     {
         mesgsys->getU64Fast(_PREHASH_RegionData, _PREHASH_RegionHandle, region_handle);
         LLViewerRegion* regionp = LLWorld::getInstance()->getRegionFromHandle(region_handle);
+
+        // Terse updates carry only kinematics (pos/vel/acc/rot/omega), and those are written into
+        // the object while parsing below. Reject an out-of-order one now, before it can touch the
+        // region state (time dilation) or overwrite the velocity and acceleration of a newer
+        // update (the later packet-id check only protects position and rotation). Packet ids
+        // are only comparable within one circuit, so this applies to the region the object is
+        // already in; a packet from another region is a region change, handled below.
+        if (update_type == OUT_TERSE_IMPROVED && regionp && regionp == mRegionp)
+        {
+            const TPACKETID terse_packet_id = mesgsys->getCurrentRecvPacketID();
+            if (isOutOfOrderPacket(terse_packet_id))
+            {
+                LL_VEHICLE_LOG() << getID() << " dropped out-of-order terse update, packet "
+                    << terse_packet_id << " < latest " << mLatestRecvPacketID << LL_ENDL;
+                return retval;
+            }
+        }
+
         if(regionp != mRegionp && regionp && mRegionp)//region cross
         {
             //this is the redundant position and region update, but it is necessary in case the viewer misses the following
@@ -1286,6 +1343,9 @@ U32 LLViewerObject::processUpdateMessage(LLMessageSystem *mesgsys,
     // this will be used to determine if we've really changed position
     // Use getPosition, not getPositionRegion, since this is what we're comparing directly against.
     LLVector3 test_pos_parent = getPosition();
+    // Exact position before this update. test_pos_parent gets quantized for terse updates (below),
+    // which is fine to detect changes but not to keep the drawn position continuous.
+    const LLVector3 pos_before_update = getPosition();
 
     // This needs to match the largest size below. See switch(length)
     U8  data[MAX_OBJECT_BINARY_DATA_SIZE];
@@ -2276,6 +2336,30 @@ U32 LLViewerObject::processUpdateMessage(LLMessageSystem *mesgsys,
         }
     }
 
+    // Position in a terse update was valid some time before we handle it (see
+    // get_update_age_seconds(): today the wait in the receive queue, caused by the frame time
+    // budget in idleNetwork). Advance it by that age.
+    // PingInterpolate above adds half the ping (network latency: this adds up with the queue wait)
+    // plus half a frame time, which is an estimate of this very wait: when it is on, that part
+    // is subtracted so the wait is not counted twice.
+    F32 recv_queue_age = 0.f;
+    if (mesgsys != NULL && update_type == OUT_TERSE_IMPROVED)
+    {
+        recv_queue_age = get_update_age_seconds(mesgsys);
+    }
+    static LLCachedControl<bool> queue_compensation(gSavedSettings, "ObjectUpdateQueueCompensation", true);
+    if (queue_compensation && recv_queue_age > 0.f && !cur_parentp)
+    {
+        const F32 MAX_QUEUE_COMPENSATION = 0.1f;
+        F32 age = recv_queue_age;
+        if (sPingInterpolate)
+        {
+            age = llmax(0.f, age - 0.5f * gFrameDTClamped);
+        }
+        age = llmin(age, MAX_QUEUE_COMPENSATION) * time_dilation;
+        new_pos_parent += (getVelocity() + (0.5f * age) * getAcceleration()) * age;
+    }
+
     //////////////////////////
     //
     // Set the generic change flags...
@@ -2287,8 +2371,7 @@ U32 LLViewerObject::processUpdateMessage(LLMessageSystem *mesgsys,
     if(mesgsys != NULL)
     {
     U32 packet_id = mesgsys->getCurrentRecvPacketID();
-    if (packet_id < mLatestRecvPacketID &&
-        mLatestRecvPacketID - packet_id < 65536)
+    if (isOutOfOrderPacket(packet_id))
     {
         //skip application of this message, it's old
         return retval;
@@ -2310,6 +2393,19 @@ U32 LLViewerObject::processUpdateMessage(LLMessageSystem *mesgsys,
     F32 vel_mag_sq = getVelocity().magVecSquared();
     F32 accel_mag_sq = getAcceleration().magVecSquared();
 
+    // Fast moving root objects (vehicles) whose corrections can be eased visually. The simulated
+    // state is never altered by the smoothing, only the drawn position/rotation (mVisualOffset,
+    // mVisualRotOffset); the vehicle we are seated on is left untouched.
+    // Terse updates of fast moving objects are eased; other updates are not (full updates of
+    // moving objects are rare, and objects loaded from the object cache are static).
+    const bool smoothable_type = (mesgsys != NULL && update_type == OUT_TERSE_IMPROVED);
+    const bool smoothable_update =
+        smoothable_type && !cur_parentp
+        && !isAvatar() && !isSelected() && mDrawable.notNull()
+        && vel_mag_sq > VISUAL_SMOOTHING_MIN_SPEED_SQ
+        && !(isAgentAvatarValid() && gAgentAvatarp->getRoot() == this);
+    static LLCachedControl<bool> visual_smoothing(gSavedSettings, "ObjectVisualSmoothing", true);
+
     if (  ((b_changed_status)||(test_pos_parent != new_pos_parent))
         ||(  (!isSelected())
            &&(  (vel_mag_sq != 0.f)
@@ -2322,6 +2418,27 @@ U32 LLViewerObject::processUpdateMessage(LLMessageSystem *mesgsys,
         F32 mag_sqr = diff.magVecSquared() ;
         if(llfinite(mag_sqr))
         {
+            if (smoothable_update)
+            {
+                LL_VEHICLE_LOG() << getID() << " correction " << diff.length() << " m, speed "
+                    << sqrtf(vel_mag_sq) << " m/s, since last update "
+                    << (LLFrameTimer::getElapsedSeconds() - mLastMessageUpdateSecs)
+                    << " s, queue wait " << recv_queue_age << " s, update type " << (S32)update_type
+                    << ", packet " << (mesgsys ? (S32)mesgsys->getCurrentRecvPacketID() : -1) << LL_ENDL;
+
+                if (visual_smoothing)
+                {
+                    // Keep drawing where we were; the offset then decays in idleUpdate().
+                    // Big errors are real teleports/collisions: let them through.
+                    mVisualOffset += pos_before_update - new_pos_parent;
+                    const F32 snap = llclamp(sqrtf(vel_mag_sq) * VISUAL_SNAP_SPEED_FACTOR,
+                                             VISUAL_SNAP_MIN, VISUAL_SNAP_MAX);
+                    if (!llfinite(mVisualOffset.magVecSquared()) || mVisualOffset.magVec() > snap)
+                    {
+                        mVisualOffset.clear();
+                    }
+                }
+            }
             setPositionParent(new_pos_parent);
         }
         else
@@ -2368,6 +2485,21 @@ U32 LLViewerObject::processUpdateMessage(LLMessageSystem *mesgsys,
         // Remember the last rotation value
         mPreviousRotation = new_rot;
 
+        if (smoothable_update && visual_smoothing)
+        {
+            // Rotations are composed with LL order (a * b = apply a, then b). Drawn rotation is
+            // true * offset; keeping it continuous across this update needs
+            //   offset_new = ~true_new * true_old * offset_old
+            const LLQuaternion true_new = new_rot * mAngularVelocityRot;
+            mVisualRotOffset = (~true_new) * getRotation() * mVisualRotOffset;
+            mVisualRotOffset.normalize();
+            // beyond ~29 degrees it is a real change of attitude (collision, flip), not jitter
+            if (fabsf(mVisualRotOffset.mQ[VW]) < VISUAL_ROT_SNAP_MIN_W)
+            {
+                mVisualRotOffset = LLQuaternion();
+            }
+        }
+
         // Set the rotation of the object followed by adjusting for the accumulated angular velocity (llSetTargetOmega)
         setRotation(new_rot * mAngularVelocityRot);
         if ((mFlags & FLAGS_SERVER_AUTOPILOT) && asAvatar() && asAvatar()->isSelf())
@@ -2409,6 +2541,19 @@ U32 LLViewerObject::processUpdateMessage(LLMessageSystem *mesgsys,
     else
     {
         mStatic = false;
+    }
+
+    if (mStatic && (!mVisualOffset.isExactlyZero() || !mVisualRotOffset.isIdentity()))
+    {
+        // LLVOVolume::isActive() is !mStatic: a stopped object leaves the active list and
+        // idleUpdate() no longer runs to fade the render-only offsets out, so they would stay
+        // forever. Drop them now and let the drawable ease to the true position with damped
+        // motion (forced: mStatic only means "almost" still, while updateDrawable() damps on
+        // its own only when the velocity is exactly zero).
+        mVisualOffset.clear();
+        mVisualRotOffset = LLQuaternion();
+        setChanged(MOVED | SILHOUETTE);
+        updateDrawable(true);
     }
 
 // BUG: This code leads to problems during group rotate and any scale operation.
@@ -2500,6 +2645,48 @@ void LLViewerObject::idleUpdate(LLAgent &agent, const F64 &frame_time)
 {
     if (!mDead)
     {
+        const bool has_visual_rot = has_visual_rotation(mVisualRotOffset);
+        if (!mVisualOffset.isExactlyZero() || has_visual_rot)
+        {
+            // Exponential decay of the render-only correction offsets. The larger the time
+            // constant the smoother the motion, but the longer the drawn position differs from
+            // the simulated one (getPosition()/getPositionAgent()); getRenderPosition() and the
+            // camera that follows it use the drawn one.
+            static LLCachedControl<F32> smoothing_time(gSavedSettings, "ObjectVisualSmoothingTime", 0.1f);
+            const F32 tau = llclamp((F32)smoothing_time, 0.02f, 0.5f);
+            if (isSelected() || mParent)
+            {
+                mVisualOffset.clear();
+                mVisualRotOffset = LLQuaternion();
+            }
+            else
+            {
+                // Cheap stand-in for exp(-dt / tau), close to it for the small ratios seen at
+                // normal frame rates. It goes negative when dt > tau, hence the clamp: the whole
+                // offset is then dropped in this frame.
+                const F32 keep = llmax(0.f, 1.f - gFrameDTClamped / tau);
+                mVisualOffset *= keep;
+                if (mVisualOffset.magVecSquared() < 0.0001f * 0.0001f)
+                {
+                    mVisualOffset.clear();
+                }
+                if (has_visual_rot)
+                {
+                    mVisualRotOffset = nlerp(1.f - keep, mVisualRotOffset, LLQuaternion());
+                    if (!has_visual_rotation(mVisualRotOffset))
+                    {
+                        mVisualRotOffset = LLQuaternion();
+                    }
+                }
+            }
+            setChanged(MOVED | SILHOUETTE);
+        }
+        else if (!mVisualRotOffset.isIdentity())
+        {
+            mVisualRotOffset = LLQuaternion();  // sub-threshold remainder
+            setChanged(MOVED | SILHOUETTE);     // drawn orientation changes by this remainder
+        }
+
         if (!mStatic && sVelocityInterpolate && !isSelected())
         {
             // calculate dt from last update
@@ -7184,6 +7371,20 @@ bool LLViewerObject::getIncludeInSearch() const
 void LLViewerObject::setIncludeInSearch(bool include_in_search)
 {
     setFlags(FLAGS_INCLUDE_IN_SEARCH, include_in_search);
+}
+
+bool LLViewerObject::isOutOfOrderPacket(TPACKETID packet_id)
+{
+    // The latest id belongs to the circuit sequence of that time: after a silence it is forgotten
+    // (this call updates it), so a restarted sequence is not rejected until it catches up.
+    const F64 secs_since_update = (F64)LLFrameTimer::getElapsedSeconds() - mLastMessageUpdateSecs.value();
+    if (secs_since_update > PACKET_ID_RESET_SECS)
+    {
+        mLatestRecvPacketID = 0;
+    }
+
+    return packet_id < mLatestRecvPacketID &&
+        mLatestRecvPacketID - packet_id < 65536;
 }
 
 void LLViewerObject::setRegion(LLViewerRegion *regionp)
