@@ -806,7 +806,7 @@ void LLSky::renderSunMoonBeacons(const LLVector3& pos_agent, const LLVector3& di
     {
         pos_end.mV[i] = pos_agent.mV[i] + (50 * direction.mV[i]);
     }
-    gGL.setLineWidth((GLfloat)LLPipeline::DebugBeaconLineWidth);
+    LLGLLineWidth line_width((GLfloat)LLPipeline::DebugBeaconLineWidth);
     gGL.begin(LLRender::LINES);
     color.mV[3] *= 0.5f;
     gGL.color4fv(color.mV);
@@ -817,7 +817,6 @@ void LLSky::renderSunMoonBeacons(const LLVector3& pos_agent, const LLVector3& di
     gGL.end();
 
     gGL.flush();
-    gGL.setLineWidth(1.f);
 
 }
 
@@ -990,7 +989,7 @@ F32 gpu_benchmark()
         pixels[i] = (U8) ll_rand(255);
     }
 
-    gGL.setColorMask(true, true);
+    LLGLColorMask color_mask(true, true);
     LLGLDepthTest depth(GL_FALSE);
 
     LLTimer alloc_timer;

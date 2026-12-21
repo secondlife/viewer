@@ -107,7 +107,7 @@ S32 LLDrawPoolWater::getNumPostDeferredPasses()
 void LLDrawPoolWater::beginPostDeferredPass(S32 pass)
 {
     LL_PROFILE_GPU_ZONE("water beginPostDeferredPass")
-    gGL.setColorMask(true, true);
+    LLGLColorMask color_mask(true, true);
 
     if (LLPipeline::sRenderTransparentWater)
     {
@@ -140,7 +140,7 @@ void LLDrawPoolWater::renderPostDeferred(S32 pass)
     LL_PROFILE_ZONE_SCOPED_CATEGORY_DRAWPOOL;
     LLGLDisable blend(GL_BLEND);
 
-    gGL.setColorMask(true, true);
+    LLGLColorMask color_mask(true, true);
 
     LLColor3 light_diffuse(0, 0, 0);
 
@@ -317,8 +317,6 @@ void LLDrawPoolWater::renderPostDeferred(S32 pass)
 
     // clean up
     gPipeline.unbindDeferredShader(*shader);
-
-    gGL.setColorMask(true, false);
 }
 
 S32 LLDrawPoolWater::getNumVelocityPasses()

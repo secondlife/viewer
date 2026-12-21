@@ -3030,6 +3030,17 @@ LLGLColorMask::~LLGLColorMask()
     gGL.setColorMask(mPrevColorMask[0], mPrevColorMask[1], mPrevColorMask[2], mPrevColorMask[3]);
 }
 
+LLGLLineWidth::LLGLLineWidth(F32 width)
+: mPrevLineWidth(gGL.mLineWidth)
+{
+    gGL.setLineWidth(width);
+}
+
+LLGLLineWidth::~LLGLLineWidth()
+{
+    gGL.setLineWidth(mPrevLineWidth);
+}
+
 #if LL_WINDOWS
 // Expose desired use of high-performance graphics processor to Optimus driver and to AMD driver
 // https://docs.nvidia.com/gameworks/content/technologies/desktop/optimus.htm

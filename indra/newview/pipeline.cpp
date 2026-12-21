@@ -4534,7 +4534,7 @@ void LLPipeline::renderPhysicsDisplay()
 
     LLGLEnable polygon_offset_line(GL_POLYGON_OFFSET_LINE);
     glPolygonOffset(3.f, 3.f);
-    gGL.setLineWidth(3.f);
+    LLGLLineWidth line_width(3.f);
     LLGLEnable blend(GL_BLEND);
     gGL.setSceneBlendType(LLRender::BT_ALPHA);
 
@@ -4543,7 +4543,7 @@ void LLPipeline::renderPhysicsDisplay()
         // pass 0 - depth write enabled, color write disabled, fill
         // pass 1 - depth write disabled, color write enabled, fill
         // pass 2 - depth write disabled, color write enabled, wireframe
-        gGL.setColorMask(pass >= 1, false);
+        LLGLColorMask color_mask(pass >= 1, false);
         LLGLDepthTest depth(GL_TRUE, pass == 0);
 
         bool wireframe = (pass == 2);
@@ -4576,7 +4576,6 @@ void LLPipeline::renderPhysicsDisplay()
             glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
         }
     }
-    gGL.setLineWidth(1.f);
     gDebugProgram.unbind();
 
 }
@@ -4665,7 +4664,7 @@ void LLPipeline::renderDebug()
                     //NavMesh
                     if ( pathfindingConsole->isRenderNavMesh() )
                     {
-                        gGL.setLineWidth(2.0f);
+                        LLGLLineWidth line_width(2.0f);
                         LLGLEnable cull(GL_CULL_FACE);
                         LLGLDisable blend(GL_BLEND);
 
@@ -4689,7 +4688,6 @@ void LLPipeline::renderDebug()
 
                         gGL.flush();
                         glPolygonMode( GL_FRONT_AND_BACK, GL_FILL );
-                        gGL.setLineWidth(1.0f);
                         gGL.flush();
                     }
                     //User designated path
@@ -4806,11 +4804,10 @@ void LLPipeline::renderDebug()
                                     gPathfindingProgram.uniform1f(sTint, 1.f);
                                     gPathfindingProgram.uniform1f(sAlphaScale, 1.f);
 
-                                    gGL.setLineWidth(gSavedSettings.getF32("PathfindingLineWidth"));
+                                    LLGLLineWidth line_width(gSavedSettings.getF32("PathfindingLineWidth"));
                                     LLGLDisable blendOut(GL_BLEND);
                                     llPathingLibInstance->renderNavMeshShapesVBO( render_order[i] );
                                     gGL.flush();
-                                    gGL.setLineWidth(1.f);
                                 }
 
                                 glPolygonMode( GL_FRONT_AND_BACK, GL_FILL );
@@ -4833,7 +4830,7 @@ void LLPipeline::renderDebug()
                         LLGLEnable blend(GL_BLEND);
                         LLGLDepthTest depth(GL_TRUE, GL_FALSE, GL_GREATER);
                         gGL.flush();
-                        gGL.setLineWidth(2.0f);
+                        LLGLLineWidth line_width(2.0f);
                         LLGLEnable cull(GL_CULL_FACE);
 
                         gPathfindingProgram.uniform1f(sTint, gSavedSettings.getF32("PathfindingXRayTint"));
@@ -4860,7 +4857,6 @@ void LLPipeline::renderDebug()
                         gPathfindingProgram.bind();
 
                         gGL.flush();
-                        gGL.setLineWidth(1.0f);
                     }
 
                     glPolygonOffset(0.f, 0.f);
@@ -9937,7 +9933,7 @@ void LLPipeline::doAtmospherics()
             gGL.getTexUnit(diff_map)->bind(&src);
             gGL.getTexUnit(depth_map)->bind(&depth_src, true);
 
-            gGL.setColorMask(false, false);
+            LLGLColorMask color_mask(false, false);
             gPipeline.mScreenTriangleVB->setBuffer();
             gPipeline.mScreenTriangleVB->drawArrays(LLRender::TRIANGLES, 0, 3);
 
@@ -9947,7 +9943,7 @@ void LLPipeline::doAtmospherics()
 
         LLGLEnable blend(GL_BLEND);
         LLGLBlendFunc blend_func(LLRender::BF_ONE, LLRender::BF_SOURCE_ALPHA, LLRender::BF_ZERO, LLRender::BF_SOURCE_ALPHA);
-        gGL.setColorMask(true, true);
+        LLGLColorMask color_mask(true, true);
 
         // apply haze
         LLGLSLShader& haze_shader = gHazeProgram;
@@ -9999,7 +9995,7 @@ void LLPipeline::doWaterHaze()
             gGL.getTexUnit(diff_map)->bind(&src);
             gGL.getTexUnit(depth_map)->bind(&depth_src, true);
 
-            gGL.setColorMask(false, false);
+            LLGLColorMask color_mask(false, false);
             gPipeline.mScreenTriangleVB->setBuffer();
             gPipeline.mScreenTriangleVB->drawArrays(LLRender::TRIANGLES, 0, 3);
 
@@ -10010,7 +10006,7 @@ void LLPipeline::doWaterHaze()
         LLGLEnable blend(GL_BLEND);
         LLGLBlendFunc blend_func(LLRender::BF_ONE, LLRender::BF_SOURCE_ALPHA, LLRender::BF_ZERO, LLRender::BF_SOURCE_ALPHA);
 
-        gGL.setColorMask(true, true);
+        LLGLColorMask color_mask(true, true);
 
         // apply haze
         LLGLSLShader& haze_shader = gHazeWaterProgram;
@@ -10575,20 +10571,17 @@ void LLPipeline::renderShadow(const glm::mat4& view, const glm::mat4& proj, LLCa
 
 
     LLVertexBuffer::unbind();
+
+    // if not using VSM, disable color writes
+    bool write_color = RenderShadowDetail > 2;
+    LLGLColorMask color_mask(write_color, write_color);
+
     for (int j = 0; j < 2; ++j) // 0 -- static, 1 -- rigged
     {
         bool rigged = j == 1;
         gDeferredShadowProgram.bind(rigged);
 
         gGL.diffuseColor4f(1, 1, 1, 1);
-
-        S32 shadow_detail = RenderShadowDetail;
-
-        // if not using VSM, disable color writes
-        if (shadow_detail <= 2)
-        {
-            gGL.setColorMask(false, false);
-        }
 
         LL_PROFILE_ZONE_NAMED_CATEGORY_PIPELINE("shadow simple"); //LL_RECORD_BLOCK_TIME(FTM_SHADOW_SIMPLE);
         LL_PROFILE_GPU_ZONE("shadow simple");
@@ -10700,8 +10693,6 @@ void LLPipeline::renderShadow(const glm::mat4& view, const glm::mat4& proj, LLCa
     gDeferredShadowCubeProgram.bind();
     gGLLastMatrix = NULL;
     gGL.loadMatrix(gGLModelView);
-
-    gGL.setColorMask(true, true);
 
     gGL.matrixMode(LLRender::MM_PROJECTION);
     gGL.popMatrix();

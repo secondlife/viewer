@@ -3604,11 +3604,10 @@ bool LLModelPreview::render()
                     gGL.diffuseColor4fv(PREVIEW_EDGE_COL.mV);
                     if (show_edges)
                     {
-                        gGL.setLineWidth(PREVIEW_EDGE_WIDTH);
+                        LLGLLineWidth line_width(PREVIEW_EDGE_WIDTH);
                         glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
                         buffer->drawRange(LLRender::TRIANGLES, 0, buffer->getNumVerts() - 1, buffer->getNumIndices(), 0);
                         glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
-                        gGL.setLineWidth(1.f);
                     }
                     buffer->unmapBuffer();
                 }
@@ -3621,14 +3620,7 @@ bool LLModelPreview::render()
 
                 for (U32 pass = 0; pass < 2; pass++)
                 {
-                    if (pass == 0)
-                    { //depth only pass
-                        gGL.setColorMask(false, false);
-                    }
-                    else
-                    {
-                        gGL.setColorMask(true, true);
-                    }
+                    LLGLColorMask color_mask(pass >= 1, pass >= 1);
 
                     //enable alpha blending on second pass but not first pass
                     LLGLState blend(GL_BLEND, pass);
@@ -3731,12 +3723,11 @@ bool LLModelPreview::render()
                                     buffer->drawRange(LLRender::TRIANGLES, 0, buffer->getNumVerts() - 1, buffer->getNumIndices(), 0);
 
                                     gGL.diffuseColor4fv(PREVIEW_PSYH_EDGE_COL.mV);
-                                    gGL.setLineWidth(PREVIEW_PSYH_EDGE_WIDTH);
+                                    LLGLLineWidth line_width(PREVIEW_PSYH_EDGE_WIDTH);
                                     glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
                                     buffer->drawRange(LLRender::TRIANGLES, 0, buffer->getNumVerts() - 1, buffer->getNumIndices(), 0);
 
                                     glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
-                                    gGL.setLineWidth(1.f);
 
                                     buffer->unmapBuffer();
                                 }
@@ -3748,7 +3739,7 @@ bool LLModelPreview::render()
                     // only do this if mDegenerate was set in the preceding mesh checks [Check this if the ordering ever breaks]
                     if (mHasDegenerate)
                     {
-                        gGL.setLineWidth(PREVIEW_DEG_EDGE_WIDTH);
+                        LLGLLineWidth line_width(PREVIEW_DEG_EDGE_WIDTH);
                         glPointSize(PREVIEW_DEG_POINT_SIZE);
                         gPipeline.enableLightsFullbright();
                         //show degenerate triangles
@@ -3818,7 +3809,6 @@ bool LLModelPreview::render()
 
                             gGL.popMatrix();
                         }
-                        gGL.setLineWidth(1.f);
                         glPointSize(1.f);
                         gPipeline.enableLightsPreview();
                         gGL.setSceneBlendType(LLRender::BT_ALPHA);
@@ -3940,11 +3930,10 @@ bool LLModelPreview::render()
                             {
                                 gGL.getTexUnit(0)->unbind(LLTexUnit::TT_TEXTURE);
                                 gGL.diffuseColor4fv(PREVIEW_EDGE_COL.mV);
-                                gGL.setLineWidth(PREVIEW_EDGE_WIDTH);
+                                LLGLLineWidth line_width(PREVIEW_EDGE_WIDTH);
                                 glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
                                 buffer->draw(LLRender::TRIANGLES, buffer->getNumIndices(), 0);
                                 glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
-                                gGL.setLineWidth(1.f);
                             }
                         }
                     }

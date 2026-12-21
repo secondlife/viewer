@@ -85,6 +85,19 @@ private:
 
 //----------------------------------------------------------------------------
 
+class LLGLLineWidth
+{
+public:
+    LLGLLineWidth(F32 width);
+
+    ~LLGLLineWidth();
+
+private:
+    F32 mPrevLineWidth;
+};
+
+//----------------------------------------------------------------------------
+
 class LLGLSDefault
 {
 protected:

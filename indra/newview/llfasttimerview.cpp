@@ -1054,11 +1054,15 @@ void LLFastTimerView::drawLineGraph()
     {
         BlockTimerStatHandle* idp = (*it);
 
+        F32 timer_line_width = 1.f;
+
         //fatten highlighted timer
         if (mHoverID == idp)
         {
-            gGL.setLineWidth(3);
+            timer_line_width = 3.f;
         }
+
+        LLGLLineWidth line_width(timer_line_width);
 
         llassert(idp->getIndex() < sTimerColors.size());
         const F32 * col = sTimerColors[idp->getIndex()].mV;// ft_display_table[idx].color->mV;
@@ -1114,11 +1118,6 @@ void LLFastTimerView::drawLineGraph()
             gGL.vertex2f(x,(GLfloat)mGraphRect.mBottom);
         }
         gGL.end();
-
-        if (mHoverID == idp)
-        {
-            gGL.setLineWidth(1.f);
-        }
 
         if (idp->getTreeNode().mCollapsed)
         {

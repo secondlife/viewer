@@ -138,7 +138,7 @@ void LLTexLayerSetBuffer::postRenderTexLayerSet(bool success)
 bool LLTexLayerSetBuffer::renderTexLayerSet(LLRenderTarget* bound_target)
 {
     // Default color mask for tex layer render
-    gGL.setColorMask(true, true);
+    LLGLColorMask color_mask(true, true);
 
     bool success = true;
 
@@ -160,7 +160,6 @@ bool LLTexLayerSetBuffer::renderTexLayerSet(LLRenderTarget* bound_target)
     LLVertexBuffer::unbind();
 
     // reset GL state
-    gGL.setColorMask(true, true);
     gGL.setSceneBlendType(LLRender::BT_ALPHA);
 
     return success;
@@ -372,7 +371,6 @@ bool LLTexLayerSet::render( S32 x, S32 y, S32 width, S32 height, LLRenderTarget*
 
     LLGLSUIDefault gls_ui;
     LLGLDepthTest gls_depth(GL_FALSE, GL_FALSE);
-    gGL.setColorMask(true, true);
 
     // clear buffer area to ensure we don't pick up UI elements
     {
