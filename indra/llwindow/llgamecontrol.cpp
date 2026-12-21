@@ -3173,24 +3173,32 @@ void LLGameControllerManager::setExternalInput(U32 action_flags, U32 buttons, bo
     // button the user has mapped to that keyboard action.  Labels bound to a
     // one-shot AvatarMiscAction (avatarMiscButtonBridge()) have no persistent
     // flag to test and are absent from avatarButtonBridge(), so they're
-    // skipped automatically here.
+    // skipped automatically here.  Nothing is mirrored while the active mode is
+    // disabled in the preferences, so keyboard movement can't show up as button
+    // input (e.g. D-pad) for a mode the user turned off.
     rebuildActionLookup();
-    const auto& button_bridge = avatarButtonBridge();
-    for (U8 btn = 0; btn < LLGameControl::NUM_BUTTONS; ++btn)
+    const std::string& mode_name = modeToString(g_agentControlMode);
+    // modeToString() is empty for CONTROL_MODE_NONE, which has no settings entry
+    // (isModeEnabled() would create one) and no button labels either.
+    if (!mode_name.empty() && LLGameControl::isModeEnabled(mode_name))
     {
-        const std::string& label = mButtonActionLabels[btn];
-        if (label.empty())
+        const auto& button_bridge = avatarButtonBridge();
+        for (U8 btn = 0; btn < LLGameControl::NUM_BUTTONS; ++btn)
         {
-            continue;
-        }
-        auto it = button_bridge.find(label);
-        if (it == button_bridge.end())
-        {
-            continue;
-        }
-        if (action_flags & it->second)
-        {
-            mExternalServerState.mButtons |= (0x01U << btn);
+            const std::string& label = mButtonActionLabels[btn];
+            if (label.empty())
+            {
+                continue;
+            }
+            auto it = button_bridge.find(label);
+            if (it == button_bridge.end())
+            {
+                continue;
+            }
+            if (action_flags & it->second)
+            {
+                mExternalServerState.mButtons |= (0x01U << btn);
+            }
         }
     }
 
