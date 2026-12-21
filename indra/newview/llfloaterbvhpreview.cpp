@@ -261,7 +261,7 @@ bool LLFloaterBvhPreview::postBuild()
                 {
                     LL_WARNS() << "NOTE: No translation table found." << LL_ENDL;
                 }
-                else
+                else if (load_status != E_ST_OK)
                 {
                     LL_WARNS() << "ERROR: [line: " << line_number << "] " << status << LL_ENDL;
                 }
