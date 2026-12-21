@@ -558,6 +558,25 @@ bool LLInventoryModelBackgroundFetch::applyDeferredCache(const LLUUID& cat_id)
         return false;
     }
 
+    // A folder holding a different number of things than it held when it was
+    // saved is incomplete in the cache: confirming it as cached would hide the
+    // missing contents for good. Leave the version unknown so it gets fetched.
+    // Caches written before the count was saved have no count to check.
+    const S32 saved_count = cached_cat_it->second->getDescendentCount();
+    if (saved_count != LLViewerInventoryCategory::DESCENDENT_COUNT_UNKNOWN
+        && saved_count != cat->getViewerDescendentCount())
+    {
+        LL_INFOS(LOG_INV) << "applyDeferredCache: category " << cat_id
+            << " ('" << cat->getName() << "')"
+            << " holds " << cat->getViewerDescendentCount()
+            << " of the " << saved_count << " descendents it was cached with,"
+            << " not confirming version - will be re-fetched." << LL_ENDL;
+
+        gInventory.updateCategory(new_cat);
+        cache_result->mNumItemsLoaded += added_items;
+        return false;
+    }
+
     new_cat->setVersion(cached_version);
     new_cat->setDescendentCount(cat->getViewerDescendentCount());
 
