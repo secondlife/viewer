@@ -940,7 +940,7 @@ private:
 
 protected:
     // True if a packet with this id is older than the latest one handled for this object
-    bool isOutOfOrderPacket(TPACKETID packet_id, U32 generation) const;
+    bool isOutOfOrderPacket(TPACKETID packet_id);
 
     typedef std::map<char *, LLNameValue *> name_value_map_t;
     name_value_map_t mNameValuePairs;   // Any name-value pairs stored by script
@@ -949,8 +949,7 @@ protected:
 
     F64Seconds      mLastInterpUpdateSecs;          // Last update for purposes of interpolation
     F64Seconds      mLastMessageUpdateSecs;         // Last update from a message from the simulator
-    TPACKETID       mLatestRecvPacketID;
-    U32             mLatestRecvCircuitGeneration;
+    TPACKETID       mLatestRecvPacketID;            // Latest time stamp on message from simulator
     F64SecondsImplicit mRegionCrossExpire;      // frame time we detected region crossing in + wait time
 
     // Render-only position offset used to hide corrections of fast moving objects (see

@@ -36,7 +36,6 @@
 #include <netinet/in.h>
 #include <arpa/inet.h>
 #endif
-#include <chrono>
 #include <iomanip>
 #include <iterator>
 #include <sstream>
@@ -157,24 +156,11 @@ static bool isTemplateMessageReader(const LLMessageReader* reader)
     return dynamic_cast<const LLTemplateMessageReader*>(reader) != nullptr;
 }
 
-static F64 receiveClockSeconds()
-{
-    return std::chrono::duration<F64>(std::chrono::steady_clock::now().time_since_epoch()).count();
-}
-
-F32 LLMessageSystem::getCurrentRecvQueueAgeSeconds() const
-{
-    if (sCurrentRecvTimeSecs <= 0.0) return 0.f;
-    const F64 age = receiveClockSeconds() - sCurrentRecvTimeSecs;
-    return age > 0.0 ? (F32)age : 0.f;
-}
-
 thread_local LLHost LLMessageSystem::sLastSender;
 thread_local LLHost LLMessageSystem::sLastReceivingIF;
 thread_local S32 LLMessageSystem::sIncomingCompressedSize = 0;
 thread_local TPACKETID LLMessageSystem::sCurrentRecvPacketID = 0;
 thread_local F64 LLMessageSystem::sCurrentRecvTimeSecs = 0.0;
-thread_local U32 LLMessageSystem::sCurrentRecvCircuitGeneration = 0;
 thread_local S32 LLMessageSystem::sTrueReceiveSize = 0;
 thread_local U8 LLMessageSystem::sTrueReceiveBuffer[MAX_BUFFER_SIZE];
 thread_local LLMessageReader* LLMessageReaderPointer::sUdpThreadPtr = nullptr;
@@ -431,7 +417,6 @@ void LLMessageSystem::clearReceiveState()
 {
     sCurrentRecvPacketID = 0;
     sCurrentRecvTimeSecs = 0.0;
-    sCurrentRecvCircuitGeneration = 0;
     sIncomingCompressedSize = 0;
     sLastSender.invalidate();
     sLastReceivingIF.invalidate();
@@ -530,11 +515,6 @@ std::unique_ptr<LLDecodedMessage> LLMessageSystem::decodeDataOwned()
     sCurrentRecvTimeSecs = 0.0;     // set by dispatchDecoded() for queued messages
     LLHost host = pkt.getHost();
     LLCircuitData* cdp = findCircuit(host, true);
-    const U32 generation = cdp ? cdp->getGeneration() : 0;
-    if (pkt.getCircuitGeneration() && pkt.getCircuitGeneration() != generation)
-    {
-        return nullptr; // the circuit changed while this packet was buffered
-    }
 
     // ACK tails apply to outbound reliable packets independently of whether
     // the packet payload is valid, trusted, on-circuit, or a duplicate.
@@ -618,8 +598,7 @@ std::unique_ptr<LLDecodedMessage> LLMessageSystem::decodeDataOwned()
     decoded->mTrusted = trusted;
     decoded->mCompressedSize = compressed_size;
     decoded->mReceiveSize = mTemplateMessageReader->getCurrentReceiveSize();
-    decoded->mReceiveTimeSecs = receiveClockSeconds();
-    decoded->mCircuitGeneration = generation;
+    decoded->mReceiveTimeSecs = (F64)totalTime() * 1.0e-6;
 
     mPacketsIn++;
     mBytesIn += pkt.getSize();
@@ -1371,8 +1350,6 @@ S32 LLMessageSystem::processBufferPacket(LLPacketBuffer& pkt)
     {
         const char* data = pkt.getData();
         LLCircuitData* cdp = mCircuitInfo.findCircuit(pkt.getHost());
-        // Keep the circuit identity from socket read through both receive queues.
-        pkt.setCircuitGeneration(cdp ? cdp->getGeneration() : 0);
         U32 packet_id;
         memcpy(&packet_id, &data[1], sizeof(packet_id));
         TPACKETID recv_packet_id = ntohl(packet_id);
@@ -3656,19 +3633,12 @@ void LLMessageSystem::dispatchDecoded(LLDecodedMessage& msg)
 {
     LL_PROFILE_ZONE_SCOPED_CATEGORY_NETWORK;
     // For main thread dispatch
-    LLCircuitData* cdp = mCircuitInfo.findCircuit(msg.mSender);
-    if (msg.mCircuitGeneration && (!cdp || cdp->getGeneration() != msg.mCircuitGeneration))
-    {
-        return; // the circuit changed while this decoded message was queued
-    }
-
     sLastSender = msg.mSender;
     sLastReceivingIF = msg.mReceivingInterface;
     sCurrentRecvPacketID = msg.mPacketID;
     sCurrentRecvTimeSecs = msg.mReceiveTimeSecs;
-    sCurrentRecvCircuitGeneration = msg.mCircuitGeneration;
     sIncomingCompressedSize = msg.mCompressedSize;
-    const bool had_circuit = cdp != nullptr;
+    const bool had_circuit = mCircuitInfo.findCircuit(msg.mSender) != nullptr;
     if (had_circuit)
     {
         ackDecoded(msg);
@@ -3714,7 +3684,6 @@ bool LLMessageSystem::tryDispatchDecodedOnThread(LLDecodedMessage& msg)
     sLastReceivingIF = msg.mReceivingInterface;
     sCurrentRecvPacketID = msg.mPacketID;
     sCurrentRecvTimeSecs = 0.0;     // handled right away on this thread: no queue wait
-    sCurrentRecvCircuitGeneration = msg.mCircuitGeneration;
     sIncomingCompressedSize = msg.mCompressedSize;
     return dispatch_decoded_impl<LockMessageReaderFast>(this, msg, mThrdDispatchMessageReader, mMessageReader, true);
 }

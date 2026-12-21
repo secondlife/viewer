@@ -62,8 +62,6 @@ public:
     // the high/low priority inbound queue).
     bool    getPacketIDChecked() const          { return mPacketIDChecked; }
     void    setPacketIDChecked(bool checked)    { mPacketIDChecked = checked; }
-    U32     getCircuitGeneration() const       { return mCircuitGeneration; }
-    void    setCircuitGeneration(U32 generation) { mCircuitGeneration = generation; }
 
 protected:
     char    mData[NET_BUFFER_SIZE]; // packet data       /* Flawfinder : ignore */
@@ -71,7 +69,6 @@ protected:
     LLHost  mHost;                  // source/dest IP and port
     LLHost  mReceivingIF;           // source/dest IP and port
     bool    mPacketIDChecked = false;
-    U32     mCircuitGeneration = 0;
 };
 
 #endif

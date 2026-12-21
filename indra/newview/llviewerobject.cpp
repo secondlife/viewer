@@ -160,6 +160,12 @@ const F32 VISUAL_SNAP_MAX = 10.f;                   // ...nor above this (m)
 // unit quaternion |w| = cos(angle / 2), so no acosf() is needed: cos(0.5 / 2) = 0.9689.
 const F32 VISUAL_ROT_SNAP_MIN_W = 0.9689f;
 
+// Packet ids restart when the simulator circuit is revived (e.g. after reconnecting to the same
+// region), so the latest id seen for an object is forgotten after this long without an update.
+// A real out-of-order packet is only slightly older than the latest one and arrives within
+// milliseconds of it, while the object is still being updated.
+const F64 PACKET_ID_RESET_SECS = 0.5;
+
 // True if a render-only rotation offset is meaningfully different from identity (> ~0.16 degrees).
 static inline bool has_visual_rotation(const LLQuaternion& q)
 {
@@ -308,7 +314,6 @@ LLViewerObject::LLViewerObject(const LLUUID &id, const LLPCode pcode, LLViewerRe
     mLastInterpUpdateSecs(0.f),
     mLastMessageUpdateSecs(0.f),
     mLatestRecvPacketID(0),
-    mLatestRecvCircuitGeneration(0),
     mRegionCrossExpire(0),
     mData(NULL),
     mAudioSourcep(NULL),
@@ -1283,7 +1288,7 @@ U32 LLViewerObject::processUpdateMessage(LLMessageSystem *mesgsys,
         if (update_type == OUT_TERSE_IMPROVED && regionp && regionp == mRegionp)
         {
             const TPACKETID terse_packet_id = mesgsys->getCurrentRecvPacketID();
-            if (isOutOfOrderPacket(terse_packet_id, mesgsys->getCurrentRecvCircuitGeneration()))
+            if (isOutOfOrderPacket(terse_packet_id))
             {
                 LL_VEHICLE_LOG() << getID() << " dropped out-of-order terse update, packet "
                     << terse_packet_id << " < latest " << mLatestRecvPacketID << LL_ENDL;
@@ -2365,18 +2370,13 @@ U32 LLViewerObject::processUpdateMessage(LLMessageSystem *mesgsys,
     // doing all the parenting, etc above?
     if(mesgsys != NULL)
     {
-        const TPACKETID packet_id = mesgsys->getCurrentRecvPacketID();
-        const U32 generation = mesgsys->getCurrentRecvCircuitGeneration();
-        if (isOutOfOrderPacket(packet_id, generation))
-        {
-            // Skip application of this message, it's old.
-            return retval;
-        }
-        if (generation)
-        {
-            mLatestRecvPacketID = packet_id;
-            mLatestRecvCircuitGeneration = generation;
-        }
+    U32 packet_id = mesgsys->getCurrentRecvPacketID();
+    if (isOutOfOrderPacket(packet_id))
+    {
+        //skip application of this message, it's old
+        return retval;
+    }
+    mLatestRecvPacketID = packet_id;
     }
 
     // Set the change flags for scale
@@ -2543,15 +2543,17 @@ U32 LLViewerObject::processUpdateMessage(LLMessageSystem *mesgsys,
         mStatic = false;
     }
 
-    if ((!smoothable_type || mStatic) && (!mVisualOffset.isExactlyZero() || !mVisualRotOffset.isIdentity()))
+    if (mStatic && (!mVisualOffset.isExactlyZero() || !mVisualRotOffset.isIdentity()))
     {
-        // Full updates bypass render corrections. Stopped objects also need to clear them
-        // here because they leave the active list and idleUpdate() cannot fade them out.
+        // LLVOVolume::isActive() is !mStatic: a stopped object leaves the active list and
+        // idleUpdate() no longer runs to fade the render-only offsets out, so they would stay
+        // forever. Drop them now and let the drawable ease to the true position with damped
+        // motion (forced: mStatic only means "almost" still, while updateDrawable() damps on
+        // its own only when the velocity is exactly zero).
         mVisualOffset.clear();
         mVisualRotOffset = LLQuaternion();
         setChanged(MOVED | SILHOUETTE);
-        // Keep the drawable damping used when an object stops.
-        updateDrawable(mStatic);
+        updateDrawable(true);
     }
 
 // BUG: This code leads to problems during group rotate and any scale operation.
@@ -2771,6 +2773,7 @@ void LLViewerObject::interpolateLinearMotion(const F64SecondsImplicit& frame_tim
                          (time_since_last_packet > sPhaseOutUpdateInterpolationTime))
                     {
                         // Start to reduce motion interpolation since we haven't seen a server update in a while
+                        F64Seconds time_since_last_interpolation = frame_time - mLastInterpUpdateSecs;
                         F64 phase_out = 1.0;
                         if (time_since_last_update > sMaxUpdateInterpolationTime)
                         {   // Past the time limit, so stop the object
@@ -2781,10 +2784,17 @@ void LLViewerObject::interpolateLinearMotion(const F64SecondsImplicit& frame_tim
                             // about stopping rotation for llTargetOmega objects and not having it restart
                             // setAngularVelocity(LLVector3::zero);
                         }
+                        else if (mLastInterpUpdateSecs - mLastMessageUpdateSecs > sPhaseOutUpdateInterpolationTime)
+                        {   // Last update was already phased out a bit
+                            phase_out = (sMaxUpdateInterpolationTime - time_since_last_update) /
+                                        (sMaxUpdateInterpolationTime - time_since_last_interpolation);
+                            //LL_INFOS() << "Continuing motion phase out of " << (F32) phase_out << LL_ENDL;
+                        }
                         else
-                        {   // Use the same taper interval on every frame.
+                        {   // Phase out from full value
                             phase_out = (sMaxUpdateInterpolationTime - time_since_last_update) /
                                         (sMaxUpdateInterpolationTime - sPhaseOutUpdateInterpolationTime);
+                            //LL_INFOS() << "Starting motion phase out of " << (F32) phase_out << LL_ENDL;
                         }
                         phase_out = llclamp(phase_out, 0.0, 1.0);
 
@@ -7363,10 +7373,18 @@ void LLViewerObject::setIncludeInSearch(bool include_in_search)
     setFlags(FLAGS_INCLUDE_IN_SEARCH, include_in_search);
 }
 
-bool LLViewerObject::isOutOfOrderPacket(TPACKETID packet_id, U32 generation) const
+bool LLViewerObject::isOutOfOrderPacket(TPACKETID packet_id)
 {
-    return generation && generation == mLatestRecvCircuitGeneration &&
-        packet_id < mLatestRecvPacketID && mLatestRecvPacketID - packet_id < 65536;
+    // The latest id belongs to the circuit sequence of that time: after a silence it is forgotten
+    // (this call updates it), so a restarted sequence is not rejected until it catches up.
+    const F64 secs_since_update = (F64)LLFrameTimer::getElapsedSeconds() - mLastMessageUpdateSecs.value();
+    if (secs_since_update > PACKET_ID_RESET_SECS)
+    {
+        mLatestRecvPacketID = 0;
+    }
+
+    return packet_id < mLatestRecvPacketID &&
+        mLatestRecvPacketID - packet_id < 65536;
 }
 
 void LLViewerObject::setRegion(LLViewerRegion *regionp)
@@ -7385,10 +7403,9 @@ void LLViewerObject::setRegion(LLViewerRegion *regionp)
         {
             regionp->addToCreatedList(getLocalID());
         }
-        mLatestRecvPacketID = 0;
-        mLatestRecvCircuitGeneration = 0;
     }
 
+    mLatestRecvPacketID = 0;
     mRegionp = regionp;
 
     for (child_list_t::iterator i = mChildList.begin(); i != mChildList.end(); ++i)

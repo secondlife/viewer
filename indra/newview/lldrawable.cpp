@@ -1007,7 +1007,7 @@ void LLDrawable::shiftPos(const LLVector4a &shift_vector)
     }
     else
     {
-        mXform.setPosition(mVObjp->getPositionAgent() + mVObjp->getVisualOffset());
+        mXform.setPosition(mVObjp->getPositionAgent());
     }
 
     mXform.updateMatrix();

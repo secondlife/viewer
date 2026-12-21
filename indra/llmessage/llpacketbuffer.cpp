@@ -67,8 +67,7 @@ LLPacketBuffer::LLPacketBuffer(const LLPacketBuffer& other)
     : mSize(other.mSize),
     mHost(other.mHost),
     mReceivingIF(other.mReceivingIF),
-    mPacketIDChecked(other.mPacketIDChecked),
-    mCircuitGeneration(other.mCircuitGeneration)
+    mPacketIDChecked(other.mPacketIDChecked)
 {
     if (mSize > 0)
     {
@@ -84,7 +83,6 @@ LLPacketBuffer& LLPacketBuffer::operator=(const LLPacketBuffer& other)
         mHost = other.mHost;
         mReceivingIF = other.mReceivingIF;
         mPacketIDChecked = other.mPacketIDChecked;
-        mCircuitGeneration = other.mCircuitGeneration;
         if (mSize > 0)
         {
             memcpy(mData, other.mData, mSize);
@@ -97,8 +95,7 @@ LLPacketBuffer::LLPacketBuffer(LLPacketBuffer&& other) noexcept
     : mSize(other.mSize),
     mHost(other.mHost),
     mReceivingIF(other.mReceivingIF),
-    mPacketIDChecked(other.mPacketIDChecked),
-    mCircuitGeneration(other.mCircuitGeneration)
+    mPacketIDChecked(other.mPacketIDChecked)
 {
     if (mSize > 0)
     {
@@ -120,7 +117,6 @@ LLPacketBuffer& LLPacketBuffer::operator=(LLPacketBuffer&& other) noexcept
         mHost = other.mHost;
         mReceivingIF = other.mReceivingIF;
         mPacketIDChecked = other.mPacketIDChecked;
-        mCircuitGeneration = other.mCircuitGeneration;
         if (mSize > 0)
         {
             memcpy(mData, other.mData, mSize);
