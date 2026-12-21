@@ -575,7 +575,9 @@ set(viewer_SOURCE_FILES
     llscenemonitor.cpp
     llsceneview.cpp
     llscreenchannel.cpp
+    llscriptautocomplete.cpp
     llscripteditor.cpp
+    llscripteditorcompletion.cpp
     llscripteditorws.cpp
     llscriptfloater.cpp
     llscrollingpanelparam.cpp
@@ -1257,6 +1259,7 @@ set(viewer_HEADER_FILES
     llscenemonitor.h
     llsceneview.h
     llscreenchannel.h
+    llscriptautocomplete.h
     llscripteditor.h
     llscripteditorws.h
     llscriptfloater.h
