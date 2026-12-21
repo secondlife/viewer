@@ -5277,6 +5277,33 @@ bool LLViewerWindow::thumbnailSnapshot(LLImageRaw *raw, S32 preview_width, S32 p
     return rawSnapshot(raw, preview_width, preview_height, false, false, show_ui, show_hud, do_rebuild, no_post, gSavedSettings.getBOOL("RenderBalanceInSnapshot"), type);
 }
 
+// Scales an image to a new size, using nearest neighbor. Unlike LLImageRaw::scale(), it doesn't
+// modify the individual components of a pixel.
+static bool scale_nearest(LLImageRaw* raw, S32 new_width, S32 new_height)
+{
+    const S32 old_width = raw->getWidth();
+    const S32 old_height = raw->getHeight();
+    const S32 components = raw->getComponents();
+    std::vector<U8> old_data(raw->getData(), raw->getData() + old_width * old_height * components);
+
+    U8* new_data = raw->allocateDataSize(new_width, new_height, components);
+    if (!new_data)
+    {
+        return false;
+    }
+
+    for (S32 y = 0; y < new_height; ++y)
+    {
+        const S32 old_y = (2 * y + 1) * old_height / (2 * new_height);
+        for (S32 x = 0; x < new_width; ++x)
+        {
+            const S32 old_x = (2 * x + 1) * old_width / (2 * new_width);
+            memcpy(new_data + (y * new_width + x) * components, &old_data[(old_y * old_width + old_x) * components], components);
+        }
+    }
+    return true;
+}
+
 // Saves the image from the screen to a raw image
 // Since the required size might be bigger than the available screen, this method rerenders the scene in parts (called subimages) and copy
 // the results over to the final raw image.
@@ -5618,7 +5645,17 @@ bool LLViewerWindow::rawSnapshot(LLImageRaw *raw, S32 image_width, S32 image_hei
     // Resize image
     if(llabs(image_width - image_buffer_x) > 4 || llabs(image_height - image_buffer_y) > 4)
     {
-        ret = raw->scale( image_width, image_height );
+        if (type == LLSnapshotModel::SNAPSHOT_TYPE_DEPTH24)
+        {
+            // LLImageRaw::scale() uses bilinear filtering. That would corrupt a DEPTH24 image,
+            // because its red, green and blue are the parts of one number, and they can't be
+            // blended. So we use nearest neighbor instead.
+            ret = scale_nearest(raw, image_width, image_height);
+        }
+        else
+        {
+            ret = raw->scale( image_width, image_height );
+        }
     }
     else if(image_width != image_buffer_x || image_height != image_buffer_y)
     {
