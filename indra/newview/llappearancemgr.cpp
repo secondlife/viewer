@@ -2577,7 +2577,7 @@ void LLAppearanceMgr::updateAppearanceFromCOF(bool enforce_item_restrictions,
     LLUUID current_outfit_id = getCOF();
 
     // Find all the wearables that are in the COF's subtree.
-    LL_DEBUGS() << "LLAppearanceMgr::updateFromCOF()" << LL_ENDL;
+    LL_DEBUGS() << "LLAppearanceMgr::updateAppearanceFromCOF()" << LL_ENDL;
     LLInventoryModel::item_array_t wear_items;
     LLInventoryModel::item_array_t obj_items;
     LLInventoryModel::item_array_t gest_items;

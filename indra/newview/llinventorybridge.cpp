@@ -3359,7 +3359,7 @@ void LLRightClickInventoryFetchDescendentsObserver::execute(bool clear_observer)
     // Bail out immediately if no descendents
     if (mComplete.empty())
     {
-        LL_WARNS() << "LLRightClickInventoryFetchDescendentsObserver::done with empty mCompleteFolders" << LL_ENDL;
+        LL_WARNS() << "LLRightClickInventoryFetchDescendentsObserver::execute with empty mCompleteFolders" << LL_ENDL;
         if (clear_observer)
         {
             gInventory.removeObserver(this);

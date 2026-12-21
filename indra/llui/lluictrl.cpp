@@ -353,7 +353,7 @@ bool LLUICtrl::handleMouseDown(S32 x, S32 y, MASK mask)
     {
         (*mMouseDownSignal)(this,x,y,mask);
     }
-    LL_DEBUGS() << "LLUICtrl::handleMousedown - handled is returning as: " << handled << "    " << LL_ENDL;
+    LL_DEBUGS() << "LLUICtrl::handleMouseDown - handled is returning as: " << handled << "    " << LL_ENDL;
 
     if (handled) {
         LLViewerEventRecorder::instance().updateMouseEventInfo(x,y,-56,-56,getPathname());

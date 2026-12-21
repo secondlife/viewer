@@ -118,7 +118,7 @@ LLLFSThread::handle_t LLLFSThread::write(const std::string& filename,
     bool res = addRequest(req);
     if (!res)
     {
-        LL_ERRS() << "LLLFSThread::read called after LLLFSThread::cleanupClass()" << LL_ENDL;
+        LL_ERRS() << "LLLFSThread::write called after LLLFSThread::cleanupClass()" << LL_ENDL;
     }
 
     return handle;
