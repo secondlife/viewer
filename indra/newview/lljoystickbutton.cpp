@@ -124,7 +124,7 @@ void LLJoystick::updateSlop()
         break;
 
     default:
-        LL_ERRS() << "LLJoystick::LLJoystick() - bad switch case" << LL_ENDL;
+        LL_ERRS() << "LLJoystick::updateSlop() - bad switch case" << LL_ENDL;
         break;
     }
 
