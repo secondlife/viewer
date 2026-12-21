@@ -2495,7 +2495,7 @@ void LLPanelEstateInfo::refreshFromEstate()
 
 bool LLPanelEstateInfo::sendUpdate()
 {
-    LL_INFOS() << "LLPanelEsateInfo::sendUpdate()" << LL_ENDL;
+    LL_INFOS() << "LLPanelEstateInfo::sendUpdate()" << LL_ENDL;
 
     LLNotification::Params params("ChangeLindenEstate");
     params.functor.function(boost::bind(&LLPanelEstateInfo::callbackChangeLindenEstate, this, _1, _2));
