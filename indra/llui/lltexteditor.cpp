@@ -527,7 +527,7 @@ void LLTextEditor::getSegmentsInRange(LLTextEditor::segment_vec_t& segments_out,
 
 void LLTextEditor::setShowEmojiHelper(bool show)
 {
-    if (!mShowEmojiHelper)
+    if (!show)
     {
         LLEmojiHelper::instance().hideHelper(this);
     }
