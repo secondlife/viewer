@@ -106,9 +106,7 @@ namespace
     // Splits a script into identifier and punctuation tokens, skipping comments, strings and numbers.
     // Scanning stops at end_pos. Returns true if end_pos lies inside a comment or a string.
     // The identifier that contains skip_pos is added with empty text, so it is not offered as a declaration.
-    // in_comment is set when end_pos lies inside a comment (as opposed to a string).
-    bool tokenizeScript(const LLWString& text, S32 end_pos, bool luau, std::vector<CompletionToken>* tokens, S32 skip_pos,
-                        bool* in_comment = nullptr)
+    bool tokenizeScript(const LLWString& text, S32 end_pos, bool luau, std::vector<CompletionToken>* tokens, S32 skip_pos)
     {
         const S32 size = (S32)text.size();
         const S32 len = llclamp(end_pos, 0, size);
@@ -126,7 +124,7 @@ namespace
                 }
                 if (i >= len)
                 {
-                    if (in_comment) { *in_comment = true; } return true;
+                    return true;
                 }
                 continue;
             }
@@ -140,7 +138,7 @@ namespace
                 }
                 if (j + 1 >= size || j + 2 > len)
                 {
-                    if (in_comment) { *in_comment = true; } return true;
+                    return true;
                 }
                 i = j + 2;
                 continue;
@@ -154,7 +152,7 @@ namespace
                     S32 end = findLongBracketEnd(text, i + 2, level);
                     if (end < 0 || end > len)
                     {
-                        if (in_comment) { *in_comment = true; } return true;
+                        return true;
                     }
                     i = end;
                     continue;
@@ -165,7 +163,7 @@ namespace
                 }
                 if (i >= len)
                 {
-                    if (in_comment) { *in_comment = true; } return true;
+                    return true;
                 }
                 continue;
             }
@@ -252,6 +250,22 @@ namespace
             ++i;
         }
         return false;
+    }
+
+    // LSL: "<" opens a vector or rotation when it starts an operand, as in "(<", ", <", "= <" or "return <".
+    // ponytail: heuristic, "<1, a > b, 0>" closes early; a real expression parser would handle that
+    bool isVectorOpen(const std::vector<CompletionToken>& tokens, size_t k)
+    {
+        if (k == 0)
+        {
+            return true;
+        }
+        const CompletionToken& prev = tokens[k - 1];
+        if (prev.mIdent)
+        {
+            return prev.mText == "return";
+        }
+        return prev.mText != ")" && prev.mText != "]" && prev.mText != ">" && prev.mText != "0" && prev.mText != "\"";
     }
 
     LLScriptCompletionItem makeCompletion(const std::string& name, LLScriptCompletionItem::EKind kind,
@@ -973,7 +987,13 @@ void LLScriptEditor::commitCompletion(const LLScriptCompletionItem& item)
     const LLWString& wtext = getWText();
     const S32 cursor = llclamp(mCursorPos, 0, (S32)wtext.size());
     const S32 start = getCompletionWordStart(wtext, cursor);
-    const bool next_is_paren = cursor < (S32)wtext.size() && wtext[cursor] == '(';
+    // Replace the whole name, also when the cursor is in the middle of it, and keep any existing arguments
+    S32 end = cursor;
+    while (end < (S32)wtext.size() && isCompletionIdentChar(wtext[end]))
+    {
+        ++end;
+    }
+    const bool next_is_paren = end < (S32)wtext.size() && wtext[end] == '(';
 
     LLWString insert_text = utf8str_to_wstring(item.mName);
     S32 new_cursor = start + (S32)insert_text.size();
@@ -993,7 +1013,7 @@ void LLScriptEditor::commitCompletion(const LLScriptCompletionItem& item)
 
             const bool next_is_brace = [&]()
             {
-                for (S32 i = cursor; i < (S32)wtext.size(); ++i)
+                for (S32 i = end; i < (S32)wtext.size(); ++i)
                 {
                     if (!LLStringOps::isSpace(wtext[i]))
                     {
@@ -1051,7 +1071,7 @@ void LLScriptEditor::commitCompletion(const LLScriptCompletionItem& item)
 
             // End the statement with ";" when the call stands on its own (or is assigned),
             // but not inside parentheses or a list, and not if more code follows on the line
-            add_semicolon = !mLuauLanguage && isCallStatement(wtext, start, cursor);
+            add_semicolon = !mLuauLanguage && isCallStatement(wtext, start, end);
             if (add_semicolon)
             {
                 insert_text += utf8str_to_wstring(";");
@@ -1070,10 +1090,10 @@ void LLScriptEditor::commitCompletion(const LLScriptCompletionItem& item)
         }
     }
 
-    if (cursor > start)
+    if (end > start)
     {
         // Grouped with the insert below so a single undo restores the typed text
-        remove(start, cursor - start, true);
+        remove(start, end - start, true);
     }
     insert(start, insert_text, false, LLTextSegmentPtr());
     if (select_start >= 0)
@@ -1095,17 +1115,21 @@ void LLScriptEditor::commitCompletion(const LLScriptCompletionItem& item)
 bool LLScriptEditor::findCallContext(const LLWString& text, S32 cursor, std::string& name, S32& name_start, S32& param_index) const
 {
     std::vector<CompletionToken> tokens;
-    bool in_comment = false;
-    tokenizeScript(text, cursor, mLuauLanguage, &tokens, -1, &in_comment);
-    if (in_comment)
+    if (tokenizeScript(text, cursor, mLuauLanguage, &tokens, -1))
     {
-        return false;
+        return false; // inside a comment or a string
     }
 
-    // Walk back to the innermost "(" that is still open, counting the commas before the cursor
-    S32 depth = 0;
-    S32 commas = 0;
-    for (S32 k = (S32)tokens.size() - 1; k >= 0; --k)
+    // Keep a stack of open brackets, so commas count only between the arguments of the innermost call,
+    // not inside nested calls, lists or LSL vectors such as <1, 0, 0>
+    struct Frame
+    {
+        char mKind;     // '(', '[' or '<'
+        S32  mOpen;     // token index
+        S32  mCommas;
+    };
+    std::vector<Frame> stack;
+    for (S32 k = 0; k < (S32)tokens.size(); ++k)
     {
         const CompletionToken& token = tokens[k];
         if (token.mIdent)
@@ -1113,46 +1137,68 @@ bool LLScriptEditor::findCallContext(const LLWString& text, S32 cursor, std::str
             continue;
         }
 
-        if (token.mText == ")" || token.mText == "]")
+        const std::string& t = token.mText;
+        if (t == "(" || t == "[")
         {
-            ++depth;
+            stack.push_back({ t[0], k, 0 });
         }
-        else if (token.mText == "(" || token.mText == "[")
+        else if (!mLuauLanguage && t == "<" && isVectorOpen(tokens, k))
         {
-            if (depth > 0)
+            stack.push_back({ '<', k, 0 });
+        }
+        else if (t == ">" && !stack.empty() && stack.back().mKind == '<')
+        {
+            stack.pop_back();
+        }
+        else if (t == ")" || t == "]")
+        {
+            while (!stack.empty() && stack.back().mKind == '<')
             {
-                --depth;
-                continue;
+                stack.pop_back(); // unclosed vector
             }
-            if (token.mText == "[" || k == 0 || !tokens[k - 1].mIdent || tokens[k - 1].mText.empty())
+            if (!stack.empty() && stack.back().mKind == ((t == ")") ? '(' : '['))
             {
-                return false; // list literal or plain parentheses
+                stack.pop_back();
             }
+        }
+        else if (t == ",")
+        {
+            if (!stack.empty())
+            {
+                ++stack.back().mCommas;
+            }
+        }
+        else if (t == ";" || t == "{" || t == "}")
+        {
+            stack.clear();
+        }
+    }
 
-            S32 first = k - 1;
-            name = tokens[first].mText;
-            // Luau library names such as ll.Say
-            while (mLuauLanguage && first >= 2 && !tokens[first - 1].mIdent && tokens[first - 1].mText == "."
-                   && tokens[first - 2].mIdent && !tokens[first - 2].mText.empty())
-            {
-                first -= 2;
-                name = tokens[first].mText + "." + name;
-            }
-            name_start = tokens[first].mPos;
-            param_index = commas;
-            return true;
-        }
-        else if (depth == 0)
+    // The innermost call, looking through vectors but not lists
+    for (auto it = stack.rbegin(); it != stack.rend(); ++it)
+    {
+        if (it->mKind == '<')
         {
-            if (token.mText == ",")
-            {
-                ++commas;
-            }
-            else if (token.mText == ";" || token.mText == "{" || token.mText == "}")
-            {
-                return false;
-            }
+            continue;
         }
+        const S32 k = it->mOpen;
+        if (it->mKind == '[' || k == 0 || !tokens[k - 1].mIdent || tokens[k - 1].mText.empty())
+        {
+            return false; // list literal or plain parentheses
+        }
+
+        S32 first = k - 1;
+        name = tokens[first].mText;
+        // Luau library names such as ll.Say
+        while (mLuauLanguage && first >= 2 && !tokens[first - 1].mIdent && tokens[first - 1].mText == "."
+               && tokens[first - 2].mIdent && !tokens[first - 2].mText.empty())
+        {
+            first -= 2;
+            name = tokens[first].mText + "." + name;
+        }
+        name_start = tokens[first].mPos;
+        param_index = it->mCommas;
+        return true;
     }
     return false;
 }
@@ -1266,8 +1312,9 @@ bool LLScriptEditor::getSnippetArguments(std::vector<std::pair<S32, S32>>& args,
         return false;
     }
 
-    // Split the arguments at top-level commas
+    // Split the arguments at top-level commas, not those inside nested brackets or LSL vectors
     S32 depth = 0;
+    S32 vector_depth = 0;
     S32 arg_start = open + 1;
     for (S32 i = open + 1; i < size && close < 0; ++i)
     {
@@ -1282,6 +1329,25 @@ bool LLScriptEditor::getSnippetArguments(std::vector<std::pair<S32, S32>>& args,
             i = j;
             continue;
         }
+        if (!mLuauLanguage && c == '<')
+        {
+            // A vector starts an operand, as in "(<", ", <" or "= <"
+            S32 p = i - 1;
+            while (p > open && LLStringOps::isSpace(text[p]))
+            {
+                --p;
+            }
+            if (text[p] < 0x80 && std::string("(,=[<+-*/%!&|").find((char)text[p]) != std::string::npos)
+            {
+                ++vector_depth;
+            }
+            continue;
+        }
+        if (c == '>' && vector_depth > 0)
+        {
+            --vector_depth;
+            continue;
+        }
         if (c == '(' || c == '[' || c == '{')
         {
             ++depth;
@@ -1290,6 +1356,7 @@ bool LLScriptEditor::getSnippetArguments(std::vector<std::pair<S32, S32>>& args,
         {
             if (depth == 0)
             {
+                vector_depth = 0;
                 if (c != ')')
                 {
                     break;
@@ -1302,7 +1369,7 @@ bool LLScriptEditor::getSnippetArguments(std::vector<std::pair<S32, S32>>& args,
                 --depth;
             }
         }
-        else if (c == ',' && depth == 0)
+        else if (c == ',' && depth == 0 && vector_depth == 0)
         {
             args.emplace_back(arg_start, i);
             arg_start = i + 1;
