@@ -993,7 +993,12 @@ void LLScriptEditor::commitCompletion(const LLScriptCompletionItem& item)
     {
         ++end;
     }
-    const bool next_is_paren = end < (S32)wtext.size() && wtext[end] == '(';
+    S32 paren = end;
+    while (paren < (S32)wtext.size() && (wtext[paren] == ' ' || wtext[paren] == '\t'))
+    {
+        ++paren;
+    }
+    const bool next_is_paren = paren < (S32)wtext.size() && wtext[paren] == '(';
 
     LLWString insert_text = utf8str_to_wstring(item.mName);
     S32 new_cursor = start + (S32)insert_text.size();
@@ -1052,7 +1057,7 @@ void LLScriptEditor::commitCompletion(const LLScriptCompletionItem& item)
     {
         if (next_is_paren)
         {
-            new_cursor += 1; // step into the existing parentheses
+            new_cursor += paren - end + 1; // step into the existing parentheses
         }
         else
         {
@@ -1174,17 +1179,17 @@ bool LLScriptEditor::findCallContext(const LLWString& text, S32 cursor, std::str
         }
     }
 
-    // The innermost call, looking through vectors but not lists
+    // The innermost call, looking through vectors and plain parentheses such as <1, (2 > 1), 0>, but not lists
     for (auto it = stack.rbegin(); it != stack.rend(); ++it)
     {
-        if (it->mKind == '<')
+        if (it->mKind == '[')
         {
-            continue;
+            return false; // list literal
         }
         const S32 k = it->mOpen;
-        if (it->mKind == '[' || k == 0 || !tokens[k - 1].mIdent || tokens[k - 1].mText.empty())
+        if (it->mKind == '<' || k == 0 || !tokens[k - 1].mIdent || tokens[k - 1].mText.empty())
         {
-            return false; // list literal or plain parentheses
+            continue; // vector or plain parentheses
         }
 
         S32 first = k - 1;
@@ -1329,7 +1334,7 @@ bool LLScriptEditor::getSnippetArguments(std::vector<std::pair<S32, S32>>& args,
             i = j;
             continue;
         }
-        if (!mLuauLanguage && c == '<')
+        if (!mLuauLanguage && c == '<' && depth == 0)
         {
             // A vector starts an operand, as in "(<", ", <" or "= <"
             S32 p = i - 1;
@@ -1343,7 +1348,7 @@ bool LLScriptEditor::getSnippetArguments(std::vector<std::pair<S32, S32>>& args,
             }
             continue;
         }
-        if (c == '>' && vector_depth > 0)
+        if (c == '>' && vector_depth > 0 && depth == 0)
         {
             --vector_depth;
             continue;
