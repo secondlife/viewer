@@ -469,7 +469,9 @@ protected:
     bool mIsFetching;               // Fetch request is active
     bool mCanUseHTTP;              //This texture can be fetched through http if true.
     LLCore::HttpStatus mLastHttpGetStatus; // Result of the most recently completed http request for this texture.
+    static constexpr U8 MAX_HTTP_FORBIDDEN_RETRIES = 3;
     U8 mHttpForbiddenRetryCount{ 0 };
+    U32 mHttpForbiddenEpoch{ 0 };
     LLFrameTimer mHttpForbiddenRetryTimer;
 
     FTType mFTType; // What category of image is this - map tile, server bake, etc?

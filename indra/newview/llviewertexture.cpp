@@ -63,6 +63,7 @@
 #include "llviewermedia.h"
 #include "lltexturecache.h"
 #include "llviewerwindow.h"
+#include "llviewerregion.h"
 #include "llwindow.h"
 ///////////////////////////////////////////////////////////////////////////////
 
@@ -1161,6 +1162,7 @@ void LLViewerFetchedTexture::init(bool firstinit)
     // does not contain this image.
     mIsMissingAsset = false;
     mHttpForbiddenRetryCount = 0;
+    mHttpForbiddenEpoch = 0;
 
     mLoadedCallbackDesiredDiscardLevel = S8_MAX;
     mPauseLoadedCallBacks = false;
@@ -1895,6 +1897,7 @@ bool LLViewerFetchedTexture::processFetchResults(S32& desired_discard, S32 curre
         {
             LL_PROFILE_ZONE_NAMED_CATEGORY_TEXTURE("vftuf - data good");
             mHttpForbiddenRetryCount = 0;
+            mHttpForbiddenEpoch = 0;
 
             // This is going to conflict with Develop, just pick from develop
             // where it uses setDimensions instead of setTexelsPerImage
@@ -1982,21 +1985,36 @@ bool LLViewerFetchedTexture::processFetchResults(S32& desired_discard, S32 curre
                 if (mLastHttpGetStatus == LLCore::HttpStatus(HTTP_FORBIDDEN))
                 {
                     ++mHttpForbiddenRetryCount;
-                    static const U8 MAX_HTTP_FORBIDDEN_RETRIES = 3;
+                    mHttpForbiddenEpoch = LLViewerRegion::getViewerAssetEpoch();
+                    const bool is_url_backed = (mFTType == FTT_SERVER_BAKE || mFTType == FTT_MAP_TILE);
                     if (mHttpForbiddenRetryCount >= MAX_HTTP_FORBIDDEN_RETRIES)
                     {
-                        if (getFTType() != FTT_MAP_TILE)
+                        if (is_url_backed)
+                        {
+                            if (getFTType() != FTT_MAP_TILE)
+                            {
+                                LL_WARNS() << mID
+                                    << " HTTP 403 Forbidden retries exhausted (" << (U32)mHttpForbiddenRetryCount
+                                    << "), setting as missing, decode_priority " << decode_priority
+                                    << " mRawDiscardLevel " << mRawDiscardLevel
+                                    << " current_discard " << current_discard
+                                    << " stats " << mLastHttpGetStatus.toHex()
+                                    << " worker state " << mFetchState
+                                    << LL_ENDL;
+                            }
+                            setIsMissingAsset();
+                        }
+                        else
                         {
                             LL_WARNS() << mID
                                 << " HTTP 403 Forbidden retries exhausted (" << (U32)mHttpForbiddenRetryCount
-                                << "), setting as missing, decode_priority " << decode_priority
+                                << "), pausing fetches until region/capability changes, decode_priority " << decode_priority
                                 << " mRawDiscardLevel " << mRawDiscardLevel
                                 << " current_discard " << current_discard
                                 << " stats " << mLastHttpGetStatus.toHex()
                                 << " worker state " << mFetchState
                                 << LL_ENDL;
                         }
-                        setIsMissingAsset();
                     }
                     else
                     {
@@ -2095,6 +2113,21 @@ bool LLViewerFetchedTexture::updateFetch()
         llassert(!mHasFetcher);
         return false; // skip
     }
+    if (mHttpForbiddenRetryCount > 0)
+    {
+        const bool is_url_backed = (mFTType == FTT_SERVER_BAKE || mFTType == FTT_MAP_TILE);
+        if (!is_url_backed && mHttpForbiddenEpoch != LLViewerRegion::getViewerAssetEpoch())
+        {
+            mHttpForbiddenRetryCount = 0;
+            mHttpForbiddenEpoch = 0;
+        }
+        else if (!mHasFetcher && !mIsFetching &&
+                 (mHttpForbiddenRetryCount >= MAX_HTTP_FORBIDDEN_RETRIES || !mHttpForbiddenRetryTimer.hasExpired()))
+        {
+            LL_PROFILE_ZONE_NAMED_CATEGORY_TEXTURE("vftuf - 403 backoff/parked");
+            return false;
+        }
+    }
     if (!mLoadedCallbackList.empty() && mRawImage.notNull())
     {
         LL_PROFILE_ZONE_NAMED_CATEGORY_TEXTURE("vftuf - callback pending");
@@ -2181,6 +2214,11 @@ bool LLViewerFetchedTexture::updateFetch()
     else if (current_discard >= 0 && current_discard <= mMinDiscardLevel)
     {
         LL_PROFILE_ZONE_NAMED_CATEGORY_TEXTURE("vftuf - current < min");
+        make_request = false;
+    }
+    else if (mHttpForbiddenRetryCount >= MAX_HTTP_FORBIDDEN_RETRIES)
+    {
+        LL_PROFILE_ZONE_NAMED_CATEGORY_TEXTURE("vftuf - 403 parked");
         make_request = false;
     }
     else if (mHttpForbiddenRetryCount > 0 && !mHttpForbiddenRetryTimer.hasExpired())
@@ -2305,6 +2343,7 @@ void LLViewerFetchedTexture::clearFetchedResults()
     }
 
     mHttpForbiddenRetryCount = 0;
+    mHttpForbiddenEpoch = 0;
     cleanup();
     destroyGLTexture();
 
@@ -2363,6 +2402,7 @@ void LLViewerFetchedTexture::setIsMissingAsset(bool is_missing)
     {
         LL_INFOS() << mID << ": un-flagging missing asset" << LL_ENDL;
         mHttpForbiddenRetryCount = 0;
+        mHttpForbiddenEpoch = 0;
     }
     mIsMissingAsset = is_missing;
 }
