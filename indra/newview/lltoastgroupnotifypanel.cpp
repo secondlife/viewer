@@ -194,15 +194,6 @@ void LLToastGroupNotifyPanel::onClickOk()
 void LLToastGroupNotifyPanel::onClickAttachment()
 {
     if (mInventoryOffer != NULL) {
-        LLTextBox * pAttachLink = getChild<LLTextBox> ("attachment");
-        static const LLUIColor textColor = LLUIColorTable::instance().getColor(
-                "GroupNotifyDimmedTextColor");
-        pAttachLink->setColor(textColor);
-
-        LLIconCtrl* pAttachIcon =
-                getChild<LLIconCtrl> ("attachment_icon", true);
-        pAttachIcon->setEnabled(false);
-
         //if attachment isn't openable - notify about saving
         const bool notify_on_save = !isAttachmentOpenable(mInventoryOffer->mType);
 
@@ -219,16 +210,26 @@ void LLToastGroupNotifyPanel::onClickAttachment()
             const LLSD&  payload     = mNotification->getPayload();
             const LLDate time_stamp  = mNotification->getDate();
             const LLDate notice_date = time_stamp.notNull() ? time_stamp : payload["received_time"].asDate();
-            LLPanelGroupNotices::requestAttachmentRecovery(payload["group_id"].asUUID(),
-                                                           payload["subject"].asString(),
-                                                           payload["sender_name"].asString(),
-                                                           static_cast<U32>(notice_date.secondsSinceEpoch()),
-                                                           mInventoryOffer->mType,
-                                                           mInventoryOffer->mDesc,
-                                                           notify_on_save);
+            if (!LLPanelGroupNotices::requestAttachmentRecovery(payload["group_id"].asUUID(),
+                                                                payload["subject"].asString(),
+                                                                payload["sender_name"].asString(),
+                                                                static_cast<U32>(notice_date.secondsSinceEpoch()),
+                                                                mInventoryOffer->mType,
+                                                                mInventoryOffer->mDesc,
+                                                                notify_on_save))
+            {
+                return;
+            }
             delete mInventoryOffer;
         }
         mInventoryOffer = NULL;
+
+        LLTextBox*             pAttachLink = getChild<LLTextBox>("attachment");
+        static const LLUIColor textColor   = LLUIColorTable::instance().getColor("GroupNotifyDimmedTextColor");
+        pAttachLink->setColor(textColor);
+
+        LLIconCtrl* pAttachIcon = getChild<LLIconCtrl>("attachment_icon", true);
+        pAttachIcon->setEnabled(false);
     }
 }
 

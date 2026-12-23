@@ -67,6 +67,7 @@ struct PendingAttachmentRecovery
     enum class EStage : U8
     {
         WAITING_LIST,
+        QUEUED_NOTICE,
         WAITING_NOTICE
     };
 
@@ -77,21 +78,16 @@ struct PendingAttachmentRecovery
     U32                mTimestamp = 0;
     LLAssetType::EType mAssetType = LLAssetType::AT_NONE;
     std::string        mInventoryName;
-    bool               mNotifyOnSave = false;
-    EStage             mStage        = EStage::WAITING_LIST;
-    F64                mRequestTime  = 0.0;
+    bool               mNotifyOnSave    = false;
+    bool               mListRequestSent = false;
+    EStage             mStage           = EStage::WAITING_LIST;
+    F64                mRequestTime     = 0.0;
 };
 
 std::vector<PendingAttachmentRecovery> sPendingRecoveries;
 constexpr F64                          RECOVERY_TIMEOUT_SECONDS             = 30.0;
 constexpr F64                          RECOVERY_LIST_DEDUP_SECONDS          = 2.0;
 constexpr S64                          RECOVERY_TIMESTAMP_TOLERANCE_SECONDS = 300;
-
-void pruneExpiredRecoveries(F64 now)
-{
-    std::erase_if(sPendingRecoveries,
-                  [now](const PendingAttachmentRecovery& entry) { return (now - entry.mRequestTime) > RECOVERY_TIMEOUT_SECONDS; });
-}
 
 void sendGroupNoticesListRequest(const LLUUID& group_id)
 {
@@ -115,6 +111,53 @@ void sendGroupNoticeRequest(const LLUUID& notice_id)
     msg->nextBlockFast(_PREHASH_Data);
     msg->addUUIDFast(_PREHASH_GroupNoticeID, notice_id);
     gAgent.sendReliableMessage();
+}
+
+void dispatchNextNoticeRequest(const LLUUID& group_id, F64 now)
+{
+    for (const auto& req : sPendingRecoveries)
+    {
+        if (req.mGroupID == group_id && req.mStage == PendingAttachmentRecovery::EStage::WAITING_NOTICE)
+        {
+            return;
+        }
+    }
+
+    for (auto& req : sPendingRecoveries)
+    {
+        if (req.mGroupID == group_id && req.mStage == PendingAttachmentRecovery::EStage::QUEUED_NOTICE)
+        {
+            req.mStage       = PendingAttachmentRecovery::EStage::WAITING_NOTICE;
+            req.mRequestTime = now;
+            LL_INFOS("Messaging") << "Requesting fresh group notice offer for group " << group_id << ", NoticeID " << req.mNoticeID << "."
+                                  << LL_ENDL;
+            sendGroupNoticeRequest(req.mNoticeID);
+            return;
+        }
+    }
+}
+
+void pruneExpiredRecoveries(F64 now)
+{
+    std::vector<LLUUID> expired_notice_groups;
+    std::erase_if(sPendingRecoveries,
+                  [now, &expired_notice_groups](const PendingAttachmentRecovery& entry)
+                  {
+                      if ((now - entry.mRequestTime) > RECOVERY_TIMEOUT_SECONDS)
+                      {
+                          if (entry.mStage == PendingAttachmentRecovery::EStage::WAITING_NOTICE)
+                          {
+                              expired_notice_groups.push_back(entry.mGroupID);
+                          }
+                          return true;
+                      }
+                      return false;
+                  });
+
+    for (const LLUUID& group_id : expired_notice_groups)
+    {
+        dispatchNextNoticeRequest(group_id, now);
+    }
 }
 
 bool hasActiveRecoveryForGroup(const LLUUID& group_id)
@@ -148,7 +191,19 @@ void processRecoveryNoticesListReply(LLMessageSystem* msg, const LLUUID& group_i
         return;
     }
 
-    const S32 count = msg->getNumberOfBlocksFast(_PREHASH_Data);
+    struct ListCandidate
+    {
+        LLUUID             mNoticeID;
+        std::string        mSubject;
+        std::string        mSenderUsername;
+        U32                mTimestamp = 0;
+        LLAssetType::EType mAssetType = LLAssetType::AT_NONE;
+    };
+
+    const S32                  count = msg->getNumberOfBlocksFast(_PREHASH_Data);
+    std::vector<ListCandidate> candidates;
+    candidates.reserve(static_cast<size_t>(count));
+
     for (S32 i = 0; i < count; ++i)
     {
         LLUUID id;
@@ -178,27 +233,95 @@ void processRecoveryNoticesListReply(LLMessageSystem* msg, const LLUUID& group_i
         msg->getStringFast(_PREHASH_Data, _PREHASH_FromName, from_name, i);
         msg->getU32Fast(_PREHASH_Data, _PREHASH_Timestamp, timestamp, i);
 
-        const std::string reply_username = LLCacheName::buildUsername(from_name);
-        for (PendingAttachmentRecovery& req : sPendingRecoveries)
+        ListCandidate cand;
+        cand.mNoticeID       = id;
+        cand.mSubject        = std::move(subj);
+        cand.mSenderUsername = LLCacheName::buildUsername(from_name);
+        cand.mTimestamp      = timestamp;
+        cand.mAssetType      = static_cast<LLAssetType::EType>(asset_type);
+        candidates.push_back(std::move(cand));
+    }
+
+    for (auto it = sPendingRecoveries.begin(); it != sPendingRecoveries.end();)
+    {
+        if (it->mGroupID != group_id || it->mStage != PendingAttachmentRecovery::EStage::WAITING_LIST)
         {
-            if (req.mGroupID != group_id || req.mStage != PendingAttachmentRecovery::EStage::WAITING_LIST)
+            ++it;
+            continue;
+        }
+
+        std::vector<const ListCandidate*> matches;
+        for (const ListCandidate& cand : candidates)
+        {
+            if (it->mAssetType == cand.mAssetType && it->mSubject == cand.mSubject && it->mSenderUsername == cand.mSenderUsername &&
+                (it->mTimestamp == 0 ||
+                 std::llabs(static_cast<S64>(cand.mTimestamp) - static_cast<S64>(it->mTimestamp)) <= RECOVERY_TIMESTAMP_TOLERANCE_SECONDS))
             {
-                continue;
-            }
-            if (req.mAssetType == static_cast<LLAssetType::EType>(asset_type) && req.mSubject == subj &&
-                req.mSenderUsername == reply_username &&
-                (req.mTimestamp == 0 ||
-                 std::llabs(static_cast<S64>(timestamp) - static_cast<S64>(req.mTimestamp)) <= RECOVERY_TIMESTAMP_TOLERANCE_SECONDS))
-            {
-                req.mNoticeID    = id;
-                req.mStage       = PendingAttachmentRecovery::EStage::WAITING_NOTICE;
-                req.mRequestTime = now;
-                LL_INFOS("Messaging") << "Matched stale group notice attachment for group " << group_id << " to NoticeID " << id
-                                      << "; requesting fresh offer." << LL_ENDL;
-                sendGroupNoticeRequest(id);
+                matches.push_back(&cand);
             }
         }
+
+        if (matches.empty())
+        {
+            ++it;
+            continue;
+        }
+
+        const ListCandidate* matched   = nullptr;
+        bool                 ambiguous = false;
+        if (it->mTimestamp != 0)
+        {
+            size_t exact_count = 0;
+            for (const ListCandidate* cand : matches)
+            {
+                if (cand->mTimestamp == it->mTimestamp)
+                {
+                    matched = cand;
+                    ++exact_count;
+                }
+            }
+            if (exact_count > 1)
+            {
+                ambiguous = true;
+            }
+            else if (exact_count == 0)
+            {
+                if (matches.size() == 1)
+                {
+                    matched = matches[0];
+                }
+                else
+                {
+                    ambiguous = true;
+                }
+            }
+        }
+        else if (matches.size() == 1)
+        {
+            matched = matches[0];
+        }
+        else
+        {
+            ambiguous = true;
+        }
+
+        if (ambiguous)
+        {
+            LL_WARNS("Messaging") << "Ambiguous group notice list match for group " << group_id << " (subject=\"" << it->mSubject
+                                  << "\", candidates=" << matches.size() << "); leaving recovery unaccepted." << LL_ENDL;
+            it = sPendingRecoveries.erase(it);
+            continue;
+        }
+
+        it->mNoticeID    = matched->mNoticeID;
+        it->mStage       = PendingAttachmentRecovery::EStage::QUEUED_NOTICE;
+        it->mRequestTime = now;
+        LL_INFOS("Messaging") << "Matched stale group notice attachment for group " << group_id << " to NoticeID " << matched->mNoticeID
+                              << "; queuing fresh offer request." << LL_ENDL;
+        ++it;
     }
+
+    dispatchNextNoticeRequest(group_id, now);
 }
 } // namespace
 
@@ -453,6 +576,8 @@ void LLPanelGroupNotices::activate()
     }
 
     mPrevSelectedNotice = LLUUID();
+    mRequestedNoticeID.setNull();
+    mDisplayedNoticeID.setNull();
 
     bool can_send = gAgent.hasPowerInGroup(mGroupID,GP_NOTICES_SEND);
     bool can_receive = gAgent.hasPowerInGroup(mGroupID,GP_NOTICES_RECEIVE);
@@ -513,23 +638,36 @@ void LLPanelGroupNotices::onClickOpenAttachment(void* data)
     if (self->mInventoryOffer->mHost == gAgent.getRegionHost())
     {
         self->mInventoryOffer->forceResponse(IOR_ACCEPT);
+        self->mInventoryOffer = NULL;
+        self->mDisplayedNoticeID.setNull();
+        self->mBtnOpenAttachment->setEnabled(false);
     }
-    else if (LLScrollListItem* item = self->mNoticesList->getFirstSelected())
+    else if (self->mDisplayedNoticeID.notNull())
     {
-        requestAttachmentRecoveryByNoticeID(self->mGroupID,
-                                            item->getUUID(),
-                                            self->mViewSubject->getText(),
-                                            self->mInventoryOffer->mType,
-                                            self->mInventoryOffer->mDesc,
-                                            false);
-        delete self->mInventoryOffer;
+        std::string sender_name;
+        if (LLScrollListItem* item = self->mNoticesList->getItem(LLSD(self->mDisplayedNoticeID)))
+        {
+            sender_name = item->getColumn(2)->getValue().asString();
+        }
+        if (requestAttachmentRecoveryByNoticeID(self->mGroupID,
+                                                self->mDisplayedNoticeID,
+                                                self->mViewSubject->getText(),
+                                                sender_name,
+                                                self->mInventoryOffer->mType,
+                                                self->mInventoryOffer->mDesc,
+                                                false))
+        {
+            delete self->mInventoryOffer;
+            self->mInventoryOffer = NULL;
+            self->mDisplayedNoticeID.setNull();
+            self->mBtnOpenAttachment->setEnabled(false);
+        }
     }
     else
     {
-        delete self->mInventoryOffer;
+        LL_WARNS("Messaging") << "Cannot recover stale group notice attachment for group " << self->mGroupID
+                              << ": displayed NoticeID is unknown." << LL_ENDL;
     }
-    self->mInventoryOffer = NULL;
-    self->mBtnOpenAttachment->setEnabled(false);
 }
 
 void LLPanelGroupNotices::onClickSendMessage(void* data)
@@ -594,6 +732,7 @@ void LLPanelGroupNotices::onClickNewMessage(void* data)
     {
         self->mInventoryOffer->forceResponse(IOR_DECLINE);
         self->mInventoryOffer = NULL;
+        self->mDisplayedNoticeID.setNull();
     }
 
     self->mCreateSubject->clear();
@@ -635,7 +774,7 @@ void LLPanelGroupNotices::onClickRefreshNotices(void* data)
 std::map<LLUUID,LLPanelGroupNotices*> LLPanelGroupNotices::sInstances;
 
 // static
-void LLPanelGroupNotices::requestAttachmentRecovery(const LLUUID&      group_id,
+bool LLPanelGroupNotices::requestAttachmentRecovery(const LLUUID&      group_id,
                                                     const std::string& subject,
                                                     const std::string& sender_name,
                                                     U32                timestamp,
@@ -650,13 +789,13 @@ void LLPanelGroupNotices::requestAttachmentRecovery(const LLUUID&      group_id,
     {
         LL_WARNS("Messaging") << "Cannot recover group notice attachment for group " << group_id << ": missing GP_NOTICES_RECEIVE power."
                               << LL_ENDL;
-        return;
+        return false;
     }
 
     bool already_requested = false;
     for (const auto& req : sPendingRecoveries)
     {
-        if (req.mGroupID == group_id && req.mStage == PendingAttachmentRecovery::EStage::WAITING_LIST &&
+        if (req.mGroupID == group_id && req.mStage == PendingAttachmentRecovery::EStage::WAITING_LIST && req.mListRequestSent &&
             (now - req.mRequestTime) <= RECOVERY_LIST_DEDUP_SECONDS)
         {
             already_requested = true;
@@ -665,15 +804,16 @@ void LLPanelGroupNotices::requestAttachmentRecovery(const LLUUID&      group_id,
     }
 
     PendingAttachmentRecovery entry;
-    entry.mGroupID        = group_id;
-    entry.mSubject        = subject;
-    entry.mSenderUsername = LLCacheName::buildUsername(sender_name);
-    entry.mTimestamp      = timestamp;
-    entry.mAssetType      = asset_type;
-    entry.mInventoryName  = inventory_name;
-    entry.mNotifyOnSave   = notify_on_save;
-    entry.mStage          = PendingAttachmentRecovery::EStage::WAITING_LIST;
-    entry.mRequestTime    = now;
+    entry.mGroupID         = group_id;
+    entry.mSubject         = subject;
+    entry.mSenderUsername  = LLCacheName::buildUsername(sender_name);
+    entry.mTimestamp       = timestamp;
+    entry.mAssetType       = asset_type;
+    entry.mInventoryName   = inventory_name;
+    entry.mNotifyOnSave    = notify_on_save;
+    entry.mListRequestSent = !already_requested;
+    entry.mStage           = PendingAttachmentRecovery::EStage::WAITING_LIST;
+    entry.mRequestTime     = now;
     sPendingRecoveries.push_back(std::move(entry));
 
     if (!already_requested)
@@ -683,12 +823,14 @@ void LLPanelGroupNotices::requestAttachmentRecovery(const LLUUID&      group_id,
 
     LL_INFOS("Messaging") << "Queued recovery for stale group notice attachment in group " << group_id << " (subject=\"" << subject
                           << "\", already_requested=" << already_requested << ")." << LL_ENDL;
+    return true;
 }
 
 // static
-void LLPanelGroupNotices::requestAttachmentRecoveryByNoticeID(const LLUUID&      group_id,
+bool LLPanelGroupNotices::requestAttachmentRecoveryByNoticeID(const LLUUID&      group_id,
                                                               const LLUUID&      notice_id,
                                                               const std::string& subject,
+                                                              const std::string& sender_name,
                                                               LLAssetType::EType asset_type,
                                                               const std::string& inventory_name,
                                                               bool               notify_on_save)
@@ -700,64 +842,102 @@ void LLPanelGroupNotices::requestAttachmentRecoveryByNoticeID(const LLUUID&     
     {
         LL_WARNS("Messaging") << "Cannot recover group notice attachment for group " << group_id << ": missing GP_NOTICES_RECEIVE power."
                               << LL_ENDL;
-        return;
+        return false;
     }
 
     PendingAttachmentRecovery entry;
-    entry.mGroupID       = group_id;
-    entry.mNoticeID      = notice_id;
-    entry.mSubject       = subject;
-    entry.mAssetType     = asset_type;
-    entry.mInventoryName = inventory_name;
-    entry.mNotifyOnSave  = notify_on_save;
-    entry.mStage         = PendingAttachmentRecovery::EStage::WAITING_NOTICE;
-    entry.mRequestTime   = now;
+    entry.mGroupID        = group_id;
+    entry.mNoticeID       = notice_id;
+    entry.mSubject        = subject;
+    entry.mSenderUsername = sender_name.empty() ? std::string() : LLCacheName::buildUsername(sender_name);
+    entry.mAssetType      = asset_type;
+    entry.mInventoryName  = inventory_name;
+    entry.mNotifyOnSave   = notify_on_save;
+    entry.mStage          = PendingAttachmentRecovery::EStage::QUEUED_NOTICE;
+    entry.mRequestTime    = now;
     sPendingRecoveries.push_back(std::move(entry));
 
-    sendGroupNoticeRequest(notice_id);
+    dispatchNextNoticeRequest(group_id, now);
+    return true;
+}
 
-    LL_INFOS("Messaging") << "Requesting fresh group notice offer for group " << group_id << ", NoticeID " << notice_id << "." << LL_ENDL;
+bool LLPanelGroupNotices::hasCollidingPendingRequest(const LLUUID&      recovery_notice_id,
+                                                     const std::string& subject,
+                                                     const std::string& sender_username) const
+{
+    if (mRequestedNoticeID.isNull() || mRequestedNoticeID == recovery_notice_id)
+    {
+        return false;
+    }
+
+    LLScrollListItem* item = mNoticesList->getItem(LLSD(mRequestedNoticeID));
+    if (!item)
+    {
+        return false;
+    }
+
+    if (item->getColumn(1)->getValue().asString() != subject)
+    {
+        return false;
+    }
+
+    return sender_username.empty() || LLCacheName::buildUsername(item->getColumn(2)->getValue().asString()) == sender_username;
 }
 
 // static
 bool LLPanelGroupNotices::consumeRecoveredNotice(const LLUUID&      group_id,
                                                  const std::string& subject,
+                                                 const std::string& sender_name,
                                                  bool               has_inventory,
                                                  const std::string& inventory_name,
                                                  LLOfferInfo*       inventory_offer)
 {
-    pruneExpiredRecoveries(LLFrameTimer::getTotalSeconds());
+    const F64 now = LLFrameTimer::getTotalSeconds();
+    pruneExpiredRecoveries(now);
 
-    auto it = std::find_if(
-        sPendingRecoveries.begin(), sPendingRecoveries.end(),
-        [&](const PendingAttachmentRecovery& req)
-        {
-            return req.mStage == PendingAttachmentRecovery::EStage::WAITING_NOTICE && req.mGroupID == group_id && req.mSubject == subject &&
-                   (!has_inventory || !inventory_offer ||
-                    (req.mAssetType == inventory_offer->mType && (req.mInventoryName.empty() || req.mInventoryName == inventory_name)));
-        });
+    if (!has_inventory || !inventory_offer)
+    {
+        return false;
+    }
+
+    const std::string reply_username = sender_name.empty() ? std::string() : LLCacheName::buildUsername(sender_name);
+
+    auto it = std::find_if(sPendingRecoveries.begin(), sPendingRecoveries.end(),
+                           [&](const PendingAttachmentRecovery& req)
+                           {
+                               return req.mStage == PendingAttachmentRecovery::EStage::WAITING_NOTICE && req.mGroupID == group_id &&
+                                      req.mSubject == subject &&
+                                      (req.mSenderUsername.empty() || reply_username.empty() || req.mSenderUsername == reply_username) &&
+                                      req.mAssetType == inventory_offer->mType &&
+                                      (req.mInventoryName.empty() || req.mInventoryName == inventory_name);
+                           });
     if (it == sPendingRecoveries.end())
     {
         return false;
     }
 
+    auto inst_it = sInstances.find(group_id);
+    if (inst_it != sInstances.end() && inst_it->second &&
+        inst_it->second->hasCollidingPendingRequest(it->mNoticeID, subject, reply_username))
+    {
+        LL_WARNS("Messaging") << "Recovered group notice reply collides with active Group Profile selection in group " << group_id
+                              << " (subject=\"" << subject << "\"); displaying in Group Profile instead of auto-accepting." << LL_ENDL;
+        sPendingRecoveries.erase(it);
+        dispatchNextNoticeRequest(group_id, now);
+        return false;
+    }
+
     const bool notify_on_save = it->mNotifyOnSave;
     sPendingRecoveries.erase(it);
+    dispatchNextNoticeRequest(group_id, now);
 
-    if (has_inventory && inventory_offer)
+    if (notify_on_save)
     {
-        if (notify_on_save)
-        {
-            LLNotifications::instance().add("AttachmentSaved", LLSD(), LLSD());
-        }
-        LL_INFOS("Messaging") << "Accepting recovered group notice attachment for group " << group_id << " (subject=\"" << subject
-                              << "\", item=\"" << inventory_name << "\")." << LL_ENDL;
-        inventory_offer->forceResponse(IOR_ACCEPT);
+        LLNotifications::instance().add("AttachmentSaved", LLSD(), LLSD());
     }
-    else
-    {
-        delete inventory_offer;
-    }
+    LL_INFOS("Messaging") << "Accepting recovered group notice attachment for group " << group_id << " (subject=\"" << subject
+                          << "\", item=\"" << inventory_name << "\")." << LL_ENDL;
+    inventory_offer->forceResponse(IOR_ACCEPT);
 
     return true;
 }
@@ -786,15 +966,11 @@ void LLPanelGroupNotices::processGroupNoticesListReply(LLMessageSystem* msg, voi
         return;
     }
 
-    if (hasActiveRecoveryForGroup(group_id) && selfp->mNoticesList->getFirstSelected())
-    {
-        return;
-    }
-
-    selfp->processNotices(msg);
+    const bool preserve_selection = hasActiveRecoveryForGroup(group_id) && (selfp->mNoticesList->getFirstSelected() != nullptr);
+    selfp->processNotices(msg, preserve_selection);
 }
 
-void LLPanelGroupNotices::processNotices(LLMessageSystem* msg)
+void LLPanelGroupNotices::processNotices(LLMessageSystem* msg, bool preserve_selection)
 {
     LLUUID id;
     std::string subj;
@@ -871,7 +1047,7 @@ void LLPanelGroupNotices::processNotices(LLMessageSystem* msg)
 
     mNoticesList->setNeedsSort(save_sort);
     mNoticesList->updateSort();
-    if (mPanelViewNotice->getVisible())
+    if (!preserve_selection && mPanelViewNotice->getVisible())
     {
         if (!mNoticesList->selectByID(mPrevSelectedNotice))
         {
@@ -887,6 +1063,8 @@ void LLPanelGroupNotices::onSelectNotice(LLUICtrl* ctrl, void* data)
     if(!self) return;
     LLScrollListItem* item = self->mNoticesList->getFirstSelected();
     if (!item) return;
+
+    self->mRequestedNoticeID = item->getUUID();
 
     LLMessageSystem* msg = gMessageSystem;
     msg->newMessage("GroupNoticeRequest");
@@ -916,6 +1094,20 @@ void LLPanelGroupNotices::showNotice(const std::string& subject,
         // Cancel the inventory offer for the previously viewed notice
         mInventoryOffer->forceResponse(IOR_DECLINE);
         mInventoryOffer = NULL;
+    }
+
+    mDisplayedNoticeID.setNull();
+    if (mRequestedNoticeID.notNull())
+    {
+        LLScrollListItem* req_item = mNoticesList->getItem(LLSD(mRequestedNoticeID));
+        if (req_item && req_item->getColumn(1)->getValue().asString() == subject)
+        {
+            if (inventory_offer)
+            {
+                mDisplayedNoticeID = mRequestedNoticeID;
+            }
+            mRequestedNoticeID.setNull();
+        }
     }
 
     if (inventory_offer)

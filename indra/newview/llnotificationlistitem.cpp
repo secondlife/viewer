@@ -537,11 +537,6 @@ void LLGroupNoticeNotificationListItem::close()
 void LLGroupNoticeNotificationListItem::onClickAttachment()
 {
     if (mInventoryOffer != NULL) {
-        static const LLUIColor textColor = LLUIColorTable::instance().getColor(
-            "GroupNotifyDimmedTextColor");
-        mAttachmentTextBox->setColor(textColor);
-        mAttachmentIconExp->setEnabled(false);
-
         //if attachment isn't openable - notify about saving
         const bool notify_on_save = !isAttachmentOpenable(mInventoryOffer->mType);
 
@@ -556,16 +551,23 @@ void LLGroupNoticeNotificationListItem::onClickAttachment()
         else
         {
             const LLDate notice_date = mParams.time_stamp.notNull() ? mParams.time_stamp : mParams.received_time;
-            LLPanelGroupNotices::requestAttachmentRecovery(mGroupId,
-                                                           mParams.subject,
-                                                           mParams.sender,
-                                                           static_cast<U32>(notice_date.secondsSinceEpoch()),
-                                                           mInventoryOffer->mType,
-                                                           mInventoryOffer->mDesc,
-                                                           notify_on_save);
+            if (!LLPanelGroupNotices::requestAttachmentRecovery(mGroupId,
+                                                                mParams.subject,
+                                                                mParams.sender,
+                                                                static_cast<U32>(notice_date.secondsSinceEpoch()),
+                                                                mInventoryOffer->mType,
+                                                                mInventoryOffer->mDesc,
+                                                                notify_on_save))
+            {
+                return;
+            }
             delete mInventoryOffer;
         }
         mInventoryOffer = NULL;
+
+        static const LLUIColor textColor = LLUIColorTable::instance().getColor("GroupNotifyDimmedTextColor");
+        mAttachmentTextBox->setColor(textColor);
+        mAttachmentIconExp->setEnabled(false);
     }
 }
 

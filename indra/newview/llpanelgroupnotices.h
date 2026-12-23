@@ -57,7 +57,7 @@ public:
 
     static void processGroupNoticesListReply(LLMessageSystem* msg, void** data);
 
-    static void requestAttachmentRecovery(const LLUUID&      group_id,
+    static bool requestAttachmentRecovery(const LLUUID&      group_id,
                                           const std::string& subject,
                                           const std::string& sender_name,
                                           U32                timestamp,
@@ -65,15 +65,17 @@ public:
                                           const std::string& inventory_name,
                                           bool               notify_on_save);
 
-    static void requestAttachmentRecoveryByNoticeID(const LLUUID&      group_id,
+    static bool requestAttachmentRecoveryByNoticeID(const LLUUID&      group_id,
                                                     const LLUUID&      notice_id,
                                                     const std::string& subject,
+                                                    const std::string& sender_name,
                                                     LLAssetType::EType asset_type,
                                                     const std::string& inventory_name,
                                                     bool               notify_on_save);
 
     static bool consumeRecoveredNotice(const LLUUID&      group_id,
                                        const std::string& subject,
+                                       const std::string& sender_name,
                                        bool               has_inventory,
                                        const std::string& inventory_name,
                                        LLOfferInfo*       inventory_offer);
@@ -97,8 +99,10 @@ private:
     static void onClickNewMessage(void* data);
     static void onClickRefreshNotices(void* data);
 
-    void processNotices(LLMessageSystem* msg);
+    void        processNotices(LLMessageSystem* msg, bool preserve_selection = false);
     static void onSelectNotice(LLUICtrl* ctrl, void* data);
+
+    bool hasCollidingPendingRequest(const LLUUID& recovery_notice_id, const std::string& subject, const std::string& sender_username) const;
 
     enum ENoticeView
     {
@@ -138,6 +142,8 @@ private:
     LLOfferInfo* mInventoryOffer;
 
     LLUUID mPrevSelectedNotice;
+    LLUUID mRequestedNoticeID;
+    LLUUID mDisplayedNoticeID;
 
     static std::map<LLUUID,LLPanelGroupNotices*>    sInstances;
 };
