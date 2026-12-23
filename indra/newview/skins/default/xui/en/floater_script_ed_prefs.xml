@@ -328,7 +328,8 @@
      layout="topleft"
      left="12"
      name="autocomplete_checkbox"
-     label="Suggest functions and keywords while typing (Ctrl+Space shows all)"
+     label="Suggest functions and keywords while typing"
+     tool_tip="Ctrl+Space shows all suggestions at any time"
      top="176"
      width="300" />
     <spinner
@@ -337,7 +338,7 @@
      follows="left|top"
      height="20"
      increment="1"
-     label="Letters before suggestions appear:"
+     label="Letters before suggestions:"
      label_width="190"
      layout="topleft"
      left_delta="18"
@@ -353,7 +354,8 @@
      layout="topleft"
      left_delta="0"
      name="autocomplete_enter_accepts_checkbox"
-     label="Enter accepts a suggestion (Tab always does)"
+     label="Enter accepts a suggestion"
+     tool_tip="Tab always accepts a suggestion"
      top_pad="6"
      width="280" />
 
