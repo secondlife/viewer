@@ -174,7 +174,10 @@ void LLKeyboard::reconcileModifierKey(KEY key, bool is_down)
     }
     else if (!mKeyLevel[key] && is_down)
     {
-        handleTranslatedKeyDown(key, currentMask(false));
+        mKeyLevel[key] = true;
+        mKeyLevelTimer[key].reset();
+        mKeyLevelFrameCount[key] = 0;
+        mKeyRepeated[key] = false;
     }
 }
 
