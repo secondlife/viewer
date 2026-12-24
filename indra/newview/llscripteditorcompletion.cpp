@@ -1525,6 +1525,23 @@ bool LLScriptEditor::handleScrollWheel(S32 x, S32 y, S32 clicks)
     return LLTextEditor::handleScrollWheel(x, y, clicks);
 }
 
+// Undo and redo arrive through the Edit menu shortcuts, not handleKeyHere(): close the list and refresh the hint here
+void LLScriptEditor::undo()
+{
+    LLTextEditor::undo();
+    mSnippetActive = false;
+    hideCompletionPopups();
+    updateParamHint();
+}
+
+void LLScriptEditor::redo()
+{
+    LLTextEditor::redo();
+    mSnippetActive = false;
+    hideCompletionPopups();
+    updateParamHint();
+}
+
 bool LLScriptEditor::handleCompletionKey(KEY key, MASK mask)
 {
     const bool ctrl_space = (key == ' ' && mask == MASK_CONTROL);

@@ -345,7 +345,7 @@ void LLFloaterScriptParamHint::setHint(const std::string& prefix, const std::vec
 
     LLStyle::Params normal_style;
     normal_style.font = font;
-    normal_style.color = LLUIColorTable::instance().getColor("ToolTipTextColor");
+    normal_style.color = LLUIColorTable::instance().getColor("LabelTextColor");
 
     LLStyle::Params highlight_style;
     highlight_style.font = bold_font;

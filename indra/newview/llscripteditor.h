@@ -69,6 +69,8 @@ public:
     bool    handleUnicodeCharHere(llwchar uni_char) override;
     bool    handleMouseDown(S32 x, S32 y, MASK mask) override;
     bool    handleScrollWheel(S32 x, S32 y, S32 clicks) override;
+    void    undo() override;
+    void    redo() override;
     void    showCompletions(bool manual);
 
   protected:
