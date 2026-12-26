@@ -856,8 +856,8 @@ void LLViewerObjectList::update(LLAgent &agent)
         interp_time = 3.0f;
         phase_out_time = 1.0f;
     }
-    LLViewerObject::setPhaseOutUpdateInterpolationTime( interp_time );
-    LLViewerObject::setMaxUpdateInterpolationTime( phase_out_time );
+    LLViewerObject::setMaxUpdateInterpolationTime( interp_time );
+    LLViewerObject::setPhaseOutUpdateInterpolationTime( phase_out_time );
     LLViewerObject::setMaxRegionCrossingInterpolationTime(region_interp_time);
 
     gAnimateTextures = gSavedSettings.getBOOL("AnimateTextures");
