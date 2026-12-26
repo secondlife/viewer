@@ -184,6 +184,7 @@ void LLWebProfile::uploadImageCoro(LLPointer<LLImageFormatted> image, std::strin
     {
         LL_WARNS("Snapshots") << "Received empty redirection URL in post image." << LL_ENDL;
         LLWebProfile::reportImageUploadStatus(false);
+        return;
     }
 
     LL_DEBUGS("Snapshots") << "Got redirection URL: " << redirUrl << LL_ENDL;
