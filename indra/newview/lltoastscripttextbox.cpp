@@ -100,7 +100,7 @@ void LLToastScriptTextbox::onClickSubmit()
         }
         mNotification->respond(response);
         close();
-        LL_WARNS() << response << LL_ENDL;
+        LL_DEBUGS("ScriptDialog") << response << LL_ENDL;
     }
 }
 
