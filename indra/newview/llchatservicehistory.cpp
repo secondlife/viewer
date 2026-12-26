@@ -1968,7 +1968,10 @@ void manager(U32 epoch)
                 LLLogChat::notifyTranscriptCreated();
                 if (!LLChatServiceHistory::historySuppressed())
                 {
-                    LLFloaterIMSessionTab::processChatHistoryStyleUpdate(true);
+                    // Only direct IM history comes from the service. Reloading
+                    // nearby chat from its log would turn live messages gray.
+                    LLIMModel::instance().reloadDirectHistories();
+                    LLFloaterIMSessionTab::processChatHistoryStyleUpdate(false);
                 }
             });
             if (state.safety == STATE_SAFE && state.cleanup_pending)
