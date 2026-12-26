@@ -211,7 +211,7 @@ bool LLDataPacker::unpackColor4Us(LLColor4U *values, S32 count, const char *name
     {
         if (!unpackColor4U(values[idx], name))
         {
-            LL_WARNS("DATAPACKER") << "Buffer overflow reading Float 32s \"" << name << "\" at index " << idx << "!" << LL_ENDL;
+            LL_WARNS("DATAPACKER") << "Buffer overflow reading Color4Us \"" << name << "\" at index " << idx << "!" << LL_ENDL;
             return false;
         }
     }
@@ -862,7 +862,7 @@ bool LLDataPackerAsciiBuffer::unpackBinaryData(U8 *value, S32 value_size, S32 &o
 
     if (value_size < 0)
     {
-        LL_WARNS() << "LLDataPackerBinaryBuffer::unpackBinaryData passed negative buffer size, aborting!" << LL_ENDL;
+        LL_WARNS() << "LLDataPackerAsciiBuffer::unpackBinaryData passed negative buffer size, aborting!" << LL_ENDL;
         out_size = 0;
         return false;
     }
@@ -1672,7 +1672,7 @@ bool LLDataPackerAsciiFile::unpackBinaryData(U8 *value, S32 value_size, S32 &out
 
     if (value_size < 0)
     {
-        LL_WARNS() << "LLDataPackerBinaryBuffer::unpackBinaryData passed negative buffer size, aborting!" << LL_ENDL;
+        LL_WARNS() << "LLDataPackerAsciiFile::unpackBinaryData passed negative buffer size, aborting!" << LL_ENDL;
         out_size = 0;
         return false;
     }
@@ -1684,7 +1684,7 @@ bool LLDataPackerAsciiFile::unpackBinaryData(U8 *value, S32 value_size, S32 &out
     S32 max_bytes = llmin(out_size, value_size);
     if (max_bytes != out_size)
     {
-        LL_WARNS() << "LLDataPackerAsciiBuffer::unpackBinaryData: buffer too small for data, truncating!" << LL_ENDL;
+        LL_WARNS() << "LLDataPackerAsciiFile::unpackBinaryData: buffer too small for data, truncating!" << LL_ENDL;
     }
     S32 i;
     for (i = 0; i < max_bytes; i++)
