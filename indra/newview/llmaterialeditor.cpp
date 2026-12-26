@@ -1867,8 +1867,8 @@ void LLMaterialEditor::refreshFromInventory(const LLUUID& new_item_id)
         else if (mObjectUUID.notNull())
         {
             LLSD floater_key;
-            floater_key["taskid"] = new_item_id;
-            floater_key["itemid"] = mObjectUUID;
+            floater_key["taskid"] = mObjectUUID;
+            floater_key["itemid"] = new_item_id;
             setKey(floater_key);
         }
         else
