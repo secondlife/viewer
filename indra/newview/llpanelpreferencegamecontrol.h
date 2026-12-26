@@ -184,6 +184,8 @@ private:
     LLSliderCtrl* mSliderSpeedFactor { nullptr };  // FlyCam/Mouselook/Avatar-only: "Slow".."Fast" speed multiplier; hidden for other modes
     LLTextBox* mSpeedSlowLabel { nullptr };        // "Slow"/"Fast" labels shown/hidden with mSliderSpeedFactor
     LLTextBox* mSpeedFastLabel { nullptr };
+    LLSliderCtrl* mSliderTurnSpeed { nullptr };    // FlyCam-only: extra Pan/Tilt/Roll speed multiplier
+    LLTextBox* mTurnSpeedLabel { nullptr };
     LLCheckBoxCtrl* mCheckFlycamCrosshair { nullptr };  // FlyCam-only: draws a centered crosshair while flying; hidden for other modes
     LLCheckBoxCtrl* mCheckFlycamHideCursor { nullptr };  // FlyCam-only: hides the mouse cursor while flying (until the mouse moves); hidden for other modes
     LLButton* mRestoreActionsDefaults { nullptr };
