@@ -842,7 +842,7 @@ void LLSidepanelItemInfo::setAssociatedExperience( LLHandle<LLSidepanelItemInfo>
 
 void LLSidepanelItemInfo::startObjectInventoryObserver()
 {
-    if (!mObjectInventoryObserver)
+    if (mObjectInventoryObserver)
     {
         stopObjectInventoryObserver();
 
