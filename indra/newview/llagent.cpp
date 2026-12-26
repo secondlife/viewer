@@ -2152,7 +2152,9 @@ bool LLAgent::needsRenderAvatar()
 // true if we need to render your own avatar's head.
 bool LLAgent::needsRenderHead()
 {
-    return (LLVOAvatar::sVisibleInFirstPerson && LLPipeline::sReflectionRender) || (mShowAvatar && !gAgentCamera.isHidingAvatarForFirstPerson());
+    // Reflections (water and mirrors) show the head even when the first person view hides it
+    bool reflection_pass = LLPipeline::sReflectionRender || gPipeline.mHeroProbeManager.isMirrorPass();
+    return (LLVOAvatar::sVisibleInFirstPerson && reflection_pass) || (mShowAvatar && !gAgentCamera.isHidingAvatarForFirstPerson());
 }
 
 //-----------------------------------------------------------------------------
