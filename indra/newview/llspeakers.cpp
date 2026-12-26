@@ -391,7 +391,7 @@ void LLSpeakerMgr::update(bool resort_ok)
             if (moderator_muted_voice != speakerp->mModeratorMutedVoice)
             {
                 speakerp->mModeratorMutedVoice = moderator_muted_voice;
-                LL_DEBUGS("Speakers") << (speakerp->mModeratorMutedVoice? "Muted" : "Umuted") << " speaker " << speaker_id<< LL_ENDL;
+                LL_DEBUGS("Speakers") << (speakerp->mModeratorMutedVoice? "Muted" : "Unmuted") << " speaker " << speaker_id<< LL_ENDL;
                 speakerp->fireEvent(new LLSpeakerVoiceModerationEvent(speakerp));
             }
 
@@ -705,7 +705,7 @@ void LLIMSpeakerMgr::setSpeakers(const LLSD& speakers)
                 // Fire event only if moderator changed
                 if ( is_moderator != speakerp->mIsModerator )
                 {
-                    LL_DEBUGS("Speakers") << "Speaker " << agent_id << (is_moderator ? "is now" : "no longer is") << " a moderator" << LL_ENDL;
+                    LL_DEBUGS("Speakers") << "Speaker " << agent_id << (speakerp->mIsModerator ? " is now" : " no longer is") << " a moderator" << LL_ENDL;
                     fireEvent(new LLSpeakerUpdateModeratorEvent(speakerp), "update_moderator");
                 }
             }
@@ -778,7 +778,7 @@ void LLIMSpeakerMgr::updateSpeakers(const LLSD& update)
                     // Fire event only if moderator changed
                     if ( is_moderator != speakerp->mIsModerator )
                     {
-                        LL_DEBUGS("Speakers") << "Speaker " << agent_id << (is_moderator ? "is now" : "no longer is") << " a moderator" << LL_ENDL;
+                        LL_DEBUGS("Speakers") << "Speaker " << agent_id << (speakerp->mIsModerator ? " is now" : " no longer is") << " a moderator" << LL_ENDL;
                         fireEvent(new LLSpeakerUpdateModeratorEvent(speakerp), "update_moderator");
                     }
                 }
