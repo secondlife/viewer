@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes" ?>
+<floater
+ name="script_autocomplete"
+ title="Suggestions"
+ single_instance="true"
+ can_minimize="false"
+ can_tear_off="false"
+ can_resize="true"
+ auto_close="true"
+ layout="topleft"
+ min_width="250"
+ min_height="80"
+ chrome="true"
+ sound_flags="0"
+ height="290"
+ width="520">
+   <floater.string name="showing_count">
+       Showing [COUNT] of [TOTAL]
+   </floater.string>
+   <floater.string name="kind_function">fn</floater.string>
+   <floater.string name="kind_event">event</floater.string>
+   <floater.string name="kind_constant">const</floater.string>
+   <floater.string name="kind_keyword">keyword</floater.string>
+   <floater.string name="kind_type">type</floater.string>
+   <floater.string name="kind_user_function">fn (script)</floater.string>
+   <floater.string name="kind_variable">variable</floater.string>
+   <scroll_list
+    follows="all"
+    height="166"
+    width="516"
+    layout="topleft"
+    left="2"
+    top="3"
+    name="completion_list"
+    draw_heading="false"
+    multi_select="false">
+       <scroll_list.columns
+        name="kind"
+        label="Kind"
+        width="70" />
+       <scroll_list.columns
+        name="name"
+        label="Name"
+        width="190" />
+       <scroll_list.columns
+        name="detail"
+        label="Details"
+        dynamic_width="true" />
+   </scroll_list>
+   <view_border
+    name="description_border"
+    follows="left|right|bottom"
+    layout="topleft"
+    left="2"
+    top_pad="2"
+    height="1"
+    width="516"
+    bevel_style="none" />
+   <text
+    name="description"
+    follows="left|right|bottom"
+    layout="topleft"
+    left="6"
+    top_pad="3"
+    height="112"
+    width="508"
+    word_wrap="true"
+    allow_scroll="true"
+    parse_urls="false" />
+</floater>

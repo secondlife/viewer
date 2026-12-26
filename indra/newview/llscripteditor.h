@@ -29,6 +29,7 @@
 #define LL_SCRIPTEDITOR_H
 
 #include "lltexteditor.h"
+#include "llscriptautocomplete.h"
 #include <cstddef>
 
 class LLScriptEditor : public LLTextEditor
@@ -63,6 +64,15 @@ public:
     LLFontGL* getScriptFont();
     void onFontSizeChange();
 
+    // Code completion
+    bool    handleKeyHere(KEY key, MASK mask) override;
+    bool    handleUnicodeCharHere(llwchar uni_char) override;
+    bool    handleMouseDown(S32 x, S32 y, MASK mask) override;
+    bool    handleScrollWheel(S32 x, S32 y, S32 clicks) override;
+    void    undo() override;
+    void    redo() override;
+    void    showCompletions(bool manual);
+
   protected:
     friend class LLUICtrlFactory;
     friend class LLScriptEditorSyntaxWorker;
@@ -88,6 +98,39 @@ private:
                              LLKeywords* keywords);
     void    processPendingSyntaxApply();
     void    resetPendingSyntaxApply();
+
+    // Code completion (implemented in llscripteditorcompletion.cpp)
+    bool    handleCompletionKey(KEY key, MASK mask);
+    void    onCompletionKeyHandled(KEY key, bool handled);
+    void    hideCompletionPopups();
+    S32     getCompletionWordStart(const LLWString& text, S32 cursor) const;
+    void    buildCompletionKeywordIndex();
+    void    updateScriptSymbolCache();
+    S32     getCompletionContext(S32 pos) const;
+    void    commitCompletion(const LLScriptCompletionItem& item);
+    bool    findCallContext(const LLWString& text, S32 cursor, std::string& name, S32& name_start, S32& param_index) const;
+    bool    findSignature(const std::string& name, std::string& signature);
+    void    updateParamHint();
+    bool    jumpToPlaceholder(bool forward);
+    bool    isCallStatement(const LLWString& text, S32 start, S32 cursor) const;
+    bool    getSnippetArguments(std::vector<std::pair<S32, S32>>& args, S32& open, S32& close) const;
+
+    script_completion_items_t mCompletionKeywords;
+    script_completion_items_t mScriptSymbols;   // names declared in the script
+    std::vector<LLScriptBlock> mScriptBlocks;
+    S32         mScriptSymbolsGeneration = -1;
+    bool        mScriptSymbolsLuau = false;
+    bool        mScriptSymbolsValid = false;
+    U32         mCompletionKeywordsGeneration = 0;
+    size_t      mCompletionKeywordsCount = 0;
+    bool        mCompletionKeywordsLuau = false;
+    bool        mCompletionKeywordsValid = false;
+    bool        mAutocompleteManual = false;
+    bool        mSwallowCompletionSpace = false;
+    bool        mSnippetActive = false;     // a function call with placeholders was just inserted
+    bool        mSnippetSemicolon = false;  // ...and a ";" was added after it
+    S32         mSnippetNameStart = 0;
+    LLWString   mSnippetName;
 
     LLKeywords  mKeywordsLua;
     LLKeywords  mKeywordsLSL;
