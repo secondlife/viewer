@@ -65,7 +65,11 @@ LLExternalEditor::EErrorCode LLExternalEditor::setCommand(const std::string& env
     }
 
     string_vec_t tokens;
-    tokenize(tokens, cmd);
+    if (tokenize(tokens, cmd) == 0)
+    {
+        LL_WARNS() << "Failed to parse editor command [" << cmd << "]" << LL_ENDL;
+        return EC_PARSE_ERROR;
+    }
 
     // Check executable for existence.
     std::string bin_path = tokens[0];
@@ -162,7 +166,7 @@ size_t LLExternalEditor::tokenize(string_vec_t& tokens, const std::string& str)
         }
         else if (!strncmp(" ",(*token_iter).c_str(),2))
         {
-            if(inside_quotes)
+            if(inside_quotes && !tokens.empty())
             {
                 tokens.back().append(std::string(" "));
                 last_was_space = true;
