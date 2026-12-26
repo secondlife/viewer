@@ -6906,7 +6906,7 @@
   <key>PreviewSpecular0</key>
   <map>
     <key>Comment</key>
-    <string>Diffise color of preview light 0.</string>
+    <string>Specular color of preview light 0.</string>
     <key>Persist</key>
     <integer>1</integer>
     <key>Type</key>
@@ -6923,7 +6923,7 @@
   <key>PreviewSpecular1</key>
   <map>
     <key>Comment</key>
-    <string>Diffise color of preview light 1.</string>
+    <string>Specular color of preview light 1.</string>
     <key>Persist</key>
     <integer>1</integer>
     <key>Type</key>
@@ -6940,7 +6940,7 @@
   <key>PreviewSpecular2</key>
   <map>
     <key>Comment</key>
-    <string>Diffise color of preview light 2.</string>
+    <string>Specular color of preview light 2.</string>
     <key>Persist</key>
     <integer>1</integer>
     <key>Type</key>
@@ -8607,7 +8607,7 @@
   <key>RenderHighlightColor</key>
   <map>
     <key>Comment</key>
-    <string>Brightness of mouseover highlights.</string>
+    <string>Color of mouseover highlights.</string>
     <key>Persist</key>
     <integer>1</integer>
     <key>Type</key>
@@ -9673,7 +9673,7 @@
   <key>RenderSkyAutoAdjustBlueDensityScale</key>
   <map>
     <key>Comment</key>
-    <string>Blue Horizon Scale value to use when auto-adjusting legacy skies</string>
+    <string>Blue Density Scale value to use when auto-adjusting legacy skies</string>
     <key>Persist</key>
     <integer>1</integer>
     <key>Type</key>
@@ -11785,7 +11785,7 @@
     <key>SkyMoonDefaultPosition</key>
     <map>
       <key>Comment</key>
-      <string>Default position of sun in sky (direction in world coordinates)</string>
+      <string>Default position of moon in sky (direction in world coordinates)</string>
       <key>Persist</key>
       <integer>1</integer>
       <key>Type</key>
@@ -14366,7 +14366,7 @@
     <key>renderbeacons</key>
     <map>
       <key>Comment</key>
-      <string>Beacon / Highlight particle generators</string>
+      <string>Show beacons for the object types selected in the Beacons floater</string>
       <key>Persist</key>
       <integer>1</integer>
       <key>Type</key>
@@ -14377,7 +14377,7 @@
     <key>renderhighlights</key>
     <map>
       <key>Comment</key>
-      <string>Beacon / Highlight scripted objects with touch function</string>
+      <string>Show highlights for the object types selected in the Beacons floater</string>
       <key>Persist</key>
       <integer>1</integer>
       <key>Type</key>
@@ -14971,7 +14971,7 @@
     <key>GridStatusFloaterRect</key>
     <map>
         <key>Comment</key>
-        <string>Web profile floater dimensions</string>
+        <string>Grid status floater dimensions</string>
         <key>Persist</key>
         <integer>1</integer>
         <key>Type</key>
