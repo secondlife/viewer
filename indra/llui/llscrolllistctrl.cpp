@@ -946,6 +946,7 @@ void LLScrollListCtrl::swapWithPrevious(S32 index)
     if (index <= 0)
     {
         // At beginning of list, don't do anything
+        return;
     }
 
     updateSort();
