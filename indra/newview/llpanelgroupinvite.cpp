@@ -511,6 +511,7 @@ void LLPanelGroupInvite::addUsers(uuid_vec_t& agent_ids)
                 //when there is no cached name we should remove resident from agent_ids list to avoid breaking of sequence
                 // removed id will be added in callback
                 agent_ids.erase(agent_ids.begin() + i);
+                --i; // the next id now sits at index i
             }
             else
             {
