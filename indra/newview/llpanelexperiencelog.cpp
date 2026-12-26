@@ -168,6 +168,8 @@ void LLPanelExperienceLog::refresh()
                 }
                 ++items;
             }
+            // The skip only applies to the first day shown on this page
+            itemsToSkip = 0;
         } while (day != events.beginMap());
     }
     LLExperienceLog::getInstance()->setEventsToSave(events_to_save);
