@@ -2921,13 +2921,6 @@ void LLViewerWindow::draw()
 
     gGL.loadIdentity();
 
-    //S32 screen_x, screen_y;
-
-    if (!LLPipeline::RenderUIBuffer)
-    {
-        LLView::sDirtyRect = getWindowRectScaled();
-    }
-
     // Draw all nested UI views.
     // No translation needed, this view is glued to 0,0
 
