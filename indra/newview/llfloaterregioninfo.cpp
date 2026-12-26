@@ -4376,6 +4376,7 @@ bool LLPanelRegionEnvironment::refreshFromRegion(LLViewerRegion* region)
         setControlsEnabled(false);
         mCurEnvVersion = INVALID_PARCEL_ENVIRONMENT_VERSION;
         getChild<LLUICtrl>("region_text")->setValue(LLSD(""));
+        return true;
     }
     else
     {
@@ -4387,6 +4388,8 @@ bool LLPanelRegionEnvironment::refreshFromRegion(LLViewerRegion* region)
     {
         setCrossRegion(true);
         mCurEnvVersion = INVALID_PARCEL_ENVIRONMENT_VERSION;
+        setControlsEnabled(false);
+        return true;
     }
     setCrossRegion(false);
 
