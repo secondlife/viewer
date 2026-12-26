@@ -947,13 +947,13 @@ void LLAssetStorage::downloadInvItemCompleteCallback(
     LLInvItemRequest *req = (LLInvItemRequest*)user_data;
     if(!req)
     {
-        LL_WARNS("AssetStorage") << "LLAssetStorage::downloadEstateAssetCompleteCallback called"
+        LL_WARNS("AssetStorage") << "LLAssetStorage::downloadInvItemCompleteCallback called"
             " without a valid request." << LL_ENDL;
         return;
     }
     if (!gAssetStorage)
     {
-        LL_WARNS("AssetStorage") << "LLAssetStorage::downloadCompleteCallback called without any asset system, aborting!" << LL_ENDL;
+        LL_WARNS("AssetStorage") << "LLAssetStorage::downloadInvItemCompleteCallback called without any asset system, aborting!" << LL_ENDL;
         return;
     }
 

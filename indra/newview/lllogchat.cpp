@@ -898,12 +898,12 @@ bool LLLogChat::deleteTranscriptContent(const std::string& directory)
             {
                 retry_count++;
                 S32 result = errno;
-                LL_WARNS("LLLogChat::deleteTranscripts") << "Problem removing " << fullpath << " - errorcode: "
+                LL_WARNS("LLLogChat::deleteTranscriptContent") << "Problem removing " << fullpath << " - errorcode: "
                     << result << " attempt " << retry_count << LL_ENDL;
 
                 if(retry_count >= 5)
                 {
-                    LL_WARNS("LLLogChat::deleteTranscripts") << "Failed to remove " << fullpath << LL_ENDL;
+                    LL_WARNS("LLLogChat::deleteTranscriptContent") << "Failed to remove " << fullpath << LL_ENDL;
                     return false;
                 }
 
@@ -913,7 +913,7 @@ bool LLLogChat::deleteTranscriptContent(const std::string& directory)
             {
                 if (retry_count)
                 {
-                    LL_WARNS("LLLogChat::deleteTranscripts") << "Successfully removed " << fullpath << LL_ENDL;
+                    LL_WARNS("LLLogChat::deleteTranscriptContent") << "Successfully removed " << fullpath << LL_ENDL;
                 }
                 break;
             }
