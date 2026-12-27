@@ -356,7 +356,7 @@ void LLViewerRegionImpl::requestBaseCapabilitiesCoro(U64 regionHandle)
         LLCore::HttpStatus status = LLCoreHttpUtil::HttpCoroutineAdapter::getStatusFromLLSD(httpResults);
         if (!status)
         {
-            LL_WARNS("AppInit", "Capabilities") << "HttpStatus error " << LL_ENDL;
+            LL_WARNS("AppInit", "Capabilities") << "HttpStatus error " << status.toString() << LL_ENDL;
             ++(impl->mSeedCapAttempts);
             // setup for retry.
             continue;
@@ -457,7 +457,7 @@ void LLViewerRegionImpl::requestBaseCapabilitiesCompleteCoro(U64 regionHandle)
         LLCore::HttpStatus status = LLCoreHttpUtil::HttpCoroutineAdapter::getStatusFromLLSD(httpResults);
         if (!status)
         {
-            LL_WARNS("AppInit", "Capabilities") << "HttpStatus error " << LL_ENDL;
+            LL_WARNS("AppInit", "Capabilities") << "HttpStatus error " << status.toString() << LL_ENDL;
             break;  // no retry
         }
 
@@ -579,7 +579,7 @@ void LLViewerRegionImpl::requestSimulatorFeatureCoro(std::string url, U64 region
         LLCore::HttpStatus status = LLCoreHttpUtil::HttpCoroutineAdapter::getStatusFromLLSD(httpResults);
         if (!status)
         {
-            LL_WARNS("AppInit", "SimulatorFeatures") << "HttpStatus error retrying" << LL_ENDL;
+            LL_WARNS("AppInit", "SimulatorFeatures") << "HttpStatus error " << status.toString() << ", retrying" << LL_ENDL;
             continue;
         }
 
