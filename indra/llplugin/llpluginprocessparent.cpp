@@ -455,7 +455,7 @@ void LLPluginProcessParent::idle(void)
                     }
                 }
 
-                LL_DEBUGS("Plugin") << "Bound tcp socket to port: " << addr->port << LL_ENDL;
+                LL_DEBUGS("Plugin") << "Bound tcp socket to port: " << mBoundPort << LL_ENDL;
 
                 // Make the listen socket non-blocking
                 status = apr_socket_opt_set(mListenSocket->getSocket(), APR_SO_NONBLOCK, 1);
