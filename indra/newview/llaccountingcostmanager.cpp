@@ -83,7 +83,7 @@ void LLAccountingCostManager::accountingCostCoro(std::string url,
         }
         else
         {
-            LL_INFOS() << "Invalid selection type " << LL_ENDL;
+            LL_WARNS() << "Invalid selection type " << selectionType << LL_ENDL;
             return;
         }
 
