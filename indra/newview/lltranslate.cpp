@@ -210,7 +210,7 @@ void LLTranslationAPIHandler::translateMessageCoro(LanguagePair_t fromTo, std::s
 {
     LLCore::HttpRequest::policy_t httpPolicy(LLCore::HttpRequest::DEFAULT_POLICY_ID);
     LLCoreHttpUtil::HttpCoroutineAdapter::ptr_t
-        httpAdapter = std::make_shared<LLCoreHttpUtil::HttpCoroutineAdapter>("getMerchantStatusCoro", httpPolicy);
+        httpAdapter = std::make_shared<LLCoreHttpUtil::HttpCoroutineAdapter>("translateMessageCoro", httpPolicy);
     LLCore::HttpRequest::ptr_t httpRequest = std::make_shared<LLCore::HttpRequest>();
     LLCore::HttpOptions::ptr_t httpOpts = std::make_shared<LLCore::HttpOptions>();
     LLCore::HttpHeaders::ptr_t httpHeaders = std::make_shared<LLCore::HttpHeaders>();
@@ -463,7 +463,7 @@ bool LLGoogleTranslationHandler::parseTranslation(
     auto text_val = boost::json::try_value_to<std::string>(*translated_text);
     if (!text_val)
     {
-        LL_WARNS() << "Failed to parse translation" << text_val.error() << LL_ENDL;
+        LL_WARNS() << "Failed to parse translation: " << text_val.error() << LL_ENDL;
         return false;
     }
 
@@ -703,7 +703,7 @@ bool LLAzureTranslationHandler::parseResponse(
     auto text_val = boost::json::try_value_to<std::string>(*translated_text);
     if (!lang_val || !text_val)
     {
-        LL_WARNS() << "Failed to parse translation" << lang_val.error() << text_val.error() << LL_ENDL;
+        LL_WARNS() << "Failed to parse translation: " << lang_val.error() << " " << text_val.error() << LL_ENDL;
         return false;
     }
 
