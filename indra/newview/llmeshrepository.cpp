@@ -1364,7 +1364,7 @@ void LLMeshRepoThread::loadMeshLOD(const LLUUID& mesh_id, const LLVolumeParams& 
             }
             else
             {
-                LL_WARNS(LOG_MESH) << "Invalid LOD request: " << lod << "for mesh" << mesh_id << LL_ENDL;
+                LL_WARNS(LOG_MESH) << "Invalid LOD request: " << lod << " for mesh " << mesh_id << LL_ENDL;
             }
             llassert_msg(lod < LLModel::NUM_LODS, "Requested lod is out of bounds");
         }
@@ -2368,7 +2368,7 @@ EMeshProcessingResult LLMeshRepoThread::headerReceived(const LLVolumeParams& mes
                     //
                     // Todo: Improve mLoadingMeshes and once done turn this into an assert.
                     // Low priority since such situation should be relatively rare
-                    LL_INFOS(LOG_MESH) << "Multiple dupplicate requests for mesd ID:  " << mesh_id << " LOD: " << i
+                    LL_INFOS(LOG_MESH) << "Multiple duplicate requests for mesh ID:  " << mesh_id << " LOD: " << i
                         << LL_ENDL;
                 }
                 if (pending_lods[i] > 0 && lod_size[i] > 0)
@@ -5268,19 +5268,19 @@ F32 LLMeshRepository::getStreamingCostLegacy(LLUUID mesh_id, F32 radius, S32* by
             F32 ref_weighted_tris = data.getRadiusWeightedTris(radius);
             if (!is_approx_equal(ref_streaming_cost,result))
             {
-                LL_WARNS() << mesh_id << "streaming mismatch " << result << " " << ref_streaming_cost << LL_ENDL;
+                LL_WARNS() << mesh_id << " streaming mismatch " << result << " " << ref_streaming_cost << LL_ENDL;
             }
             if (unscaled_value && !is_approx_equal(ref_weighted_tris,*unscaled_value))
             {
-                LL_WARNS() << mesh_id << "weighted_tris mismatch " << *unscaled_value << " " << ref_weighted_tris << LL_ENDL;
+                LL_WARNS() << mesh_id << " weighted_tris mismatch " << *unscaled_value << " " << ref_weighted_tris << LL_ENDL;
             }
             if (bytes && (*bytes != data.getSizeTotal()))
             {
-                LL_WARNS() << mesh_id << "bytes mismatch " << *bytes << " " << data.getSizeTotal() << LL_ENDL;
+                LL_WARNS() << mesh_id << " bytes mismatch " << *bytes << " " << data.getSizeTotal() << LL_ENDL;
             }
             if (bytes_visible && (lod >=0) && (lod < LLVolumeLODGroup::NUM_LODS) && (*bytes_visible != data.getSizeByLOD(lod)))
             {
-                LL_WARNS() << mesh_id << "bytes_visible mismatch " << *bytes_visible << " " << data.getSizeByLOD(lod) << LL_ENDL;
+                LL_WARNS() << mesh_id << " bytes_visible mismatch " << *bytes_visible << " " << data.getSizeByLOD(lod) << LL_ENDL;
             }
         }
         else
