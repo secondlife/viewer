@@ -662,7 +662,7 @@ void    LLNavigationBar::showTeleportHistoryMenu(LLUICtrl* btn_ctrl)
     {
         if(mHistoryMenuConnection.connected())
         {
-            LL_WARNS("Navgationbar")<<"mHistoryMenuConnection should be disconnected at this moment."<<LL_ENDL;
+            LL_WARNS("LLNavigationBar")<<"mHistoryMenuConnection should be disconnected at this moment."<<LL_ENDL;
             mHistoryMenuConnection.disconnect();
         }
         mHistoryMenuConnection = gMenuHolder->setMouseUpCallback(boost::bind(&LLNavigationBar::onNavigationButtonHeldUp, this, nav_button));
