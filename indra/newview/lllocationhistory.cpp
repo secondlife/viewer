@@ -166,7 +166,7 @@ void LLLocationHistory::load()
         std::istringstream iss(line);
         if (parser->parse(iss, s_item, line.length()) == LLSDParser::PARSE_FAILURE)
         {
-            LL_INFOS()<< "Parsing saved teleport history failed" << LL_ENDL;
+            LL_WARNS()<< "Parsing saved location history failed" << LL_ENDL;
             break;
         }
 
