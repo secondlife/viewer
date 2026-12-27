@@ -449,8 +449,6 @@ void LLFloaterAvatarPicker::findByNameCoro(std::string url, LLUUID queryID, std:
     LLCore::HttpRequest::ptr_t httpRequest = std::make_shared<LLCore::HttpRequest>();
     LLCore::HttpOptions::ptr_t httpOpts = std::make_shared<LLCore::HttpOptions>();
 
-    LL_INFOS("HttpCoroutineAdapter", "genericPostCoro", "Agent") << "Generic POST for " << url << LL_ENDL;
-
     httpOpts->setTimeout(AVATAR_PICKER_SEARCH_TIMEOUT);
 
     LLSD result = httpAdapter->getAndSuspend(httpRequest, url, httpOpts);
