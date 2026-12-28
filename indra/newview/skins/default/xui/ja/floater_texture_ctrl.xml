@@ -36,17 +36,6 @@
 	</scroll_list>
 	<combo_box tool_tip="ベイクするテクスチャを選択" name="l_bake_use_texture_combo_box">
 		<combo_box.item label="なし" name="None"/>
-		<combo_box.item label="BAKED_HEAD" name="BAKED_HEAD"/>
-		<combo_box.item label="BAKED_UPPER" name="BAKED_UPPER"/>
-		<combo_box.item label="BAKED_LOWER" name="BAKED_LOWER"/>
-		<combo_box.item label="BAKED_EYES" name="BAKED_EYES"/>
-		<combo_box.item label="BAKED_SKIRT" name="BAKED_SKIRT"/>
-		<combo_box.item label="BAKED_HAIR" name="BAKED_HAIR"/>
-		<combo_box.item label="BAKED_LEFTARM" name="BAKED_LEFTARM"/>
-		<combo_box.item label="BAKED_LEFTLEG" name="BAKED_LEFTLEG"/>
-		<combo_box.item label="BAKED_AUX1" name="BAKED_AUX1"/>
-		<combo_box.item label="BAKED_AUX2" name="BAKED_AUX2"/>
-		<combo_box.item label="BAKED_AUX3" name="BAKED_AUX3"/>
 	</combo_box>
 	<check_box label="すぐ反映" name="apply_immediate_check"/>
 	<button label="ＯＫ" label_selected="ＯＫ" name="Select"/>

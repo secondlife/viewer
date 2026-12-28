@@ -19,9 +19,6 @@
 		<text name="select_language_label_2">
 			二次言語：
 		</text>
-		<combo_box name="language_select_combo_2">
-			<combo_box.item label="en" name="item1" />
-		</combo_box>
 		<button label="表示" tool_tip="選択したＸＭＬファイルで定義されたＸＵＩフロータを表示します。" name="display_floater_2"/>
 		<button label="非表示" tool_tip="現在表示されているフローターが存在する場合は、それを閉じます。" name="close_displayed_floater_2"/>
 		<button label="スキーマをエクスポート" name="export_schema"/>

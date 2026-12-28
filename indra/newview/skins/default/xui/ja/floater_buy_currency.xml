@@ -34,9 +34,6 @@
 			<text name="currency_action">
 				購入金額を選択
 			</text>
-			<line_editor label="L$" name="currency_amt">
-				1234
-			</line_editor>
 			<text name="currency_est">
 				平均[LOCALAMOUNT]
 			</text>

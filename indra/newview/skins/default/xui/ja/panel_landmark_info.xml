@@ -19,9 +19,6 @@
 	<string name="acquired_date">
 		[year,datetime,slt]年[mth,datetime,slt]月[day,datetime,slt]日（[wkday,datetime,slt]）[hour,datetime,slt]：[min,datetime,slt]：[second,datetime,slt]
 	</string>
-	<string name="icon_PG" value="Parcel_PG_Dark"/>
-	<string name="icon_M" value="Parcel_M_Dark"/>
-	<string name="icon_R" value="Parcel_R_Dark"/>
 	<button name="back_btn" tool_tip="戻る"/>
 	<text name="title" value="場所のプロフィール"/>
 	<scroll_container name="place_scroll">

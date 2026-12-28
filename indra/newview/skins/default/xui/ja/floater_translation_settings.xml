@@ -55,12 +55,6 @@
 	<text name="azure_api_endoint_label">
 		エンドポイント：
 	</text>
-	<combo_box name="azure_api_endpoint_combo" value="https://api.cognitive.microsofttranslator.com">
-		<combo_box.item label="https://api.cognitive.microsofttranslator.com" name="global" value="https://api.cognitive.microsofttranslator.com"/>
-		<combo_box.item label="https://api-apc.cognitive.microsofttranslator.com" name="api-apc" value="https://api-apc.cognitive.microsofttranslator.com"/>
-		<combo_box.item label="https://api-eur.cognitive.microsofttranslator.com" name="api-eur" value="https://api-eur.cognitive.microsofttranslator.com"/>
-		<combo_box.item label="https://api-nam.cognitive.microsofttranslator.com" name="api-nam" value="https://api-nam.cognitive.microsofttranslator.com"/>
-	</combo_box>
 	<text name="azure_api_key_label">
 		Azureキー：
 	</text>
@@ -86,7 +80,6 @@
 	</text>
 	<combo_box name="deepl_api_domain_combo">
 		<combo_box.item label="DeepL無料版" name="global"/>
-		<combo_box.item label="DeepL Pro" name="api-apc"/>
 	</combo_box>
 	<line_editor default_text="DeepL APIのキーを入力して「認証」をクリックしてください。" name="deepl_api_key"/>
 	<button label="認証" name="verify_deepl_api_key_btn"/>

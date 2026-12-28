@@ -23,7 +23,5 @@
 	<text name="TimeText" tool_tip="現在時刻（太平洋時間）">
 		午前 24:00 PST
 	</text>
-	<icon image_name="Cam_FreeCam_Off" name="presets_icon_camera"/>
-	<icon image_name="Presets_Icon" name="presets_icon_graphic"/>
 	<button name="media_toggle_btn" tool_tip="すべてのメディア（音楽、ビデオ、Webページ）を開始／停止します。"/>
 </panel>

@@ -19,9 +19,6 @@
 		最大ＬｏＤ解像度：
 	</text>
 	<combo_box tool_tip="「詳細レベル」テクスチャの最大解像度を指定します。" name="MaxTextureResolution">
-		<combo_box.item label="512" name="512"/>
-		<combo_box.item label="1024" name="1024"/>
-		<combo_box.item label="2048" name="2048"/>
 	</combo_box>
 	<check_box label="垂直同期を有効化" tool_tip="フレームレートをモニターのリフレッシュレートに同期させ、スムーズなパフォーマンスを実現します。" name="vsync"/>
 	<text name="AvatarText">
@@ -141,12 +138,6 @@
 	<text name="MirrorResolutionText">
 		ミラーの解像度：
 	</text>
-	<combo_box name="MirrorResolution">
-		<combo_box.item label="256" name="0" value="256"/>
-		<combo_box.item label="512" name="1" value="512"/>
-		<combo_box.item label="1024" name="2" value="1024"/>
-		<combo_box.item label="2048" name="3" value="2048"/>
-	</combo_box>
 	<text name="HeroProbeUpdateText">
 		ミラーの更新頻度：
 	</text>
@@ -168,6 +159,4 @@
 	<button label="推奨設定値にリセット" name="Defaults"/>
 	<button label="ＯＫ" label_selected="ＯＫ" name="OK"/>
 	<button label="キャンセル" label_selected="キャンセル" name="Cancel"/>
-	<check_box label="RenderAvatarMaxComplexity" name="RenderAvatarMaxComplexity"/>
-	<check_box label="RenderAvatarMaxNonImpostors" name="RenderAvatarMaxNonImpostors"/>
 </floater>

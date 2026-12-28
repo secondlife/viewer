@@ -1,13 +1,10 @@
 <?xml version="1.0" encoding="utf-8" standalone="yes"?>
 <floater title="ワールドマップ" name="worldmap">
 	<floater.string name="UnnamedParcel">（名前のない区画）</floater.string>
-	<string name="collapse_icon" value="map_ui_collapse_icon.png"/>
-	<string name="expand_icon" value="map_ui_expand_icon.png"/>
 	<string name="collapse_tooltip" value="マップ操作パネルを隠す"/>
 	<string name="expand_tooltip" value="マップ操作を表示"/>
 	<layout_stack name="floater_map_stack">
 		<layout_panel name="map_lp">
-			<panel filename="panel_world_map.xml" name="objects_mapview"/>
 			<panel name="expand_btn_panel" tool_tip="マップ操作パネルを隠す">
 				<icon name="expand_collapse_icon" tool_tip="マップ操作パネルを隠す"/>
 			</panel>
@@ -23,7 +20,6 @@
 				<text name="me_label">
 					自分
 				</text>
-				<check_box control_name="MapShowPeople" name="people_chk"/>
 				<text name="person_label">
 					人物
 				</text>

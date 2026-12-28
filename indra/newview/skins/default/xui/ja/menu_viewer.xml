@@ -3,7 +3,6 @@
 	<menu label="私" name="Me">
 		<menu_item_call label="マーケットプレイスの出品リスト…" name="MarketplaceListings"/>
 		<menu_item_call label="アカウントのダッシュボード…" name="Manage My Account"/>
-		<menu_item_call label="[Membership]" name="Membership"/>
 		<menu_item_call label="L$ の購入…" name="Buy and Sell L$"/>
 		<menu_item_check label="インベントリ…" name="Inventory"/>
 		<menu_item_call label="新着のインベントリのウィンドウ" name="NewInventoryWindow"/>

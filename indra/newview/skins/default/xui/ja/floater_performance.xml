@@ -57,9 +57,4 @@
 			</text>
 		</panel>
 	</panel>
-	<panel filename="panel_performance_nearby.xml" name="panel_performance_nearby"/>
-	<panel filename="panel_performance_complexity.xml" name="panel_performance_complexity"/>
-	<panel filename="panel_performance_preferences.xml" name="panel_performance_preferences"/>
-	<panel filename="panel_performance_huds.xml" name="panel_performance_huds"/>
-	<panel filename="panel_performance_autoadjustments.xml" name="panel_performance_autoadjustments"/>
 </floater>

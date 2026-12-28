@@ -67,7 +67,6 @@ Ctrlキーを押しながら、メンバー名をクリックすることで複�
 			<button label="住人をバンする" tool_tip="グループから住人をバンします。" name="ban_create"/>
 			<button label="バンの解除" tool_tip="選択した住人のバンを解除します。" name="ban_delete"/>
 			<button tool_tip="バンリストをリフレッシュします。" name="ban_refresh"/>
-			<text name="ban_count" width="100"/>
 		</panel>
 	</tab_container>
 	<panel name="members_footer">

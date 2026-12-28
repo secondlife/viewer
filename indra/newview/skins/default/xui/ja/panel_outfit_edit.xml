@@ -4,10 +4,6 @@
 	<string name="No Outfit" value="アウトフィットなし"/>
 	<string name="unsaved_changes" value="保存されていない変更"/>
 	<string name="now_editing" value="編集中"/>
-	<string name="folder_view_off" value="Hierarchy_View_Disabled" translate="false"/>
-	<string name="folder_view_on" value="Hierarchy_View_On" translate="false"/>
-	<string name="list_view_off" value="List_View_Disabled" translate="false"/>
-	<string name="list_view_on" value="List_View_On" translate="false"/>
 	<panel.string name="not_available">
 		（無し）
 	</panel.string>
@@ -22,7 +18,6 @@
 	<string name="replace_body_part" value="クリックして既存のシェイプと置き換える"/>
 	<text name="title" value="アウトフィットのパーツを編集"/>
 	<panel name="header_panel">
-		<icon name="outfit_icon" top="2"/>
 		<panel name="outfit_name_and_status">
 			<text name="status" value="編集中…"/>
 			<text name="curr_outfit_name" value="［現在のアウトフィット］"/>
@@ -40,7 +35,6 @@
 			</layout_stack>
 		</layout_panel>
 		<layout_panel name="add_wearables_panel">
-			<icon follows="left|top|right" height="10" image_name="Dragbar" left="0" top_pad="-9" width="313"/>
 			<button label="アイテムを着用" name="plus_btn"/>
 		</layout_panel>
 	</layout_stack>

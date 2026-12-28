@@ -13,47 +13,6 @@
 	<global name="implicitclosebutton">
 		閉じる
 	</global>
-	<template name="okbutton">
-		<form>
-			<button name="OK_okbutton" text="$yestext"/>
-		</form>
-	</template>
-	<template name="okignore">
-		<form>
-			<button name="OK_okignore" text="$yestext"/>
-		</form>
-	</template>
-	<template name="okcancelbuttons">
-		<form>
-			<button name="OK_okcancelbuttons" text="$yestext"/>
-			<button name="Cancel_okcancelbuttons" text="$notext"/>
-		</form>
-	</template>
-	<template name="okcancelignore">
-		<form>
-			<button name="OK_okcancelignore" text="$yestext"/>
-			<button name="Cancel_okcancelignore" text="$notext"/>
-		</form>
-	</template>
-	<template name="okhelpbuttons">
-		<form>
-			<button name="OK_okhelpbuttons" text="$yestext"/>
-			<button name="Help" text="$helptext"/>
-		</form>
-	</template>
-	<template name="okhelpignore">
-		<form>
-			<button name="OK_okhelpignore" text="$yestext"/>
-			<button name="Help_okhelpignore" text="$helptext"/>
-		</form>
-	</template>
-	<template name="yesnocancelbuttons">
-		<form>
-			<button name="Yes" text="$yestext"/>
-			<button name="No" text="$notext"/>
-			<button name="Cancel_yesnocancelbuttons" text="$canceltext"/>
-		</form>
-	</template>
 	<notification label="不明な通知メッセージ" name="MissingAlert" functor="GenericAcknowledge">現在使用中の[APP_NAME]のバージョンでは、受け取った通知メッセージを表示することができません。
 最新のビューアがインストールされている事をご確認ください。
 
@@ -291,12 +250,6 @@
 	<notification name="PanelGroupApply">
 		[NEEDS_APPLY_MESSAGE]
 [WANT_APPLY_MESSAGE]
-		<tag>
-			group
-		</tag>
-		<tag>
-			fail
-		</tag>
 		<usetemplate canceltext="キャンセル" notext="変更を無視" yestext="変更を適用" name="yesnocancelbuttons"/>
 	</notification>
 	<notification name="MustSpecifyGroupNoticeSubject">
@@ -558,9 +511,6 @@ L$が不足しているので、このグループに参加することができ
 アバターのユーザ名を入力してください。
 
 [SECOND_LIFE]に入るにはアカウントが必要です。今すぐアカウントを作成しますか？
-		<tag>
-			confirm
-		</tag>
 		<usetemplate notext="もう一度試す" yestext="新しいアカウントを作成" name="okcancelbuttons"/>
 	</notification>
 	<notification name="InvalidCredentialFormat">
@@ -714,9 +664,6 @@ L$が不足しているので、このグループに参加することができ
 このためパフォーマンスが低下する場合があります。恐れ入りますが[SUPPORT_SITE]は、サポートされていないシステム構成に対する技術的サポートを提供できません。
 
 詳細について、[_URL] を確認しますか？
-		<tag>
-			fail
-		</tag>
 		<url name="url" option="0">
 			https://secondlife.com/system-requirements?lang=ja
 		</url>
@@ -979,7 +926,6 @@ L$が不足しているので、このグループに参加することができ
 	<notification label="フォルダ作成" name="CreateLandmarkFolder">
 		フォルダ名を入力してください：
 		<form name="form">
-			<input name="message" type="text"/>
 			<button text="ＯＫ" name="OK"/>
 			<button text="キャンセル" name="Cancel"/>
 		</form>
@@ -1118,9 +1064,6 @@ L$が不足しているので、このグループに参加することができ
 	<notification name="CannotDeedLandNoGroup">
 		土地を寄贈できません：
 グループが選択されていません。
-		<tag>
-			fail
-		</tag>
 	</notification>
 	<notification name="CannotDeedLandNoRegion">
 		土地を寄贈できません：
@@ -1317,9 +1260,6 @@ L$が不足しているので、このグループに参加することができ
 		辞書[DIC_NAME]に「aff」ファイルがないようです。これはこの辞書が「セカンダリ」辞書であることを意味します。
 この辞書は追加辞書として使用できますが、メイン辞書としては使用できません。詳細については下記をご覧ください。
 https://wiki.secondlife.com/wiki/Adding_Spelling_Dictionaries
-		<tag>
-			fail
-		</tag>
 	</notification>
 	<notification name="SpellingDictImportFailed">
 		[FROM_NAME]から[TO_NAME]へコピーすることはできません。
@@ -1485,9 +1425,6 @@ https://wiki.secondlife.com/wiki/Adding_Spelling_Dictionaries
 土地の購入価格は所有者に返金されません。寄贈された区画が売却されると、販売価格はグループメンバーの間で均等に分配されます。
 
 この[AREA]㎡の土地をグループ「&lt;nolink&gt;[GROUP_NAME]&lt;/nolink&gt;」に寄贈してもよろしいですか？
-		<tag>
-			confirm
-		</tag>
 		<usetemplate notext="キャンセル" yestext="ＯＫ" name="okcancelbuttons"/>
 	</notification>
 	<notification name="DeedLandToGroupWithContribution">
@@ -1918,9 +1855,6 @@ https://secondlife.com/support/downloads/
 	</notification>
 	<notification name="CantOfferFriendship">
 		現在フレンド申請を送れません。数分後にもう一度お試しください。
-		<tag>
-			fail
-		</tag>
 		<usetemplate yestext="ＯＫ" name="okbutton"/>
 	</notification>
 	<notification name="DoNotDisturbModeSet">
@@ -2099,16 +2033,10 @@ https://community.secondlife.com/knowledgebase/%E6%97%A5%E6%9C%AC%E8%AA%9E%E3%83
 	</notification>
 	<notification label="不動産を選択" name="EstateAllowedGroupAdd">
 		この不動産限定のグループ許可リストに追加しますか？それとも、[ALL_ESTATES]のグループ許可リストに追加しますか？
-		<tag>
-			confirm
-		</tag>
 		<usetemplate canceltext="キャンセル" notext="すべての不動産" yestext="この不動産" name="yesnocancelbuttons"/>
 	</notification>
 	<notification label="不動産を選択" name="EstateAllowedGroupRemove">
 		この不動産限定の許可リストから削除しますか？それとも、[ALL_ESTATES] から削除しますか？
-		<tag>
-			confirm
-		</tag>
 		<usetemplate canceltext="キャンセル" notext="すべての不動産" yestext="この不動産" name="yesnocancelbuttons"/>
 	</notification>
 	<notification label="不動産を選択" name="EstateBannedAgentAdd">
@@ -2171,9 +2099,6 @@ https://community.secondlife.com/knowledgebase/%E6%97%A5%E6%9C%AC%E8%AA%9E%E3%83
 	<notification name="RegionEntryAccessBlocked">訪問しようとしているリージョンには、現在の初期設定を超えるレーティングのコンテンツが含まれています。「私」＞「初期設定」＞「一般」を選択して、初期設定を変更できます。
 
 レーティング制限に関する詳細情報は、[https://community.secondlife.com/knowledgebase/%E6%97%A5%E6%9C%AC%E8%AA%9E%E3%83%8A%E3%83%AC%E3%83%83%E3%82%B8%E3%83%99%E3%83%BC%E3%82%B9/%E3%83%AC%E3%83%BC%E3%83%86%E3%82%A3%E3%83%B3%E3%82%B0%E5%8C%BA%E5%88%86-r323/ こちら]をご覧になってください。
-		<tag>
-			confirm
-		</tag>
 		<usetemplate yestext="ＯＫ" name="okbutton"/>
 	</notification>
 	<notification name="RegionEntryAccessBlocked_AdultsOnlyContent">
@@ -2241,15 +2166,9 @@ https://community.secondlife.com/knowledgebase/%E6%97%A5%E6%9C%AC%E8%AA%9E%E3%83
 		<usetemplate yestext="ＯＫ" name="okbutton"/>
 	</notification>
 	<notification name="PreferredMaturityChanged">今後、[RATING]コンテンツ付きのリージョンを訪問しようとしているという通知を受け取りません。後でメニューバーの「私」＞「初期設定」＞「一般」を使用して、コンテンツの初期設定を変更できます。
-		<tag>
-			fail
-		</tag>
 		<usetemplate yestext="ＯＫ" name="okbutton"/>
 	</notification>
 	<notification name="MaturityChangeError">現在、[PREFERRED_MATURITY]コンテンツを表示するように初期設定を変更できませんでした。あなたの初期設定は、[ACTUAL_MATURITY]コンテンツを表示するようにリセットされました。メニューバーの「私」＞「初期設定」＞「一般」を使用して、もう一度初期設定を変更できます。
-		<tag>
-			fail
-		</tag>
 		<usetemplate yestext="ＯＫ" name="okbutton"/>
 	</notification>
 	<notification name="RegionTPAccessBlocked_NotifyAdultsOnly">
@@ -2345,9 +2264,6 @@ https://community.secondlife.com/knowledgebase/%E6%97%A5%E6%9C%AC%E8%AA%9E%E3%83
 	</notification>
 	<notification name="SetGroupMature">
 		このグループに「Moderate」コンテンツが含まれていますか？
-		<tag>
-			confirm
-		</tag>
 		<usetemplate canceltext="キャンセル" notext="いいえ" yestext="はい" name="yesnocancelbuttons"/>
 	</notification>
 	<notification label="再起動を確認" name="ConfirmRestart">このリージョンを2分後に再起動しようとしています。このまま続けてもよろしいですか？
@@ -2433,12 +2349,6 @@ https://community.secondlife.com/knowledgebase/%E6%97%A5%E6%9C%AC%E8%AA%9E%E3%83
 
 このまま購入を続けてもよろしいですか？
 パスワードを再入力し、「ＯＫ」をクリックしてください。
-		<tag>
-			confirm
-		</tag>
-		<tag>
-			funds
-		</tag>
 		<form name="form">
 			<button text="ＯＫ" name="ConfirmPurchase"/>
 			<button text="キャンセル" name="Cancel"/>
@@ -3308,9 +3218,6 @@ Webページにリンクすると、他人がこの場所に簡単にアクセ�
 
 [QUESTIONS]
 よろしいですか？
-		<tag>
-			fail
-		</tag>
 		<form name="form">
 			<button text="はい" name="Yes"/>
 			<button text="いいえ" name="No"/>

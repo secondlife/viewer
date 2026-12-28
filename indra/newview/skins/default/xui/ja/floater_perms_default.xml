@@ -40,7 +40,6 @@
 		<text tool_tip="自然環境の設定を作成したときのデフォルトの権限を設定します。" name="label_13">
 			自然環境の設定
 		</text>
-		<check_box name="env_settings_c" value="true"/>
 		<text tool_tip="マテリアルを作成したときのデフォルトの権限を設定します。" name="label_14">
 			マテリアル
 		</text>

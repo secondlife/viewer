@@ -61,13 +61,6 @@
 			<combo_box.item label="フィルタなし" name="NoFilter" value="NoFilter"/>
 		</combo_box>
 	</panel>
-	<panel_container name="panel_container">
-		<panel name="panel_snapshot_options" filename="panel_snapshot_options.xml"/>
-		<panel name="panel_snapshot_profile" filename="panel_snapshot_profile.xml"/>
-		<panel name="panel_snapshot_postcard" filename="panel_snapshot_postcard.xml"/>
-		<panel name="panel_snapshot_inventory" filename="panel_snapshot_inventory.xml"/>
-		<panel name="panel_snapshot_local" filename="panel_snapshot_local.xml"/>
-	</panel_container>
 	<panel name="succeeded_panel">
 		<text name="succeeded_lbl">
 				成功しました

@@ -215,8 +215,6 @@
 					<item label="三角形の限度数" name="Triangle Limit" value="Triangle Limit"/>
 					<item label="エラーのしきい値" name="Error Threshold" value="Error Threshold"/>
 				</combo_box>
-				<text initial_value="0" name="high_triangles" value="0"/>
-				<text initial_value="0" name="high_vertices" value="0"/>
 				<text name="medium_label" value="中" initial_value="中"/>
 				<combo_box name="lod_source_medium">
 					<item label="ファイルから読み込む" name="Load from file" value="Load from file"/>
@@ -230,8 +228,6 @@
 					<item label="三角形の限度数" name="Triangle Limit" value="Triangle Limit"/>
 					<item label="エラーのしきい値" name="Error Threshold" value="Error Threshold"/>
 				</combo_box>
-				<text initial_value="0" name="medium_triangles" value="0"/>
-				<text initial_value="0" name="medium_vertices" value="0"/>
 				<text name="low_label" value="低" initial_value="低"/>
 				<combo_box name="lod_source_low">
 					<item label="ファイルから読み込む" name="Load from file" value="Load from file"/>
@@ -245,8 +241,6 @@
 					<item label="三角形の限度数" name="Triangle Limit" value="Triangle Limit"/>
 					<item label="エラーのしきい値" name="Error Threshold" value="Error Threshold"/>
 				</combo_box>
-				<text initial_value="0" name="low_triangles" value="0"/>
-				<text initial_value="0" name="low_vertices" value="0"/>
 				<text name="lowest_label" value="最低" initial_value="最低"/>
 				<combo_box name="lod_source_lowest">
 					<item label="ファイルから読み込む" name="Load from file" value="Load from file"/>
@@ -260,11 +254,8 @@
 					<item label="三角形の限度数" name="Triangle Limit" value="Triangle Limit"/>
 					<item label="エラーのしきい値" name="Error Threshold" value="Error Threshold"/>
 				</combo_box>
-				<text initial_value="0" name="lowest_triangles" value="0"/>
-				<text initial_value="0" name="lowest_vertices" value="0"/>
 				<check_box label="法線を生成" name="gen_normals"/>
 				<text name="crease_label" value="折り目の角度：" initial_value="折れ角度："/>
-				<spinner name="crease_angle" value="75"/>
 			</panel>
 			<panel label="物理効果" name="physics_panel">
 				<panel name="physics geometry">
@@ -351,7 +342,6 @@
 					<text name="Retain%_label">
 						維持率：
 					</text>
-					<combo_box name="Combine Quality" value="1"/>
 					<button label="簡素化" name="Simplify"/>
 					<button label="キャンセル" name="simplify_cancel"/>
 				</panel>
@@ -374,7 +364,6 @@
 				<text name="scale_label" width="160">
 					スケール（1＝拡大縮小なし）：
 				</text>
-				<spinner name="import_scale" value="1.0"/>
 				<text name="dimensions_label">
 					サイズ：
 				</text>
@@ -390,7 +379,6 @@
 				<text name="pelvis_offset_label">
 					Ｚオフセット（アバターの上下調整）：
 				</text>
-				<spinner name="pelvis_offset" value="0.0"/>
 				<text name="skin_too_many_joints">
 					スキンされたジョイントが多すぎます。
 				</text>
@@ -438,9 +426,6 @@
 				負荷：[SIM]
 			</text>
 			<panel name="price_breakdown_panel" width="150">
-				<text>
-					費用の内訳
-				</text>
 				<text name="price_breakdown_labels" width="100">
 					ダウンロード：
 物理効果数：
@@ -461,9 +446,6 @@
 
 
 				-->
-				<text>
-					物理効果コスト
-				</text>
 				<text name="physics_breakdown_labels">
 					基準の殻：
 メッシュ：
