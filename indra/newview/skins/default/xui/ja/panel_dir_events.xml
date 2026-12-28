@@ -23,8 +23,8 @@
 		<combo_item label="チャリティー／サポートグループ" name="Charity/SupportGroups"/>
 		<combo_item label="その他" name="Miscellaneous"/>
 	</combo_box>
-	<icon name="rating_icon_general" tool_tip="一般"/>
-	<icon name="rating_icon_adult" tool_tip="アダルト"/>
+	<icon name="rating_icon_general" tool_tip="General"/>
+	<icon name="rating_icon_adult" tool_tip="Adult"/>
 	<button name="Search" label="検索"/>
 	<scroll_list name="results">
 		<column label="名前" name="name" />

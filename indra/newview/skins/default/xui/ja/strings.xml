@@ -1157,10 +1157,10 @@ support@secondlife.com にお問い合わせください。
 		（不明）！
 	</string>
 	<string name="SIM_ACCESS_PG">
-		一般
+		General
 	</string>
 	<string name="SIM_ACCESS_ADULT">
-		アダルト
+		Adult
 	</string>
 	<string name="SIM_ACCESS_DOWN">
 		オフライン
@@ -2835,7 +2835,7 @@ https://support.secondlife.com よりSecond Lifeのサポートまでお問い�
 		Linden所在地
 	</string>
 	<string name="Adult">
-		Adult向け
+		Adult
 	</string>
 	<string name="Arts&amp;Culture">
 		芸術と文化

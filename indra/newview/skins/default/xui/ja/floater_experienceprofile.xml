@@ -60,8 +60,8 @@
 						レーティング区分：
 					</text>
 					<icons_combo_box tool_tip="体験のレーティング区分を上げると、体験を許可したすべての住人の権限がリセットされます。" name="edit_ContentRatingText">
-						<icons_combo_box.item label="アダルト" name="Adult" value="42"/>
-						<icons_combo_box.item label="全般" name="PG" value="13"/>
+						<icons_combo_box.item label="Adult" name="Adult" value="42"/>
+						<icons_combo_box.item label="General" name="PG" value="13"/>
 					</icons_combo_box>
 					<text name="edit_Location">
 						場所：

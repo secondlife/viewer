@@ -20,8 +20,8 @@
 		<combo_item label="サービス" name="Service"/>
 		<combo_item label="個人" name="Personal"/>
 	</combo_box>
-	<icon name="rating_icon_general" tool_tip="一般"/>
-	<icon name="rating_icon_adult" tool_tip="アダルト"/>
+	<icon name="rating_icon_general" tool_tip="General"/>
+	<icon name="rating_icon_adult" tool_tip="Adult"/>
 	<button name="Search" label="検索"/>
 	<scroll_list name="results">
 		<column label="名前" name="name"/>

@@ -46,10 +46,10 @@
 					イベント：
 				</text>
 				<text name="pg_label">
-					一般
+					General
 				</text>
 				<text name="events_adult_label">
-					アダルト
+					Adult
 				</text>
 			</panel>
 			<panel name="layout_panel_3">

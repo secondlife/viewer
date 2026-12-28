@@ -21,8 +21,8 @@
 			コンテンツの最大レーティング：
 		</text>
 		<icons_combo_box label="Moderate" name="maturity">
-			<icons_combo_box.item label="アダルト" name="Adult" value="42"/>
-			<icons_combo_box.item label="一般" name="PG" value="13"/>
+			<icons_combo_box.item label="Adult" name="Adult" value="42"/>
+			<icons_combo_box.item label="General" name="PG" value="13"/>
 		</icons_combo_box>
 		<scroll_list name="search_results">
 			<columns label="名前" name="experience_name"/>

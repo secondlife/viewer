@@ -9,8 +9,8 @@
 		<combo_item label="販売中－メインランド" name="MainlandSales"/>
 		<combo_item label="販売中－エステート" name="EstateSales"/>
 	</combo_box>
-	<icon name="rating_icon_general" tool_tip="一般"/>
-	<icon name="rating_icon_adult" tool_tip="アダルト"/>
+	<icon name="rating_icon_general" tool_tip="General"/>
+	<icon name="rating_icon_adult" tool_tip="Adult"/>
 	<check_box label="価格 ≦ " name="pricecheck"/>
 	<check_box label="面積 ≧ " name="areacheck"/>
 	<button label="検索" name="Search"/>

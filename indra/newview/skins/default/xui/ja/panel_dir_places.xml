@@ -20,11 +20,11 @@
 		<combo_item label="公園と自然" name="Parks&amp;Nature"/>
 		<combo_item label="住居用" name="Residential"/>
 		<combo_item label="ショッピング" name="Shopping"/>
-		<combo_item label="アダルト" name="Adult"/>
+		<combo_item label="Adult" name="Adult"/>
 		<combo_item label="その他" name="Other"/>
 	</combo_box>
-	<icon name="rating_icon_general" tool_tip="一般"/>
-	<icon name="rating_icon_adult" tool_tip="アダルト"/>
+	<icon name="rating_icon_general" tool_tip="General"/>
+	<icon name="rating_icon_adult" tool_tip="Adult"/>
 	<button name="Search" label="検索"/>
 	<scroll_list name="results">
 		<column label="名前" name="name"/>
