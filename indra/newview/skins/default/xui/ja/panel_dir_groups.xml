@@ -1,0 +1,12 @@
+<panel label="グループ" name="panel_dir_groups">
+	<button tool_tip="前のページに戻ります。" name="prev_btn"/>
+	<button tool_tip="次のページに進みます。" name="next_btn"/>
+	<text name="find">
+		検索語句を入力：
+	</text>
+	<button name="Search" label="検索"/>
+	<scroll_list name="results">
+		<column label="名前" name="name"/>
+		<column label="メンバー" name="members"/>
+	</scroll_list>
+</panel>

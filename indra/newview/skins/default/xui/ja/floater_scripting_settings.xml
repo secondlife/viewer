@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<floater title="スクリプト開発の設定" name="floater_scripting_settings">
+	<check_box label="スクリプトエラーの表示先：" name="show_script_errors"/>
+	<radio_group name="show_location">
+		<radio_item label="近くのチャット" name="0"/>
+		<radio_item label="別のウィンドウに表示" name="1"/>
+	</radio_group>
+	<text name="tip">外部スクリプトエディタ：</text>
+	<button label="参照…" name="browse_btn"/>
+	<check_box label="VS Codeとの緊密な連携" name="tight_integration"/>
+	<check_box label="WebSocket同期を有効にする" name="websocket_sync_enable"/>
+	<text name="websocket_tip">WebSocket待ち受けポート：</text>
+	<check_box label="スクリプトエラーとデバッグをWebSocketクライアントに転送する" name="websocket_forward_debug"/>
+	<button label="閉じる" name="close_btn"/>
+</floater>

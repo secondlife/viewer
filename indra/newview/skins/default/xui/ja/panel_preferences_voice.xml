@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<panel label="ボイス" name="voice_panel">
+	<slider label="ボイスチャット" name="Voice Volume"/>
+	<check_box label="有効" name="enable_voice_check"/>
+	<text name="noise_suppression_label">マイクのノイズ抑制</text>
+	<combo_box name="noise_suppression_combo">
+		<item label="オフ" name="noise_suppression_none"/>
+		<item label="低" name="noise_suppression_low"/>
+		<item label="中" name="noise_suppression_moderate"/>
+		<item label="高" name="noise_suppression_high"/>
+		<item label="最大" name="noise_suppression_max"/>
+	</combo_box>
+	<text name="Listen from">ボイスを聞く位置</text>
+	<combo_box name="ear_location_combo">
+		<item label="カメラの位置" name="camera_position"/>
+		<item label="アバターの位置" name="avatar_position"/>
+	</combo_box>
+	<check_box label="話すときにアバターの口を動かす" name="enable_lip_sync"/>
+	<check_box label="ツールバーボタンで発言のオン／オフを切り替える" tool_tip="トグルモードの時にトリガーキーを一回押すごとにマイクのオン・オフ設定が切り替えられます。トグルモードではないときは、トリガーキーを押した状態の時のみあなたの声が相手に聞こえます。" name="push_to_talk_toggle_check"/>
+	<check_box label="ジェスチャーの音を再生" tool_tip="ジェスチャーの音を聞くにはこれをチェックしてください。" name="gesture_audio_play_btn"/>
+	<check_box label="エコー除去" tool_tip="音声エコー除去を有効にするにはチェックを入れます。" name="enable_echo_cancellation"/>
+	<check_box label="自動ゲイン制御" tool_tip="自動ゲイン制御を有効にするにはチェックを入れます。" name="voice_automatic_gain_control"/>
+	<check_box label="アバターの上にボイスドットを表示" tool_tip="アバターの上にボイスドットを表示するにはチェックを入れます。" name="voice_dot_visualizer"/>
+	<button label="ボイスの入力・出力デバイス" name="device_settings_btn"/>
+</panel>

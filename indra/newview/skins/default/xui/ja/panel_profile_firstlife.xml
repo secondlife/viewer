@@ -1,2 +1,8 @@
 <?xml version="1.0" encoding="utf-8" standalone="yes"?>
-<panel label="プロフィール" name="panel_profile_firstlife"/>
+<panel label="プロフィール" name="panel_profile_firstlife">
+	<button label="画像をアップロード" name="fl_upload_image"/>
+	<button label="画像を変更" name="fl_change_image"/>
+	<button label="画像を削除" name="fl_remove_image"/>
+	<button label="保存" name="fl_save_changes"/>
+	<button label="破棄" name="fl_discard_changes"/>
+</panel>

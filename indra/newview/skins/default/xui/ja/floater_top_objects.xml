@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8" standalone="yes"?>
-<floater name="top_objects" title="トップオブジェクト">
+<floater title="トップオブジェクト" name="top_objects">
 	<floater.string name="top_scripts_title">
 		トップ・スクリプト
 	</floater.string>
@@ -13,7 +13,7 @@
 		上部コライダー
 	</floater.string>
 	<floater.string name="top_colliders_text">
-		上位[COUNT]個の物体は多くの衝突可能性があります。
+		上位[COUNT]個のオブジェクトは衝突する可能性が高いです。
 	</floater.string>
 	<floater.string name="colliders_score_label">
 		数
@@ -22,7 +22,7 @@
 		何も見つかりませんでした。
 	</floater.string>
 	<floater.string name="URLs">
-		URL
+		ＵＲＬ
 	</floater.string>
 	<floater.string name="memory">
 		メモリ（㎅）
@@ -37,11 +37,11 @@
 		<scroll_list.columns label="ロケーション" name="location"/>
 		<scroll_list.columns label="区画" name="parcel"/>
 		<scroll_list.columns label="日付" name="time"/>
-		<scroll_list.columns label="URL" name="URLs"/>
+		<scroll_list.columns label="ＵＲＬ" name="URLs"/>
 		<scroll_list.columns label="メモリ（㎅）" name="memory"/>
 	</scroll_list>
 	<text name="id_text">
-		物体ID:
+		オブジェクトＩＤ：
 	</text>
 	<button label="標識を表示" name="show_beacon_btn"/>
 	<text name="obj_name_text">
@@ -56,9 +56,7 @@
 		区画：
 	</text>
 	<button label="フィルタ" name="filter_parcel_btn"/>
-	<button label="更新" name="refresh_btn"/>
 	<button label="選択内容を返却" name="return_selected_btn"/>
 	<button label="すべて返却" name="return_all_btn"/>
-	<button label="選択内容を無効化" name="disable_selected_btn"/>
-	<button label="すべて無効化" name="disable_all_btn"/>
+	<button label="選択の場所にテレポート" name="teleport_btn"/>
 </floater>

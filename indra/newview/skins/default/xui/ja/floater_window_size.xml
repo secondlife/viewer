@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="utf-8" standalone="yes"?>
-<floater name="window_size" title="ウィンドウサイズ">
+<floater title="ウィンドウサイズ" name="window_size">
 	<string name="resolution_format">
-		[RES_X]x[RES_Y]
+		[RES_X]✕[RES_Y]
 	</string>
 	<text name="windowsize_text">
 		ウィンドウのサイズを設定：
 	</text>
-	<combo_box name="window_size_combo" tool_tip="横幅 x 高さ">
-		<combo_box.item label="1000 x 700 （デフォルト）" name="item1"/>
-		<combo_box.item label="1024 x 768 （4:3 XGA）" name="item2"/>
+	<combo_box tool_tip="横幅✕高さ" name="window_size_combo">
+		<combo_box.item label="1000✕700（デフォルト）" name="item1"/>
+		<combo_box.item label="1024✕768（4:3 XGA）" name="item2"/>
 		<combo_box.item label="1280 x 720 （16:9 HDTV）" name="item3"/>
 		<combo_box.item label="1280 x 800 （5:8 WXGA）" name="item4"/>
 		<combo_box.item label="1280 x 1024 （5:4 SXGA）" name="item5"/>

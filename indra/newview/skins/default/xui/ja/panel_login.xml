@@ -1,36 +1,41 @@
 <?xml version="1.0" encoding="utf-8" standalone="yes"?>
-<panel name="panel_login" focus_root="true">
-	<panel.string name="forgot_password_url">
-		https://secondlife.com/my/account/request.php?lang=ja-JP
-	</panel.string>
+<panel name="panel_login">
+	<panel.string name="forgot_password_url">https://accounts.secondlife.com/forgot_password/?lang=ja-JP</panel.string>
 	<panel.string name="sign_up_url">
 		https://join.secondlife.com/?lang=ja
 	</panel.string>
-	<layout_stack name="ui_stack">
-		<layout_panel name="ui_elastic_pad_left"/>
-		<layout_panel name="ui_container">
-			<icon name="sl_logo_small"/>
-			<combo_box label="Username" tool_tip="登録時に自分で選んだユーザー名（例：bobsmith12、Steller Sunshineなど）" name="username_combo">
-				<combo_box.combo_editor/>
-			</combo_box>
-			<line_editor name="password_edit" label="パスワード"/>
-			<combo_box label="お気に入りの場所" name="start_location_combo">
-				<combo_box.combo_editor/>
-				<combo_box.item label="最後にいた場所" name="MyLastLocation" value="last"/>
-				<combo_box.item label="ホーム" name="MyHome" value="home"/>
-			</combo_box>
-			<button label="ログイン" name="connect_btn"/>
-			<text name="sign_up_text">
-				サインアップ
-			</text>
-			<check_box label="名前を記録" name="remember_name" tool_tip="すでに記憶されているユーザーは、「私」＞「初期設定」＞「詳細設定」＞「記憶されたユーザー名」から削除できます。"/>
-			<check_box label="パスワードを記録" name="remember_password"/>
-			<combo_box label="Select grid" name="server_combo"/>
-			<text name="forgot_password_text">
-				パスワードに関するヘルプ
-			</text>
+	<layout_stack name="main_stack">
+		<layout_panel name="center_stage">
+			<layout_stack name="ui_stack">
+				<layout_panel name="ui_container">
+					<combo_box label="ユーザ名" tool_tip="bobsmith12やSteller Sunshineのような、登録したときのユーザ名を選んでください。" name="username_combo"/>
+					<check_box label="ユーザ名を記録" tool_tip="既に記憶されているユーザ名は、私＞初期設定＞詳細設定＞記憶されているユーザ名から削除できます。" name="remember_name"/>
+					<line_editor label="パスワード" name="password_edit"/>
+					<check_box label="パスワードを記録" name="remember_password"/>
+					<text name="location_text">
+						開始位置
+					</text>
+					<combo_box label="お気に入りの場所" name="start_location_combo">
+						<combo_box.item label="最後にいた場所" name="MyLastLocation"/>
+						<combo_box.item label="ホーム" name="MyHome"/>
+					</combo_box>
+					<layout_stack name="login_stack">
+						<layout_panel name="grid_panel">
+							<text name="grid_text">
+								グリッド
+							</text>
+							<combo_box label="グリッドを選択" name="server_combo"/>
+						</layout_panel>
+						<layout_panel name="login_panel">
+							<button label="ログイン" name="connect_btn"/>
+							<text name="forgot_password_text">
+								パスワードを忘れましたか？
+							</text>
+							<button label="アカウント作成" name="sign_btn"/>
+						</layout_panel>
+					</layout_stack>
+				</layout_panel>
+			</layout_stack>
 		</layout_panel>
-		<layout_panel name="ui_elastic_pad_right"/>
 	</layout_stack>
-	<web_browser name="login_html"/>
 </panel>

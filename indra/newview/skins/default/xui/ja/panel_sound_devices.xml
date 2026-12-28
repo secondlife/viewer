@@ -1,13 +1,16 @@
 <?xml version="1.0" encoding="utf-8" standalone="yes"?>
-<panel label="機器の設定" name="device_settings_panel">
+<panel label="デバイス設定" name="device_settings_panel">
 	<panel.string name="default_text">
 		デフォルト
 	</panel.string>
 	<string name="name_no_device">
-		機器が設定されていません。
+		デバイスが設定されていません。
+	</string>
+	<string name="device_not_loaded">
+		デバイスが読み込まれていません。
 	</string>
 	<string name="name_default_system_device">
-		デフォルトのシステム機器
+		デフォルトのシステムデバイス
 	</string>
 	<text name="Input">
 		入力
@@ -18,8 +21,12 @@
 	<text name="My volume label">
 		マイク音量：
 	</text>
-	<slider_bar name="mic_volume_slider" tool_tip="スライダーを使ってマイクレベルを調節します。"/>
+	<slider_bar tool_tip="スライダーを使ってマイクレベルを調節します。" name="mic_volume_slider"/>
 	<text name="wait_text">
 		しばらくお待ちください。
 	</text>
+	<text name="disabled_text">
+		無効
+	</text>
+	<button label="ミュート解除" name="unmute_btn"/>
 </panel>

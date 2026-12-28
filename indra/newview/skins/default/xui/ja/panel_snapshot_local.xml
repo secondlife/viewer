@@ -25,8 +25,8 @@
 	</combo_box>
 	<slider label="品質：" name="image_quality_slider"/>
 	<button label="キャンセル" name="cancel_btn"/>
-	<flyout_button label="保存" name="save_btn" tool_tip="画像をファイルとして保存">
+	<flyout_button label="保存" tool_tip="画像をファイルとして保存" name="save_btn">
 		<flyout_button.item label="保存" name="save_item"/>
-		<flyout_button.item label="名前をつけて保存…" name="saveas_item"/>
+		<flyout_button.item label="別名で保存…" name="saveas_item"/>
 	</flyout_button>
 </panel>

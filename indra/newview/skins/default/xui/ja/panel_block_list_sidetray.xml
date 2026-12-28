@@ -1,14 +1,18 @@
 <?xml version="1.0" encoding="utf-8" standalone="yes"?>
 <panel name="block_list_panel">
-	<panel label="bottom_panel" name="blocked_buttons_panel">
+	<string name="no_blocked" value="ブロックされた住民やオブジェクトはありません。"/>
+	<string name="no_filtered_blocked" value="検索条件に一致するブロックされた住民やオブジェクトはありません。"/>
+	<string name="loading_blocked" value="ブロックされた住民とオブジェクトを読み込んでいます…"/>
+	<string name="failed_blocked" value="ブロックリストは現在使用できません。"/>
+	<panel label="ボトムパネル" name="blocked_buttons_panel">
 		<filter_editor label="フィルタ" name="blocked_filter_input"/>
-		<menu_button name="blocked_gear_btn" tool_tip="選択した住人・オブジェクトに対するアクション"/>
-		<menu_button name="view_btn" tool_tip="オプションを並べ替える"/>
-		<menu_button name="plus_btn" tool_tip="ブロックする住人・オブジェクトを選択"/>
-		<button name="unblock_btn" tool_tip="ブロックリストから住人・オブジェクトを削除"/>
+		<menu_button tool_tip="選択した住人・オブジェクトに対する操作を実行します。" name="blocked_gear_btn"/>
+		<menu_button tool_tip="オプションで並べ替えます。" name="view_btn"/>
+		<menu_button tool_tip="ブロックする住人・オブジェクトを選択します。" name="plus_btn"/>
+		<button tool_tip="ブロックリストから住人・オブジェクトを削除します。" name="unblock_btn"/>
 	</panel>
 	<text name="block_limit">
-		[COUNT]件のエントリーが、ブロックリストにあり、制限は[LIMIT]です。
+		全[LIMIT]件中、[COUNT]件のエントリがブロックされています。
 	</text>
-	<block_list name="blocked" tool_tip="現在ブロックされている住人一覧"/>
+	<block_list tool_tip="現在ブロックされている住人とオブジェクト一覧です。" name="blocked"/>
 </panel>

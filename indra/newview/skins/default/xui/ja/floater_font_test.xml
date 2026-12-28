@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8" standalone="yes"?>
-<floater name="contents" title="フォントテスト">
+<floater title="フォントテスト" name="contents">
 	<text type="string" length="1" bottom_delta="40" follows="left|top|right" height="16" layout="topleft" left="16">
 		小さいサンセリフ
 	</text>

@@ -1,43 +1,40 @@
 <?xml version="1.0" encoding="utf-8" standalone="yes"?>
-<floater name="camera_floater" help_topic="camera_floater" title="カメラ操作">
+<floater title="カメラのコントロール" name="camera_floater">
 	<floater.string name="rotate_tooltip">
-		対象を中心にカメラを回す
+		焦点を中心にカメラを回転します。
 	</floater.string>
 	<floater.string name="zoom_tooltip">
-		対象にカメラをズーム
+		焦点に向けてカメラをズームします。
 	</floater.string>
 	<floater.string name="move_tooltip">
-		カメラを上下左右に移動
+		カメラを上下左右に移動させます。
 	</floater.string>
 	<floater.string name="free_mode_title">
-		オブジェクト視点
+		オブジェクトを見る
 	</floater.string>
 	<string name="inactive_combo_text">
 		プリセットを使用
 	</string>
 	<panel name="controls">
 		<panel name="zoom">
-			<joystick_rotate name="cam_rotate_stick" tool_tip="対象にカメラを追尾"/>
-			<button name="zoom_plus_btn"/>
-			<slider_bar tool_tip="対象にカメラをズーム"/>
-			<button name="zoom_minus_btn"/>
-			<joystick_track tool_tip="カメラを上下左右に動かします。"/>
+			<joystick_rotate name="cam_rotate_stick" tool_tip="焦点を中心にカメラを回転させます。"/>
+			<slider_bar name="zoom_slider" tool_tip="カメラを焦点に向けてズームします。"/>
+			<joystick_track name="cam_track_stick" tool_tip="カメラを上下左右に動かします。"/>
 			<text name="precise_ctrs_label">
 				数値で角度方位を指定
 			</text>
 		</panel>
 	</panel>
 	<panel name="buttons_panel">
-		<panel_camera_item name="front_view" tool_tip="前方視界"/>
-		<panel_camera_item name="group_view" tool_tip="斜方視界"/>
-		<panel_camera_item name="rear_view" tool_tip="後方視界"/>
-		<panel_camera_item name="object_view" tool_tip="オブジェクト視点"/>
-		<panel_camera_item name="mouselook_view" tool_tip="マウスルックビュー"/>
+		<panel_camera_item tool_tip="前面ビューにします。" name="front_view"/>
+		<panel_camera_item tool_tip="サイドビューにします。" name="group_view"/>
+		<panel_camera_item tool_tip="後方ビューにします。" name="rear_view"/>
+		<panel_camera_item tool_tip="オブジェクトビューにします。" name="object_view"/>
+		<panel_camera_item tool_tip="マウスルックビューにします。" name="mouselook_view"/>
 		<combo_box name="preset_combo">
-			<combo_list mouse_wheel_opaque="true"/>
 			<combo_box.item label="プリセットを使用" name="Use preset" value="default"/>
 		</combo_box>
 		<button name="gear_btn" tool_tip="カメラのプリセット"/>
-		<button label="プリセットを保存…" name="save_preset_btn"/>
+		<button label="プリセットとして保存…" name="save_preset_btn"/>
 	</panel>
 </floater>

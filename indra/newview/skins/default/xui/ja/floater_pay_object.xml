@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8" standalone="yes"?>
-<floater name="Give Money" title="オブジェクトにお支払い">
+<floater name="Give Money">
 	<string name="payee_group">
 		グループに支払う
 	</string>
@@ -15,9 +15,9 @@
 	<text name="object_name_label">
 		以下のオブジェクトを介して支払う：
 	</text>
-	<icon name="icon_object" tool_tip="オブジェクト"/>
+	<icon tool_tip="オブジェクト" name="icon_object"/>
 	<text name="object_name_text">
-		…
+		非常に長い名前が途中で切れていないかをテストして確認
 	</text>
 	<panel label="検索" name="PatternsPanel">
 		<button label="L$ 1支払う" label_selected="L$ 1支払う" name="fastpay 1"/>
@@ -29,7 +29,7 @@
 		<text name="amount text">
 			その他の金額:
 		</text>
-		<button label="支払い" label_selected="オブジェクトに支払います。" name="pay btn"/>
-		<button label="キャンセル" label_selected="オブジェクトへの支払いを取り消します。" name="cancel btn"/>
+		<button label="支払う" label_selected="支払う" name="pay btn"/>
+		<button label="キャンセル" label_selected="キャンセル" name="cancel btn"/>
 	</panel>
 </floater>

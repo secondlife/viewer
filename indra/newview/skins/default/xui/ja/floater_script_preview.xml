@@ -1,8 +1,11 @@
 <?xml version="1.0" encoding="utf-8" standalone="yes"?>
-<floater name="preview lsl text" title="スクリプト：回転スクリプト">
+<floater title="スクリプト：回転スクリプト" name="preview lsl text">
 	<floater.string name="Title">
 		スクリプト：[NAME]
 	</floater.string>
+	<text name="path_txt">
+		ファイルパス
+	</text>
 	<text name="desc txt">
 		説明：
 	</text>

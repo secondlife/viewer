@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8" standalone="yes"?>
-<panel name="panel_profile" label="プロフィール">
-	<string name="date_format" value="SLでの誕生日：[year,datetime,utc]年[mth,datetime,utc]月[day,datetime,utc]日"/>
+<panel label="プロフィール" name="panel_profile">
+	<string name="date_format_full" value="ＳＬ誕生日：[year,datetime,utc]年[mth,datetime,utc]月[day,datetime,utc]日"/>
+	<string name="date_format_short" value="ＳＬ誕生日：[mth,datetime,utc]月[day,datetime,utc]日"/>
 	<string name="age_format" value="[AGE]経過"/>
 	<string name="partner_text" value="パートナー：[LINK]"/>
 	<string name="CaptionTextAcctInfo">
@@ -11,13 +12,9 @@
 	<string name="BadgeBetaLifetime" value="β会員"/>
 	<string name="BadgeLifetime" value="会員"/>
 	<string name="BadgeLinden" value="Linden Lab社員"/>
-	<string name="BadgePremiumLifetime" value="プレミアム会員"/>
-	<string name="BadgePremiumPlusLifetime" value="プレミアム・プラス会員"/>
+	<string name="BadgePremiumLifetime" value="生涯プレミアム会員"/>
+	<string name="BadgePremiumPlusLifetime" value="生涯プレミアム・プラス会員"/>
 	<layout_stack name="image_stack">
-		<layout_panel name="image_panel">
-			<icon name="2nd_life_pic"/>
-			<loading_indicator name="image_upload_indicator"/>
-		</layout_panel>
 		<layout_panel name="basics_panel">
 			<line_editor name="user_name" value="（読み込んでいます…）"/>
 			<line_editor name="sl_birth_date" value="（読み込んでいます…）"/>
@@ -26,33 +23,29 @@
 		<layout_panel name="partner_layout">
 			<text name="partner_link" value="パートナー：（読み込んでいます…）"/>
 		</layout_panel>
-		<layout_panel name="partner_spacer_layout"/>
 		<layout_panel name="badge_layout">
-			<icon name="badge_icon"/>
 			<text name="badge_text" value="バッチのテスト"/>
 		</layout_panel>
 		<layout_panel name="friend_layout">
 			<text name="friend_text" value="あなたはフレンドです。"/>
 		</layout_panel>
 		<layout_panel name="online_layout">
-			<icon name="online_icon"/>
 			<text name="online_text" value="オンライン"/>
 		</layout_panel>
 		<layout_panel name="offline_layout">
-			<icon name="offline_icon"/>
 			<text name="offline_text" value="オフライン"/>
 		</layout_panel>
 		<layout_panel name="account_layout">
 			<text name="account_info" value="アカウント：（読み込んでいます…）"/>
 		</layout_panel>
-		<layout_panel name="indicator_stack">
-			<loading_indicator name="progress_indicator"/>
-		</layout_panel>
 		<layout_panel name="settings_panel">
-			<text name="search_label" value="自分のプロフィールを検索結果に反映："/>
-			<combo_box name="show_in_search" tool_tip="検索結果から、あなたを見つけてもらいましょう。">
+			<combo_box name="show_in_search" tool_tip="検索結果に情報が表示されるようにします。">
 				<combo_box.item name="Hide" label="表示しない" value="0"/>
 				<combo_box.item name="Show" label="表示する" value="1"/>
+			</combo_box>
+			<combo_box name="hide_age" tool_tip="ＳＬ年齢を他の人に見せましょう">
+				<combo_box.item name="Show" label="ＳＬ誕生日と年齢を表示" value="0"/>
+				<combo_box.item name="Hide" label="月日のみ" value="1"/>
 			</combo_box>
 		</layout_panel>
 		<layout_panel name="menu_panel">
@@ -62,24 +55,19 @@
 	<layout_stack name="main_stack">
 		<layout_panel name="display_name_panel">
 			<line_editor name="display_name" value="（読み込んでいます…）"/>
-			<icon tool_tip="フレンドは、自分のオンライン状況を見ることができます。" name="can_see_online"/>
-			<icon tool_tip="フレンドは、自分のオンライン状況を見ることができません。" name="cant_see_online"/>
-			<icon tool_tip="フレンドは、自分がマップのどこにいるかを知ることができます。" name="can_see_on_map"/>
-			<icon tool_tip="フレンドは、自分がマップのどこにいるかを知ることができません。" name="cant_see_on_map"/>
-			<icon tool_tip="フレンドは、自分のオブジェクトを編集できます。" name="can_edit_objects"/>
-			<icon tool_tip="フレンドは、自分のオブジェクトを編集できません。" name="cant_edit_objects"/>
-		</layout_panel>
-		<layout_panel name="about_panel">
-			<text_editor name="sl_description_edit"/>
+			<icon tool_tip="フレンドは私のオンラインステータスを見ることができます。" name="can_see_online"/>
+			<icon tool_tip="フレンドは私のオンラインステータスを見ることができません。" name="cant_see_online"/>
+			<icon tool_tip="フレンドはマップ上で私を見ることができます。" name="can_see_on_map"/>
+			<icon tool_tip="フレンドはマップ上で私を見ることができません。" name="cant_see_on_map"/>
+			<icon tool_tip="フレンドは私のオブジェクトを編集できます。" name="can_edit_objects"/>
+			<icon tool_tip="フレンドは私のオブジェクトを編集できません。" name="cant_edit_objects"/>
 		</layout_panel>
 		<layout_panel name="about_buttons_panel">
 			<button name="save_description_changes" label="保存"/>
 			<button name="discard_description_changes" label="破棄"/>
-			<view_border name="cost_text_border"/>
 		</layout_panel>
 		<layout_panel name="groups_panel">
 			<text name="group_label" value="グループのメンバーシップ"/>
-			<group_list name="group_list"/>
 		</layout_panel>
 	</layout_stack>
 </panel>

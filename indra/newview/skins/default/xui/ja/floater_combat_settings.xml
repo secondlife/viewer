@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<floater name="floater_combat_settings">
+    <combo_box name="combat_on_death">
+        <combo_box.item name="item0" label="ホームにテレポート"/>
+    </combo_box>
+    <button name="cancel_btn" label="キャンセル"/>
+</floater>

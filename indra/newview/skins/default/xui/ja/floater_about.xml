@@ -1,16 +1,15 @@
 <?xml version="1.0" encoding="utf-8" standalone="yes"?>
-<floater name="floater_about" title="[CAPITALIZED_APP_NAME]について">
+<floater title="[CAPITALIZED_APP_NAME]について" name="floater_about">
 	<tab_container name="about_tab">
 		<panel label="情報" name="support_panel">
 			<button label="コピー" name="copy_btn"/>
-			<button label="更新の確認" name="update_btn"/>
 		</panel>
 		<panel label="クレジット" name="credits_panel">
 			<text name="linden_intro">
 				Second Life は Lindens によって開発され、以下のオープンソースの貢献があります：
 			</text>
 			<text_editor name="contrib_names">
-				Dummy Nameは実行時間に置き換えられます。
+				実行時にダミー名が置き換えられます
 			</text_editor>
 		</panel>
 		<panel label="ライセンス" name="licenses_panel">

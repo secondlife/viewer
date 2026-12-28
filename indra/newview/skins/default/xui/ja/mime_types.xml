@@ -65,22 +65,22 @@
 	</scheme>
 	<scheme name="example">
 		<label name="example_label">
-			例 プラグイン スキーム トリガー
+			プラグインスキームトリガーの例
 		</label>
 	</scheme>
 	<scheme name="libvlc">
 		<label name="libvlc_label">
-			LibVLC対応メディア
+			LibVLCがサポートしているメディア
 		</label>
 	</scheme>
 	<mimetype name="blank">
 		<label name="blank_label">
-			─なし─
+			－なし－
 		</label>
 	</mimetype>
 	<mimetype name="none/none">
 		<label name="none/none_label">
-			─なし─
+			－なし－
 		</label>
 	</mimetype>
 	<mimetype name="audio/*">
@@ -98,7 +98,7 @@
 			画像
 		</label>
 	</mimetype>
-	<mimetype menu="1" name="video/vnd.secondlife.qt.legacy">
+	<mimetype name="video/vnd.secondlife.qt.legacy" menu="1">
 		<label name="vnd.secondlife.qt.legacy_label">
 			ムービー（QuickTime）
 		</label>
@@ -138,14 +138,9 @@
 			Webページ（XHTML）
 		</label>
 	</mimetype>
-	<mimetype name="application/x-director">
-		<label name="application/x-director_label">
-			Macromedia Director
-		</label>
-	</mimetype>
 	<mimetype name="application/octet-stream">
-		<label name="application/octet-stream_label">
-			ストリーム
+		<label name="video/octet-stream">
+			ムービー
 		</label>
 	</mimetype>
 	<mimetype name="audio/mid">
@@ -168,22 +163,22 @@
 			オーディオ（WAV）
 		</label>
 	</mimetype>
-	<mimetype menu="1" name="image/bmp">
+	<mimetype name="image/bmp" menu="1">
 		<label name="image/bmp_label">
 			画像（BMP）
 		</label>
 	</mimetype>
-	<mimetype menu="1" name="image/gif">
+	<mimetype name="image/gif" menu="1">
 		<label name="image/gif_label">
 			画像（GIF）
 		</label>
 	</mimetype>
-	<mimetype menu="1" name="image/jpeg">
+	<mimetype name="image/jpeg" menu="1">
 		<label name="image/jpeg_label">
 			画像（JPEG）
 		</label>
 	</mimetype>
-	<mimetype menu="1" name="image/png">
+	<mimetype name="image/png" menu="1">
 		<label name="image/png_label">
 			画像（PNG）
 		</label>
@@ -193,27 +188,22 @@
 			画像（SVG）
 		</label>
 	</mimetype>
-	<mimetype menu="1" name="image/tiff">
+	<mimetype name="image/tiff" menu="1">
 		<label name="image/tiff_label">
 			画像（TIFF）
 		</label>
 	</mimetype>
-	<mimetype menu="1" name="text/html">
+	<mimetype name="text/html" menu="1">
 		<label name="text/html_label">
 			Webページ
 		</label>
 	</mimetype>
-	<mimetype menu="1" name="text/plain">
+	<mimetype name="text/plain" menu="1">
 		<label name="text/plain_label">
 			テキスト
 		</label>
 	</mimetype>
-	<mimetype name="text/xml">
-		<label name="text/xml_label">
-			XML
-		</label>
-	</mimetype>
-	<mimetype menu="1" name="video/mpeg">
+	<mimetype name="video/mpeg" menu="1">
 		<label name="video/mpeg_label">
 			ムービー（MPEG）
 		</label>
@@ -223,12 +213,12 @@
 			ムービー（MP4）
 		</label>
 	</mimetype>
-	<mimetype name="application/octet-stream">
-		<label name="video/octet-stream">
-			ムービー
+	<mimetype name="video/x-flv">
+		<label name="video/x-flv_label">
+			ムービー（flv）
 		</label>
 	</mimetype>
-	<mimetype menu="1" name="video/quicktime">
+	<mimetype name="video/quicktime" menu="1">
 		<label name="video/quicktime_label">
 			ムービー（QuickTime）
 		</label>
@@ -243,7 +233,7 @@
 			ムービー（Windows Media WMV）
 		</label>
 	</mimetype>
-	<mimetype menu="1" name="video/x-msvideo">
+	<mimetype name="video/x-msvideo" menu="1">
 		<label name="video/x-msvideo_label">
 			ムービー（AVI）
 		</label>

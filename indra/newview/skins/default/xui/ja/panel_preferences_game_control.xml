@@ -1,0 +1,274 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<panel label="ゲームコントロール" name="game_control_panel">
+	<tab_container name="game_control_tabs">
+		<panel label="アクションの割り当て" name="tab_action_mappings">
+			<combo_box tool_tip="割り当てを編集するモードを選択します。" name="action_mode">
+				<combo_box.item label="アバター移動時" name="avatar"/>
+				<combo_box.item label="マウスルック時" name="mouselook"/>
+				<combo_box.item label="フライカム移動時" name="flycam"/>
+				<combo_box.item label="着席時" name="captive"/>
+				<combo_box.item label="マウスカーソル使用時" name="cursor"/>
+			</combo_box>
+			<check_box label="モードを有効化" tool_tip="チェックを外すと、このモードの割り当てがロックされ、ゲームコントロールの入力がこのモードのアクションに変換されなくなります。" name="action_mode_enabled"/>
+			<check_box label="ロールを許可" tool_tip="ロール入力で、フライカムを前方向の軸を中心に回転できるようにします。フライカムの割り当てを編集しているときのみ表示されます。" name="flycam_allow_roll"/>
+			<text name="speed_slow_label">遅い</text>
+			<slider tool_tip="フライカム：カメラの移動速度。マウスルック：旋回と視点移動の速度。アバター：旋回速度。フライカム、マウスルック、アバターの割り当てを編集しているときのみ表示されます。" name="speed_factor"/>
+			<text name="speed_fast_label">速い</text>
+			<check_box label="マウスカーソルを隠す" tool_tip="フライカムの操作中はマウスカーソルを隠します。マウスを動かすと再び表示され、５秒後、またはフライカムが動くと１秒以内に再び隠れます。フライカムの割り当てを編集しているときのみ表示されます。" name="flycam_hide_cursor"/>
+			<check_box label="十字線を表示" tool_tip="フライカムの操作中、画面の中央に十字線を表示します。フライカムの割り当てを編集しているときのみ表示されます。" name="flycam_crosshair"/>
+			<button label="デフォルトに戻す" tool_tip="現在のモードのアクションの割り当てをデフォルトに戻します。" name="restore_actions_defaults"/>
+			<text name="current_mode_indicator">現在のモード：</text>
+			<panel name="action_mappings_panel">
+				<panel name="action_mappings_axes_panel">
+					<scroll_list name="action_mappings_axes">
+						<scroll_list.columns label="アクション" name="action"/>
+						<scroll_list.columns label="入力" name="input"/>
+						<scroll_list.columns label="軸" name="input_description"/>
+						<scroll_list.columns label="反転" name="invert"/>
+					</scroll_list>
+				</panel>
+				<panel name="action_mappings_buttons_panel">
+					<scroll_list name="action_mappings_buttons">
+						<scroll_list.columns label="アクション" name="action"/>
+						<scroll_list.columns label="入力" name="input"/>
+						<scroll_list.columns label="ボタン" name="input_description"/>
+					</scroll_list>
+				</panel>
+			</panel>
+		</panel>
+		<panel label="デバイスの割り当て" name="tab_device_mappings">
+			<text name="nodevice_message">デバイスなし</text>
+			<check_box label="既知のデバイスをすべて表示" name="show_all_known_devices"/>
+			<text name="device_prompt">デバイス：</text>
+			<button label="デフォルトに戻す" tool_tip="選択したデバイスの設定をデフォルトに戻します。" name="restore_device_defaults"/>
+			<panel name="device_settings">
+				<panel name="axis_channels_panel">
+					<scroll_list name="axis_channels">
+						<scroll_list.columns label="押すボタン" name="input_description"/>
+						<scroll_list.columns label="得られる入力" name="output_description"/>
+					</scroll_list>
+				</panel>
+				<panel name="button_channels_panel">
+					<scroll_list name="button_channels">
+						<scroll_list.columns label="押すボタン" name="input_description"/>
+						<scroll_list.columns label="得られる入力" name="output_description"/>
+					</scroll_list>
+				</panel>
+			</panel>
+		</panel>
+		<panel label="デバイスのオプション" name="tab_device_options">
+			<text name="state_nodevice_message">デバイスなし</text>
+			<text name="state_device_prompt">デバイス：</text>
+			<button label="デフォルトに戻す" name="restore_device_options_defaults"/>
+			<button label="自動調整" tool_tip="選択したデバイスの軸の生の値を５フレームにわたって取得します。動かない軸は静止状態とみなし、その値からオフセットとデッドゾーンを設定します。" name="auto_calibrate"/>
+			<panel name="device_state_settings">
+				<panel name="axis_state_panel">
+					<scroll_list name="axis_state">
+						<scroll_list.columns label="入力" name="input_glyph"/>
+						<scroll_list.columns label="軸" name="input"/>
+						<scroll_list.columns label="生の値" name="raw_value"/>
+						<scroll_list.columns label="オフセット" name="offset"/>
+						<scroll_list.columns label="反転" name="invert"/>
+						<scroll_list.columns label="デッドゾーン" name="dead_zone"/>
+						<scroll_list.columns label="補正後の値" name="fixed_value"/>
+					</scroll_list>
+				</panel>
+				<panel name="button_state_panel">
+					<scroll_list name="button_state">
+						<scroll_list.columns label="入力" name="input_glyph"/>
+						<scroll_list.columns label="ボタン" name="input"/>
+						<scroll_list.columns label="値" name="value"/>
+					</scroll_list>
+				</panel>
+			</panel>
+		</panel>
+		<panel label="サーバーデータ" name="tab_server_data">
+			<check_box label="ゲームコントロールのデータをサーバーに送信する" name="game_control_to_server"/>
+			<text name="data_note">サーバーに送信されるデータ：標準の軸／ボタンに続いて、現在のモードでの意味を持つ軸／ボタン。</text>
+			<panel name="data_panel">
+				<scroll_list name="data_output">
+					<scroll_list.columns label="名前" name="output"/>
+					<scroll_list.columns label="値" name="value"/>
+				</scroll_list>
+			</panel>
+		</panel>
+	</tab_container>
+	<combo_box name="axis_input_selector">
+		<combo_box.item label="左スティック↔" name="axis_leftx"/>
+		<combo_box.item label="左スティック↕" name="axis_lefty"/>
+		<combo_box.item label="右スティック↔" name="axis_rightx"/>
+		<combo_box.item label="右スティック↕" name="axis_righty"/>
+		<combo_box.item label="トリガー↘↙" name="axis_triggers"/>
+		<combo_box.item label="なし" name="axis_none"/>
+	</combo_box>
+	<combo_box name="axis_output_selector">
+		<combo_box.item label="左スティック↔" name="axis_0"/>
+		<combo_box.item label="左スティック↕" name="axis_1"/>
+		<combo_box.item label="右スティック↔" name="axis_2"/>
+		<combo_box.item label="右スティック↕" name="axis_3"/>
+		<combo_box.item label="左トリガー↘" name="axis_4"/>
+		<combo_box.item label="右トリガー↙" name="axis_5"/>
+		<combo_box.item label="トリガー↘↙" name="axis_output_triggers"/>
+		<combo_box.item label="なし" name="axis_none"/>
+	</combo_box>
+	<combo_box name="analog_action_selector">
+		<combo_box.item label="平行移動↔" name="Strafe"/>
+		<combo_box.item label="前後移動↕" name="Advance"/>
+		<combo_box.item label="旋回↔" name="Turn"/>
+		<combo_box.item label="視点↕" name="Look"/>
+		<combo_box.item label="飛行↕" name="Fly"/>
+		<combo_box.item label="ズーム -/+" name="Zoom"/>
+		<combo_box.item label="スクロール -/+" name="Scroll"/>
+		<combo_box.item label="なし" name="None"/>
+	</combo_box>
+	<combo_box name="button_input_selector">
+		<combo_box.item label="下" name="BUTTON_0"/>
+		<combo_box.item label="右" name="BUTTON_1"/>
+		<combo_box.item label="左" name="BUTTON_2"/>
+		<combo_box.item label="上" name="BUTTON_3"/>
+		<combo_box.item label="セレクト" name="BUTTON_4"/>
+		<combo_box.item label="ホーム" name="BUTTON_5"/>
+		<combo_box.item label="スタート" name="BUTTON_6"/>
+		<combo_box.item label="左スティック" name="BUTTON_7"/>
+		<combo_box.item label="右スティック" name="BUTTON_8"/>
+		<combo_box.item label="左ショルダー" name="BUTTON_9"/>
+		<combo_box.item label="右ショルダー" name="BUTTON_10"/>
+		<combo_box.item label="十字キー上" name="BUTTON_11"/>
+		<combo_box.item label="十字キー下" name="BUTTON_12"/>
+		<combo_box.item label="十字キー左" name="BUTTON_13"/>
+		<combo_box.item label="十字キー右" name="BUTTON_14"/>
+		<combo_box.item label="その他１" name="BUTTON_15"/>
+		<combo_box.item label="パドル１" name="BUTTON_16"/>
+		<combo_box.item label="パドル２" name="BUTTON_17"/>
+		<combo_box.item label="パドル３" name="BUTTON_18"/>
+		<combo_box.item label="パドル４" name="BUTTON_19"/>
+		<combo_box.item label="タッチパッド" name="BUTTON_20"/>
+		<combo_box.item label="なし" name="BUTTON_NONE"/>
+	</combo_box>
+	<combo_box name="binary_action_selector">
+		<combo_box.item label="ジャンプ" name="Jump"/>
+		<combo_box.item label="しゃがむ" name="Crouch"/>
+		<combo_box.item label="座る" name="Toggle sit"/>
+		<combo_box.item label="発言の切り替え" name="Toggle speak"/>
+		<combo_box.item label="マウスルックの切り替え" name="Toggle mouselook"/>
+		<combo_box.item label="フライカム" name="FlyCam"/>
+		<combo_box.item label="マウスカーソル" name="Mouse cursor"/>
+		<combo_box.item label="前進↑" name="Avdance"/>
+		<combo_box.item label="後退↓" name="Retreat"/>
+		<combo_box.item label="平行移動←" name="Strafe left"/>
+		<combo_box.item label="平行移動→" name="Strafe right"/>
+		<combo_box.item label="飛行↑" name="Fly up"/>
+		<combo_box.item label="飛行↓" name="Fly down"/>
+		<combo_box.item label="旋回←" name="Turn left"/>
+		<combo_box.item label="旋回→" name="Turn right"/>
+		<combo_box.item label="ズーム +" name="Zoom +"/>
+		<combo_box.item label="ズーム -" name="Zoom -"/>
+		<combo_box.item label="スクロール +" name="Scroll +"/>
+		<combo_box.item label="スクロール -" name="Scroll -"/>
+		<combo_box.item label="なし" name="None"/>
+	</combo_box>
+	<combo_box name="mouselook_analog_action_selector">
+		<combo_box.item label="平行移動↔" name="Strafe left/right"/>
+		<combo_box.item label="前後移動↕" name="Avdance forward/back"/>
+		<combo_box.item label="旋回↔" name="Turn left/right"/>
+		<combo_box.item label="視点↕" name="Look up/down"/>
+		<combo_box.item label="飛行↕" name="Fly up/down"/>
+		<combo_box.item label="ズーム -/+" name="Zoom +/-"/>
+		<combo_box.item label="なし" name="None"/>
+	</combo_box>
+	<combo_box name="mouselook_binary_action_selector">
+		<combo_box.item label="ジャンプ" name="Jump"/>
+		<combo_box.item label="しゃがむ" name="Crouch"/>
+		<combo_box.item label="座る" name="Toggle sit"/>
+		<combo_box.item label="発言の切り替え" name="Toggle speak"/>
+		<combo_box.item label="マウスルックの切り替え" name="Toggle mouselook"/>
+		<combo_box.item label="フライカム" name="Toggle Flycam"/>
+		<combo_box.item label="マウスカーソル" name="Toggle mouse cursor"/>
+		<combo_box.item label="マウス左ボタン" name="Mouse click left"/>
+		<combo_box.item label="マウス右ボタン" name="Mouse click right"/>
+		<combo_box.item label="前進↑" name="Avdance forward"/>
+		<combo_box.item label="後退↓" name="Avdance back"/>
+		<combo_box.item label="平行移動←" name="Strafe left"/>
+		<combo_box.item label="平行移動→" name="Strafe right"/>
+		<combo_box.item label="飛行↑" name="Fly up"/>
+		<combo_box.item label="飛行↓" name="Fly down"/>
+		<combo_box.item label="旋回←" name="Turn left"/>
+		<combo_box.item label="旋回→" name="Turn right"/>
+		<combo_box.item label="ズーム +" name="Zoom +"/>
+		<combo_box.item label="ズーム -" name="Zoom -"/>
+		<combo_box.item label="なし" name="None"/>
+	</combo_box>
+	<combo_box name="sit_binary_action_selector">
+		<combo_box.item label="立ち上がる" name="Toggle Sit"/>
+		<combo_box.item label="発言の切り替え" name="Toggle speak"/>
+		<combo_box.item label="マウスルックの切り替え" name="Toggle mouselook"/>
+		<combo_box.item label="フライカム" name="Toggle flycam"/>
+		<combo_box.item label="マウスカーソル" name="Toggle mouse cursor"/>
+		<combo_box.item label="ズーム +" name="Zoom +"/>
+		<combo_box.item label="ズーム -" name="Zoom -"/>
+		<combo_box.item label="なし" name="None"/>
+	</combo_box>
+	<combo_box name="cursor_analog_action_selector">
+		<combo_box.item label="マウス↔" name="Mouse left/right"/>
+		<combo_box.item label="マウス↕" name="Mouse up/down"/>
+		<combo_box.item label="旋回↔" name="Turn left/right"/>
+		<combo_box.item label="視点↕" name="Look up/down"/>
+		<combo_box.item label="飛行↕" name="Fly up/down"/>
+		<combo_box.item label="平行移動↔" name="Strafe left/right"/>
+		<combo_box.item label="前後移動↕" name="Avdance forward/back"/>
+		<combo_box.item label="なし" name="None"/>
+	</combo_box>
+	<combo_box name="cursor_binary_action_selector">
+		<combo_box.item label="ジャンプ" name="Jump"/>
+		<combo_box.item label="しゃがむ" name="Crouch"/>
+		<combo_box.item label="座る" name="Toggle sit"/>
+		<combo_box.item label="発言の切り替え" name="Toggle speak"/>
+		<combo_box.item label="マウスルックの切り替え" name="Toggle mouselook"/>
+		<combo_box.item label="フライカム" name="Toggle flycam"/>
+		<combo_box.item label="マウスカーソルの切り替え" name="Toggle mouse cursor"/>
+		<combo_box.item label="マウス左ボタン" name="Mouse click left"/>
+		<combo_box.item label="マウス右ボタン" name="Mouse click right"/>
+		<combo_box.item label="前進↑" name="Avdance forward"/>
+		<combo_box.item label="後退↓" name="Avdance back"/>
+		<combo_box.item label="平行移動←" name="Strafe left"/>
+		<combo_box.item label="平行移動→" name="Strafe right"/>
+		<combo_box.item label="飛行↑" name="Fly up"/>
+		<combo_box.item label="飛行↓" name="Fly down"/>
+		<combo_box.item label="旋回←" name="Turn left"/>
+		<combo_box.item label="旋回→" name="Right right"/>
+		<combo_box.item label="カーソル↑" name="Cursor up"/>
+		<combo_box.item label="カーソル↓" name="Cursor down"/>
+		<combo_box.item label="カーソル←" name="Cursor left"/>
+		<combo_box.item label="カーソル→" name="Cursor right"/>
+		<combo_box.item label="なし" name="None"/>
+	</combo_box>
+	<combo_box name="flycam_analog_action_selector">
+		<combo_box.item label="トラック↔" name="Truck left/right"/>
+		<combo_box.item label="ドリー↕" name="Dolly forward/back"/>
+		<combo_box.item label="パン↔" name="Pan left/right"/>
+		<combo_box.item label="チルト↕" name="Tilt up/down"/>
+		<combo_box.item label="ブーム↕" name="Boom up/down"/>
+		<combo_box.item label="ロール↻↺" name="Roll CCW/CW"/>
+		<combo_box.item label="ズーム -/+" name="Zoom in/out"/>
+		<combo_box.item label="なし" name="None"/>
+	</combo_box>
+	<combo_box name="flycam_binary_action_selector">
+		<combo_box.item label="ズーム -" name="Zoom out"/>
+		<combo_box.item label="パン→" name="Pan right"/>
+		<combo_box.item label="パン←" name="Pan left"/>
+		<combo_box.item label="ズーム +" name="Zoom in"/>
+		<combo_box.item label="マウスカーソル" name="Toggle mouse cursor"/>
+		<combo_box.item label="フライカムを終了" name="Toggle flycam"/>
+		<combo_box.item label="傾きを戻す" name="Unroll"/>
+		<combo_box.item label="ロール↺" name="Roll CCW"/>
+		<combo_box.item label="ロール↻" name="Roll CW"/>
+		<combo_box.item label="周回" name="Orbit"/>
+		<combo_box.item label="ドリー↑" name="Dolly forward"/>
+		<combo_box.item label="ドリー↓" name="Dolly back"/>
+		<combo_box.item label="トラック←" name="Truck left"/>
+		<combo_box.item label="トラック→" name="Truck right"/>
+		<combo_box.item label="ブーム↑" name="Boom up"/>
+		<combo_box.item label="ブーム↓" name="Boom down"/>
+		<combo_box.item label="なし" name="None"/>
+	</combo_box>
+</panel>
