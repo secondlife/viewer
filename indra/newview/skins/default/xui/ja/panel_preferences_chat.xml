@@ -88,9 +88,9 @@
 		</text>
 		<check_box label="新しい会話" name="new_conversation"/>
 		<check_box label="ボイスコールの着信" name="incoming_voice_call"/>
-		<check_box label="テレポートのオファーを受けた" name="teleport_offer"/>
+		<check_box label="テレポートのオファー" name="teleport_offer"/>
 		<check_box label="インベントリを受け取った" name="inventory_offer"/>
-		<check_box name="chat_mention" label="チャットのメンション"/>
+		<check_box name="chat_mention" label="メンション"/>
 	</panel>
 	<panel name="log_settings">
 		<text name="logging_label">

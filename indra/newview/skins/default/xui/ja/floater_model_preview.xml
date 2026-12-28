@@ -456,7 +456,7 @@
 				ご注意：
 			</text>
 			<text name="warning_message">
-				メッシュモデルをアップロードする権利がありません。権利の取得方法については[[VURL]]こちらを参照してください。
+				メッシュモデルをアップロードする権利がありません。権利の取得方法については[[VURL] こちら]を参照してください。
 			</text>
 		</panel>
 	</panel>
@@ -484,7 +484,7 @@
 		<check_box label="縁" name="show_edges"/>
 		<check_box label="物理効果" name="show_physics"/>
 		<check_box label="テクスチャ" name="show_textures"/>
-		<check_box label="スキンの重さ" name="show_skin_weight"/>
+		<check_box label="スキンのウエイト" name="show_skin_weight"/>
 		<check_box label="ジョイント位置のオーバーライド" name="show_joint_overrides"/>
 		<check_box label="ジョイント" name="show_joint_positions"/>
 		<text name="physics_explode_label">

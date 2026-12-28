@@ -51,6 +51,6 @@
 	<text name="floater_opacity">
 		フローターの透過度：
 	</text>
-	<slider label="有効：" name="active"/>
-	<slider label="無効：" name="inactive"/>
+	<slider label="アクティブ：" name="active"/>
+	<slider label="非アクティブ：" name="inactive"/>
 </panel>
