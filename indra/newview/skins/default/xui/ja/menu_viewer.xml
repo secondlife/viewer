@@ -8,6 +8,7 @@
 		<menu_item_check label="インベントリ…" name="Inventory"/>
 		<menu_item_call label="新着のインベントリのウィンドウ" name="NewInventoryWindow"/>
 		<menu_item_call label="場所…" name="Places"/>
+		<menu_item_call name="Visited Places" label="訪問した場所…"/>
 		<menu_item_call label="ピック…" name="Picks"/>
 		<menu_item_call label="体験…" name="Experiences"/>
 		<menu_item_call label="プロフィール…" name="Profile"/>
@@ -26,7 +27,7 @@
 		<menu_item_call label="アウトフィット…" name="ChangeOutfit"/>
 		<menu_item_call label="ホバーする高さ…" name="Hover Height"/>
 		<menu_item_call label="シェイプの編集…" name="Edit My Shape"/>
-		<menu_item_call label="アウトフィットパーツの編集…" name="Edit Outfit"/>
+		<menu_item_call label="アウトフィットのパーツを編集…" name="Edit Outfit"/>
 		<menu label="脱ぐ" name="Take Off &gt;">
 			<menu label="衣装" name="Clothes &gt;">
 				<menu_item_call label="シャツ" name="Shirt"/>
@@ -52,8 +53,8 @@
 		<menu_item_call label="座る／立つ" name="Sit stand"/>
 		<menu_item_call label="飛ぶ／降りる" name="Fly land" shortcut="HOME"/>
 		<menu_item_call label="アニメーション停止" name="Stop Animating My Avatar"/>
-		<menu_item_check label="歩行／走行／飛行…" name="WalkRunFly"/>
-		<menu_item_check label="常時走行" name="Always Run" shortcut="control|R"/>
+		<menu_item_check label="歩く／走る／飛ぶ…" name="WalkRunFly"/>
+		<menu_item_check label="常に走る" name="Always Run" shortcut="control|R"/>
 		<menu_item_check label="ジェスチャー…" name="Gestures" shortcut="control|G"/>
 		<menu_item_call label="スケルトンをリセット" name="Reset Skeleton"/>
 		<menu_item_call label="スケルトンとアニメーションのリセット" name="Reset Skeleton And Animations"/>
@@ -64,7 +65,7 @@
 		<menu_item_call label="フレンド" name="My Friends"/>
 		<menu_item_call label="グループ" name="My Groups"/>
 		<menu_item_check label="近くにいる人物" name="Active Speakers"/>
-		<menu_item_check label="周辺チャット…" name="Nearby Chat"/>
+		<menu_item_check label="近くのチャット…" name="Nearby Chat"/>
 		<menu_item_check label="ボイスチャット" name="Speak"/>
 		<menu_item_check label="会話…" name="Conversations"/>
 		<menu_item_check label="ジェスチャー…" name="Gestures"/>
@@ -76,6 +77,7 @@
 		<menu_item_call label="行き先…" name="Destinations"/>
 		<menu_item_call label="イベント" name="Events"/>
 		<menu_item_check label="検索…" name="Search"/>
+		<menu_item_call name="LegacySearch" label="レガシー検索…"/>
 		<menu_item_check label="ミニマップ" name="Mini-Map"/>
 		<menu_item_check label="ワールドマップ" name="World Map"/>
 		<menu_item_call label="現在地のランドマークを作成" name="Create Landmark Here"/>
@@ -153,7 +155,7 @@
 			<menu_item_check label="スクリプトの警告／エラー…" name="Script debug"/>
 			<menu_item_call label="スクリプトの再コンパイル（Ｍｏｎｏ）" name="Mono"/>
 			<menu_item_call label="スクリプトの再コンパイル（ＬＳＬ）" name="LSL"/>
-			<menu_item_call label="LSLスクリプトを再コンパイル（LSL on Lua）" name="LSL on Luau"/>
+			<menu_item_call label="ＬＳＬスクリプトを再コンパイル（LSL on Lua）" name="LSL on Luau"/>
 			<menu_item_call label="Luaスクリプトを再コンパイル" name="Lua"/>
 			<menu_item_call label="スクリプトのリセット" name="Reset Scripts"/>
 			<menu_item_call label="スクリプトを実行中にする" name="Set Scripts to Running"/>
@@ -200,6 +202,8 @@
 			<menu_item_call label="アニメーション（L$ [COST]）…" name="Upload Animation"/>
 			<menu_item_call label="モデル…" name="Upload Model"/>
 			<menu_item_call label="マテリアル…" name="Upload Material"/>
+			<menu_item_call name="Bulk Upload Files" label="複数のファイル…"/>
+			<menu_item_call name="Bulk Upload Folder" label="フォルダ…"/>
 		</menu>
 		<menu_item_call label="取り消し" name="Undo"/>
 		<menu_item_call label="やり直し" name="Redo"/>
@@ -301,7 +305,7 @@
 		</menu>
 		<menu label="情報を表示" name="Display Info">
 			<menu_item_check label="時間を表示する" name="Show Time"/>
-			<menu_item_check label="アップロードコストを表示" name="Show Upload Cost"/>
+			<menu_item_check label="アップロード費用を表示" name="Show Upload Cost"/>
 			<menu_item_check label="描画情報を表示する" name="Show Render Info"/>
 			<menu_item_check label="アバターの描画情報を表示" name="Show Avatar Render Info"/>
 			<menu_item_check label="テクスチャ情報を表示" name="Show Texture Info"/>
@@ -399,8 +403,9 @@
 			<menu_item_check label="フル解像度テクスチャ" name="Rull Res Textures"/>
 			<menu_item_check label="装着された光源を描画する" name="Render Attached Lights"/>
 			<menu_item_check label="取り付けられたパーティクルを描画する" name="Render Attached Particles"/>
+			<menu_item_check label="アバターの布を描画" name="Render Avatar Cloth"/>
 			<menu_item_check label="フォント頂点バッファを収集する" name="Collect Font Vertex Buffers"/>
-			<menu_item_check label="UI画像の頂点バッファを収集" name="Collect UI Image Vertex Buffers"/>
+			<menu_item_check label="ＵＩ画像の頂点バッファを収集" name="Collect UI Image Vertex Buffers"/>
 			<menu_item_check label="シェーダーキャッシュを有効化" name="Enable Shader Cache"/>
 			<menu_item_call label="シェーダーキャッシュをクリア" name="Shader Cache Clear"/>
 			<menu_item_call label="キャッシュを直ちにクリア" name="Cache Clear"/>
@@ -480,7 +485,7 @@
 				<menu_item_call label="スカート" name="Grab Skirt"/>
 			</menu>
 			<menu label="キャラクターテスト" name="Character Tests">
-				<menu_item_call label="容姿をＸＭＬとして保存する" name="Appearance To XML"/>
+				<menu_item_call label="外観をＸＭＬとして保存する" name="Appearance To XML"/>
 				<menu_item_call label="キャラクタージオメトリの切り替え" name="Toggle Character Geometry"/>
 				<menu_item_call label="男性アバターのテスト" name="Test Male"/>
 				<menu_item_call label="女性アバターのテスト" name="Test Female"/>

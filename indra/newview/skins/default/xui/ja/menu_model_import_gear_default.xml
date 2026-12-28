@@ -4,5 +4,5 @@
 	<menu_item_check label="物理効果を表示" name="show_physics"/>
 	<menu_item_check label="テクスチャを表示" name="show_textures"/>
 	<menu_item_check label="スキンのウエイトを表示" name="show_skin_weight"/>
-	<menu_item_check label="ジョイントポジションを表示" name="show_joint_positions"/>
+	<menu_item_check label="ジョイント位置を表示" name="show_joint_positions"/>
 </toggleable_menu>

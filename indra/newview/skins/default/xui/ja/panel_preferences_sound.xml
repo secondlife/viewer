@@ -38,10 +38,11 @@
 	<text name="media_firstinteract_label">
 				メディアの開始インタラクト
 			</text>
-	<combo_box name="media_first_interact_combo">
+	<combo_box name="media_first_interact_combo" tool_tip="読み込み済みのメディアのうち、操作を始める前に最初のクリックでフォーカスを当てる必要がないものを設定します。これにより、フォーカスのためのクリックを省いて、クリックを直接メディアに渡すことができます。各オプションには、それより前のオプションの対象も含まれます。">
 		<item name="media_first_click_none" label="無効"/>
 		<item name="media_first_click_hud" label="装着しているＨＵＤ"/>
 		<item name="media_first_click_own" label="自身のオブジェクト"/>
+		<item name="media_first_click_friend" label="フレンドのオブジェクト"/>
 		<item name="media_first_click_group" label="グループのオブジェクト"/>
 		<item name="media_first_click_land" label="土地所有者のオブジェクト"/>
 		<item name="media_first_interact_any" label="誰かのオブジェクト"/>

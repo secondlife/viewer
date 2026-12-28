@@ -6,5 +6,5 @@
 	<menu_item_check label="到着順で並べ替え" name="sort_arrival"/>
 	<menu_item_check label="人物のアイコン表示" name="view_icons"/>
 	<menu_item_check label="マップを表示" name="view_map"/>
-	<menu_item_check label="ユーザー名を非表示" name="view_usernames"/>
+	<menu_item_check label="ユーザ名を非表示" name="view_usernames"/>
 </toggleable_menu>

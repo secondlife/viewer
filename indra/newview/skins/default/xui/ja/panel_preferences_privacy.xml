@@ -12,10 +12,18 @@
 			<check_box name="online_searchresults" label="自分のプロフィール情報を検索結果に表示する"/>
 			<check_box name="online_visibility" label="自分のオンライン状態を確認できるのはフレンドとグループのみに限定する"/>
 			<check_box name="auto_disengage_mic_check" label="コールが終了したら自動的にマイクのスイッチを切る"/>
+			<check_box name="enable_lookat_target" label="視線を有効にする" tool_tip="カーソルの位置に合わせてアバターの頭を動かします。"/>
+			<check_box name="limit_lookat_distance" label="視線の距離を制限する" tool_tip="視線のターゲットの距離を、アバターの頭の周辺に制限します。"/>
+			<check_box name="enable_selection_hints" label="選択ヒントを有効にする" tool_tip="現在選択しているものを、「ビーム」パーティクルとアバターのアニメーションで他の人に示します。"/>
 			<button name="block_list" label="ブロックリスト"/>
 			<text name="block_list_label">
 				（あなたがブロックした住人／オブジェクト）
 			</text>
+		</panel>
+		<panel name="privacy_preferences_discord">
+			<check_box name="enable_discord" label="Discordとの連携を有効にする"/>
+			<check_box name="show_name" label="アバター名を表示"/>
+			<check_box name="show_location" label="場所を表示"/>
 		</panel>
 	</tab_container>
 </panel>

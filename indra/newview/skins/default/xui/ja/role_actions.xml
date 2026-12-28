@@ -71,7 +71,7 @@
 		<action description="グループチャットに参加する" longdescription=" この能力を持つ役割のメンバーは、グループチャットセッションにテキストおよびボイスで参加できます。" name="join group chat" />
 		<action description="グループボイスチャットに参加する" longdescription=" この能力を持つ役割のメンバーは、グループボイスチャットセッションに参加できます。注： ボイスチャットセッションにアクセスするには、グループチャットに参加する能力が必要です。 " name="join voice chat"/>
 		<action description="グループチャットを管理する" longdescription=" この能力を持つ役割のメンバーは、グループボイスチャットセッションおよびグループテキストチャットセッションへのアクセスや参加をコントロールすることができます。 " name="moderate group chat"/>
-		<action description="チャットにリンクを投稿する" name="chat post links"/>
+		<action description="チャットにリンクを投稿する" name="chat post links" longdescription="この能力を持つ役割のメンバーは、グループチャットにクリック可能なWebリンク（http://とhttps://）を投稿できます。この能力を持たないメンバーが投稿したリンクは、すべての受信者に対して「（グループのモデレーターによりリンクが削除されました）」という文字に置き換えられます。"/>
 	</action_set>
 	<action_set description="これらの機能には、このグループにより所有される体験を変更する機能が含まれます。" name="experience_tools_experience">
 		<action description="体験管理者" longdescription="この機能を持つ役割のメンバーは、体験のメタデータを編集できます。" name="experience admin"/>

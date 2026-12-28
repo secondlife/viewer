@@ -8,7 +8,7 @@
 	<menu_item_call label="アウトフィットを変更" name="Change Outfit"/>
 	<menu_item_call label="ホバーする高さ…" name="Hover Height"/>
 	<menu_item_call label="シェイプ…" name="Edit Shape"/>
-	<menu_item_call label="アウトフィットを編集" name="Edit Outfit"/>
+	<menu_item_call label="アウトフィットのパーツを編集…" name="Edit Outfit"/>
 	<menu_item_call label="編集…" name="Edit..."/>
 	<menu_item_call label="ＰＢＲマテリアルを編集" name="EditGLTFMaterial"/>
 	<menu_item_call label="取り外す" name="Detach"/>

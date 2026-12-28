@@ -4,34 +4,34 @@
 	<text name="http_proxy_label">
 		ＨＴＴＰプロキシ：
 	</text>
-	<line_editor tool_tip="使用するＨＴＴＰプロキシのＤＮＳ名または IP アドレス。" name="web_proxy_editor"/>
+	<line_editor tool_tip="使用するＨＴＴＰプロキシのＤＮＳ名またはＩＰアドレス。" name="web_proxy_editor"/>
 	<spinner label="ポート番号：" tool_tip="使用するＨＴＴＰプロキシポート。" name="web_proxy_port"/>
 	<check_box label="ＵＤＰトラフィックにＳＯＣＫＳ　５プロキシを使う" name="socks_proxy_enabled"/>
 	<text name="socks5_proxy_label">
 		ＳＯＣＫＳ　５プロキシ：
 	</text>
-	<line_editor tool_tip="使用するＳＯＣＫＳ　５プロキシのＤＮＳ名または IP アドレス。" name="socks_proxy_editor"/>
+	<line_editor tool_tip="使用するＳＯＣＫＳ　５プロキシのＤＮＳ名またはＩＰアドレス。" name="socks_proxy_editor"/>
 	<spinner label="ポート番号：" tool_tip="使用するＳＯＣＫＳ　５プロキシポート。" name="socks_proxy_port"/>
 	<text name="socks_auth_label">
 		ＳＯＣＫＳ認証：
 	</text>
 	<radio_group name="socks5_auth_type">
-		<radio_item label="認証なし" tool_tip="Socks 5 プロキシは認証の必要がありません。" name="Socks5NoAuth" value="なし"/>
-		<radio_item label="ユーザー名/パスワード" tool_tip="ＳＯＣＫＳ　５プロキシはユーザー名／パスワードの認証が必要です。" name="Socks5UserPass" />
+		<radio_item label="認証なし" tool_tip="Socks 5 プロキシは認証の必要がありません。" name="Socks5NoAuth" value="None"/>
+		<radio_item label="ユーザ名/パスワード" tool_tip="ＳＯＣＫＳ　５プロキシはユーザ名／パスワードの認証が必要です。" name="Socks5UserPass" />
 	</radio_group>
 	<text name="socks5_username_label">
-		ユーザー名：
+		ユーザ名：
 	</text>
 	<text name="socks5_password_label">
 		パスワード：
 	</text>
-	<line_editor tool_tip="ＳＯＣＫＳ　５サーバーの認証に使用されたユーザー名" name="socks5_username"/>
+	<line_editor tool_tip="ＳＯＣＫＳ　５サーバーの認証に使用されたユーザ名" name="socks5_username"/>
 	<line_editor tool_tip="ＳＯＣＫＳ　５サーバーの認証に使用されたパスワード" name="socks5_password"/>
 	<text name="other_proxy_label">
 		他のＨＴＴＰトラフィックプロキシ：
 	</text>
 	<radio_group name="other_http_proxy_type">
-		<radio_item label="プロキシを使用しない" tool_tip="ウェブ以外のＨＴＴＰトラフィックはいずれのプロキシにもルーティングされません。" name="OtherNoProxy" value="なし"/>
+		<radio_item label="プロキシを使用しない" tool_tip="ウェブ以外のＨＴＴＰトラフィックはいずれのプロキシにもルーティングされません。" name="OtherNoProxy" value="None"/>
 		<radio_item label="ＨＴＴＰプロキシを使う" tool_tip="ウェブ以外のＨＴＴＰは設定済みウェブプロキシを通してルーティングされます。" name="OtherHTTPProxy" />
 		<radio_item label="ＳＯＣＫＳ　５プロキシを使う" tool_tip="ウェブ以外のＨＴＴＰトラフィックは設定済みのＳＯＣＫＳ５プロキシを通してルーティングされます。" name="OtherSocksProxy" />
 	</radio_group>

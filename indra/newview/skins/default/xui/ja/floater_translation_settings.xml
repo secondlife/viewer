@@ -4,7 +4,7 @@
 		Azureサービス識別子の認証ができませんでした。ステータス：[STATUS]　設定をお確かめの上、もう一度やり直してください。
 	</string>
 	<string name="google_api_key_not_verified">
-		Google APIキーの認証ができませんでした。ステータス：[STATUS]　設定をお確かめの上、もう一度やり直してください。
+		Google ＡＰＩキーの認証ができませんでした。ステータス：[STATUS]　設定をお確かめの上、もう一度やり直してください。
 	</string>
 	<string name="deepl_api_key_not_verified">
 		DeepL Authキーの認証ができませんでした。ステータス：[STATUS] 設定をお確かめの上、もう一度やり直してください。
@@ -13,10 +13,10 @@
 		Azureサービス識別子が認証されました。
 	</string>
 	<string name="google_api_key_verified">
-		Google APIキーが認証されました。
+		Google ＡＰＩキーが認証されました。
 	</string>
 	<string name="deepl_api_key_verified">
-		DeepL APIキーが認証されました。
+		DeepL ＡＰＩキーが認証されました。
 	</string>
 	<check_box label="チャット時の機械翻訳機能を有効にする" name="translate_chat_checkbox"/>
 	<text name="translate_language_label">
@@ -71,7 +71,7 @@
 	<line_editor default_text="グローバルサービスの場合は空のままにすることができます。" name="azure_api_region"/>
 	<button label="認証" name="verify_azure_api_key_btn"/>
 	<text name="google_api_key_label">
-		Google [http://code.google.com/apis/language/translate/v2/getting_started.html#auth APIキー]：
+		Google [http://code.google.com/apis/language/translate/v2/getting_started.html#auth ＡＰＩキー]：
 	</text>
 	<line_editor default_text="Google APIキーを入力して「認証」ボタンをクリックしてください。" name="google_api_key"/>
 	<button label="認証" name="verify_google_api_key_btn"/>
@@ -82,7 +82,7 @@
 		エンドポイント：
 	</text>
 	<text name="deepl_api_key_label">
-		DeepL APIキー：
+		DeepL ＡＰＩキー：
 	</text>
 	<combo_box name="deepl_api_domain_combo">
 		<combo_box.item label="DeepL無料版" name="global"/>

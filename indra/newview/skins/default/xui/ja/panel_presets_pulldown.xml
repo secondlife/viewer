@@ -4,5 +4,5 @@
 		グラフィックのプリセット
 	</text>
 	<button label="グラフィック設定" tool_tip="グラフィック設定を呼び出します。" name="open_prefs_btn"/>
-	<button label="自動FPS設定" tool_tip="自動調整設定を呼び出します。" name="open_autofps_btn"/>
+	<button label="自動ＦＰＳ設定" tool_tip="自動調整設定を呼び出します。" name="open_autofps_btn"/>
 </panel>

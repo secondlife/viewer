@@ -4,6 +4,7 @@
 	<text name="find">
 		検索語句を入力：
 	</text>
+	<check_box name="incmature" label="Moderateのグループを含む"/>
 	<button name="Search" label="検索"/>
 	<scroll_list name="results">
 		<column label="名前" name="name"/>

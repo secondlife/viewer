@@ -22,6 +22,7 @@
 					<stat_bar label="累積ジッタ" name="framet_cumulative"/>
 					<stat_bar label="ジッタ９９の分布" name="framet_jitter_99th"/>
 					<stat_bar label="ジッタ９５の分布" name="framet_jitter_95th"/>
+					<stat_bar label="フレームタイムのジッタの標準偏差" name="framet_jitter_stddev"/>
 					<stat_bar label="フレームタイム９９の分布" name="framet_99th"/>
 					<stat_bar label="フレームタイム９５の分布" name="framet_95th"/>
 					<stat_bar label="フレームタイムの標準偏差" name="framet_stddev"/>
@@ -62,7 +63,7 @@
 					<stat_bar label="描画情報" name="LLDrawInfo"/>
 					<stat_bar label="テクスチャデータ" name="LLTexture"/>
 					<stat_bar label="画像データ" name="LLImage"/>
-					<stat_bar label="GL画像データ" name="LLImageGL"/>
+					<stat_bar label="ＧＬ画像データ" name="LLImageGL"/>
 					<stat_bar label="頂点バッファ" name="LLVertexBuffer"/>
 				</stat_view>
 				<stat_view label="ネットワーク" name="network">

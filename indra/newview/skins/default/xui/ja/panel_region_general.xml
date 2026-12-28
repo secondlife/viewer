@@ -50,4 +50,14 @@
 	<button label="メッセージをリージョンに送信…" name="im_btn"/>
 	<button label="テレハブの管理…" name="manage_telehub_btn"/>
 	<button label="再起動スケジュールを管理…" name="manage_restart_btn"/>
+	<text name="combat_status_text">
+		戦闘は無効です
+	</text>
+	<button name="combat_settings_btn" label="戦闘設定…"/>
+	<string name="combat_enabled_text">
+		戦闘は有効です
+	</string>
+	<string name="combat_disabled_text">
+		戦闘は無効です
+	</string>
 </panel>

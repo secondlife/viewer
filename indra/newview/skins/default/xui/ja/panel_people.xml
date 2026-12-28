@@ -30,6 +30,7 @@
 				<button name="add_friend_btn" tool_tip="フレンド登録を申し込みます。"/>
 				<dnd_button name="nearby_del_btn" tool_tip="フレンドとして選択されている人物を削除します。"/>
 			</panel>
+			<slider name="near_me_range" label="範囲：" tool_tip="近くの人を表示する範囲"/>
 		</panel>
 		<panel label="フレンド" name="friends_panel">
 			<panel label="ボトムパネル" name="friends_buttons_panel">

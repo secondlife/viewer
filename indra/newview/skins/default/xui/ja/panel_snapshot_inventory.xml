@@ -8,7 +8,9 @@
 		<combo_box.item label="中（256✕256）" name="Medium(256x256)"/>
 		<combo_box.item label="大（512✕512）" name="Large(512x512)"/>
 		<combo_box.item label="ワイド（1024x512）" name="Wide(1024x512)"/>
+		<combo_box.item name="Huge(1024x1024)" label="特大（1024✕1024）"/>
 		<combo_box.item label="フルワイド（2048x1024）" name="Full(2048x1024)"/>
+		<combo_box.item name="Full(2048x2048)" label="フル（2048✕2048）"/>
 		<combo_box.item label="現在のウィンドウ" name="CurrentWindow"/>
 		<combo_box.item label="カスタム" name="Custom"/>
 	</combo_box>

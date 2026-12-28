@@ -122,12 +122,14 @@
 	<menu_item_call label="フォルダの項目のグループ解除" name="Ungroup folder items"/>
 	<menu_item_call label="お気に入りに追加" name="Add to Favorites"/>
 	<menu_item_call label="お気に入りから削除" name="Remove from Favorites"/>
-	<menu name="upload_options">
+	<menu name="upload_options" label="このフォルダにアップロード">
 		<menu_item_call name="Upload Image" label="画像…"/>
 		<menu_item_call name="Upload Sound" label="サウンド（L$ [COST]）…"/>
 		<menu_item_call name="Upload Animation" label="アニメーション（L$ [COST]）…"/>
 		<menu_item_call name="Upload Model" label="モデル…"/>
 		<menu_item_call name="Upload Material" label="マテリアル…"/>
+		<menu_item_call name="Bulk Upload Files" label="複数のファイル…"/>
+		<menu_item_call name="Bulk Upload Folder" label="フォルダ…"/>
 	</menu>
 	<menu label="以下のデフォルトとして使用" name="upload_def">
 		<menu_item_check label="画像のアップロード" name="Image uploads"/>

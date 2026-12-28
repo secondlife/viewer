@@ -44,7 +44,11 @@
 	<button label="保存" label_selected="保存" name="Save_btn"/>
 	<button label="編集…" name="Edit_btn"/>
 	<combo_box name="compile_target">
-		<combo_box.item label="LSL（旧方式）" name="compile_target_lsl2"/>
-		<combo_box.item label="Lua上のLSL" name="compile_target_lsl_luau"/>
+		<combo_box.item label="Mono上のＬＳＬ（推奨）" name="compile_target_mono"/>
+		<combo_box.item label="ＬＳＬ（旧方式）" name="compile_target_lsl2"/>
+		<combo_box.item label="Lua上のＬＳＬ" name="compile_target_lsl_luau"/>
 	</combo_box>
+	<text name="compile_target_label">
+		コンパイラ：
+	</text>
 </panel>

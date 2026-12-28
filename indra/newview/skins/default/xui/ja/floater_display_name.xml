@@ -13,6 +13,6 @@
 		新しい表示名を再入力して確認：
 	</text>
 	<button label="保存" tool_tip="この表示名を保存します。" name="save_btn"/>
-	<button label="リセット" tool_tip="表示名をユーザー名に戻します。" name="reset_btn"/>
+	<button label="リセット" tool_tip="表示名をユーザ名に戻します。" name="reset_btn"/>
 	<button label="キャンセル" name="cancel_btn"/>
 </floater>

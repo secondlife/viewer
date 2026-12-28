@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8" standalone="yes"?>
 <floater title="モデルのアップロード" name="Model Preview">
 	<string name="status_parse_error">
-		エラー：DAEファイルに問題が見つかりました。－詳細につきましてはログをご確認ください。
+		エラー：ＤＡＥファイルに問題が見つかりました。－詳細につきましてはログをご確認ください。
 	</string>
 	<string name="status_bind_shape_orientation">
 		警告：バインドシェイプマトリックスは、標準のＸ軸正方向にはありません。
@@ -79,7 +79,7 @@
 		このモデル内の１つ以上のテクスチャが、許容画像サイズ内に収まるようにスケーリングされました。
 	</string>
 	<string name="TooManyJoint">
-		ジョイントが多すぎるためスキニングが無効化されました：[MAX]個中[JOINTS]個
+		ジョイントが多すぎるためスキニングが無効化されました：[JOINTS]個（最大[MAX]個）
 	</string>
 	<string name="UnrecognizedJoint">
 		認識できないジョイント名をリグしようとしています：[NAME]
@@ -97,10 +97,10 @@
 		テクスチャの座標データが不完全です。
 	</string>
 	<string name="PositionNaN">
-		DAEモデルから位置データを読み込み時にNaNが見つかりました。このモデルは無効です。
+		ＤＡＥモデルから位置データを読み込み時にNaNが見つかりました。このモデルは無効です。
 	</string>
 	<string name="NormalsNaN">
-		DAEモデルの法線マップ読み込み時にNaNが見つかりました。このモデルは無効です。
+		ＤＡＥモデルの法線データの読み込み時にNaNが見つかりました。このモデルは無効です。
 	</string>
 	<string name="NegativeScaleTrans">
 		負のスケールが検出されました。domInstance_geometry要素の変換はサポートされていません：[LABEL]
@@ -118,7 +118,7 @@
 		シーンを解析できませんでした。
 	</string>
 	<string name="ParsingErrorCorrupt">
-		DAEファイルでエラーが見つかりました。－ファイルが破損しているようです。
+		ＤＡＥファイルでエラーが見つかりました。－ファイルが破損しているようです。
 	</string>
 	<string name="ParsingErrorNoController">
 		コントローラーを確認できませんでした。
@@ -157,16 +157,16 @@
 		マテリアル「[MATERIAL_NAME]」のテクスチャが見つかりました：[TEXTURE_NAME]
 	</string>
 	<string name="IgnoredExtension">
-		モデルは、サポートされていない拡張子[EXT]を使用しているため、関連するマテリアルのプロパティは無視されます。
+		モデルは、サポートされていない拡張機能[EXT]を使用しているため、関連するマテリアルのプロパティは無視されます。
 	</string>
 	<string name="UnsupportedExtension">
-		モデルが読み込めません。サポートされていない拡張子：[EXT]
+		モデルが読み込めません。サポートされていない拡張機能：[EXT]
 	</string>
 	<string name="FailedToCreateTempFile">
 		埋め込まれた[TEXTURE_TYPE]テクスチャ[TEXTURE_INDEX]の一時ファイルの作成に失敗しました：[TEMP_FILE]
 	</string>
 	<string name="SkinJointsOverLimit">
-		スキン[SKIN_INDEX]は、[MAX]箇所中[JOINT_COUNT]箇所の互換ジョイントを定義しています。未使用のジョイントはモデルごとに削除されます。
+		スキン[SKIN_INDEX]は、[JOINT_COUNT]箇所の互換ジョイントを定義していますが、最大数は[MAX]箇所です。未使用のジョイントはモデルごとに削除されます。
 	</string>
 	<string name="SkinUsupportedJoints">
 		スキン[SKIN_INDEX]は、[JOINT_COUNT]箇所のジョイントを定義していますが、認識されるのは互換性がある[LEGAL_COUNT]箇所だけです。
@@ -175,7 +175,7 @@
 		スキン[SKIN_INDEX]は、[JOINT_COUNT]箇所の互換性のあるジョイントを定義していますが、そのうち[USED_COUNT]箇所のみが使用されています。
 	</string>
 	<string name="ModelTooManyJoints">
-		モデル「[MODEL_NAME]」は、[MAX]箇所中[JOINT_COUNT]箇所のジョイントを使用しています。アップロードに失敗する可能性があります。
+		モデル「[MODEL_NAME]」は、[JOINT_COUNT]箇所のジョイントを使用していますが、最大数は[MAX]箇所です。アップロードに失敗する可能性があります。
 	</string>
 	<string name="ModelSplitPrimitive">
 		プリミティブ「[MODEL_NAME]」は、頂点が多すぎるため[FACE_COUNT]個の面に分割されました。
@@ -205,60 +205,60 @@
 				<text name="vertices" value="頂点数" initial_value="頂点"/>
 				<text name="high_label" value="高" initial_value="高"/>
 				<combo_box name="lod_source_high">
-					<item label="ファイルから読み込む" name="Load from file" value="ファイルから読み込む"/>
+					<item label="ファイルから読み込む" name="Load from file" value="Load from file"/>
 					<item label="自動生成" name="MeshOpt Auto"/>
 					<item label="正確な生成" name="MeshOptCombine"/>
 					<item label="簡易生成" name="MeshOptSloppy"/>
 				</combo_box>
 				<button label="参照…" name="lod_browse_high"/>
 				<combo_box name="lod_mode_high">
-					<item label="三角形の限度数" name="Triangle Limit" value="三角形の限度数"/>
-					<item label="エラーのしきい値" name="Error Threshold" value="エラーしきい値"/>
+					<item label="三角形の限度数" name="Triangle Limit" value="Triangle Limit"/>
+					<item label="エラーのしきい値" name="Error Threshold" value="Error Threshold"/>
 				</combo_box>
 				<text initial_value="0" name="high_triangles" value="0"/>
 				<text initial_value="0" name="high_vertices" value="0"/>
 				<text name="medium_label" value="中" initial_value="中"/>
 				<combo_box name="lod_source_medium">
-					<item label="ファイルから読み込む" name="Load from file" value="ファイルから読み込む"/>
+					<item label="ファイルから読み込む" name="Load from file" value="Load from file"/>
 					<item label="自動生成" name="MeshOpt Auto"/>
 					<item label="正確な生成" name="MeshOptCombine"/>
 					<item label="簡易生成" name="MeshOptSloppy"/>
-					<item label="上記のＬｏＤ設定を使用" name="Use LoD above" value="上記の ＬｏＤ を使用"/>
+					<item label="上記のＬｏＤ設定を使用" name="Use LoD above" value="Use LoD above"/>
 				</combo_box>
 				<button label="参照…" name="lod_browse_medium"/>
 				<combo_box name="lod_mode_medium">
-					<item label="三角形の限度数" name="Triangle Limit" value="三角形の限度数"/>
-					<item label="エラーのしきい値" name="Error Threshold" value="エラーしきい値"/>
+					<item label="三角形の限度数" name="Triangle Limit" value="Triangle Limit"/>
+					<item label="エラーのしきい値" name="Error Threshold" value="Error Threshold"/>
 				</combo_box>
 				<text initial_value="0" name="medium_triangles" value="0"/>
 				<text initial_value="0" name="medium_vertices" value="0"/>
 				<text name="low_label" value="低" initial_value="低"/>
 				<combo_box name="lod_source_low">
-					<item label="ファイルから読み込む" name="Load from file" value="ファイルから読み込む"/>
+					<item label="ファイルから読み込む" name="Load from file" value="Load from file"/>
 					<item label="自動生成" name="MeshOpt Auto"/>
 					<item label="正確な生成" name="MeshOptCombine"/>
 					<item label="簡易生成" name="MeshOptSloppy"/>
-					<item label="上記のＬｏＤ設定を使用" name="Use LoD above" value="上記の ＬｏＤ を使用"/>
+					<item label="上記のＬｏＤ設定を使用" name="Use LoD above" value="Use LoD above"/>
 				</combo_box>
 				<button label="参照…" name="lod_browse_low"/>
 				<combo_box name="lod_mode_low">
-					<item label="三角形の限度数" name="Triangle Limit" value="三角形の限度数"/>
-					<item label="エラーのしきい値" name="Error Threshold" value="エラーしきい値"/>
+					<item label="三角形の限度数" name="Triangle Limit" value="Triangle Limit"/>
+					<item label="エラーのしきい値" name="Error Threshold" value="Error Threshold"/>
 				</combo_box>
 				<text initial_value="0" name="low_triangles" value="0"/>
 				<text initial_value="0" name="low_vertices" value="0"/>
 				<text name="lowest_label" value="最低" initial_value="最低"/>
 				<combo_box name="lod_source_lowest">
-					<item label="ファイルから読み込む" name="Load from file" value="ファイルから読み込む"/>
+					<item label="ファイルから読み込む" name="Load from file" value="Load from file"/>
 					<item label="自動生成" name="MeshOpt Auto"/>
 					<item label="正確な生成" name="MeshOptCombine"/>
 					<item label="簡易生成" name="MeshOptSloppy"/>
-					<item label="上記のＬｏＤ設定を使用" name="Use LoD above" value="上記の ＬｏＤ を使用"/>
+					<item label="上記のＬｏＤ設定を使用" name="Use LoD above" value="Use LoD above"/>
 				</combo_box>
 				<button label="参照…" name="lod_browse_lowest"/>
 				<combo_box name="lod_mode_lowest">
-					<item label="三角形の限度数" name="Triangle Limit" value="三角形の限度数"/>
-					<item label="エラーのしきい値" name="Error Threshold" value="エラーしきい値"/>
+					<item label="三角形の限度数" name="Triangle Limit" value="Triangle Limit"/>
+					<item label="エラーのしきい値" name="Error Threshold" value="Error Threshold"/>
 				</combo_box>
 				<text initial_value="0" name="lowest_triangles" value="0"/>
 				<text initial_value="0" name="lowest_vertices" value="0"/>
@@ -271,7 +271,7 @@
 					<text name="first_step_name">
 						ステップ１：描画詳細度：
 					</text>
-					<combo_box tool_tip="実像に適用するＬｏＤを定義します。" name="physics_lod_combo">
+					<combo_box tool_tip="物理シェイプに使用するＬｏＤを指定します。" name="physics_lod_combo">
 						<combo_item name="choose_one">
 							１つを選択…
 						</combo_item>
@@ -318,16 +318,16 @@
 						ステップ２：殻への変換（オプション）
 					</text>
 					<text name="analysis_method_label">
-						埋め立てモード：
+						充填モード：
 					</text>
 					<text name="resolution_label">
 						解像度：
 					</text>
 					<text name="hulls_label">
-						メッシュあたりの殻：
+						メッシュあたりの殻数：
 					</text>
 					<text name="smooth_method_label">
-						頂点あたりの殻：
+						殻あたりの頂点数：
 					</text>
 					<text name="tolerance_label">
 						エラーしきい値：
@@ -497,7 +497,7 @@
 			</combo_item>
 		</combo_box>
 		<text name="label_display">
-			外観…
+			表示…
 		</text>
 		<check_box label="縁" name="show_edges"/>
 		<check_box label="物理効果" name="show_physics"/>

@@ -7,7 +7,7 @@
 		あなたは、まだアウトフィットを持っていません。[secondlife:///app/search/all/ 検索]してみてください。
 	</string>
 	<string name="no_matched_outfits_msg">
-		お探しのものが見つかりませんでしたか？[secondlife:///app/search/all/[SEARCH_TERM] 検索]してみてください。
+		一致するアイテムはありません。
 	</string>
 	<text name="no_outfits_txt">
 		検索しています…

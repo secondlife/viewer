@@ -13,7 +13,7 @@
 		<combo_box.item label="Русский（ロシア語）－ベータ" name="Russian"/>
 		<combo_box.item label="Türkçe（トルコ語）－ベータ" name="Turkish"/>
 		<combo_box.item label="日本語" name="(Japanese)"/>
-		<combo_box.item label="正體中文（簡体字中国語）－ベータ版" name="Traditional Chinese"/>
+		<combo_box.item label="正體中文（繁体字中国語）－ベータ版" name="Traditional Chinese"/>
 	</combo_box>
 	<text name="language_textbox2">
 		（再起動後に反映）
@@ -50,7 +50,7 @@
 	</text>
 	<radio_group name="inworld_typing_preference">
 		<radio_item label="チャットを始める" name="radio_start_chat" value="1"/>
-		<radio_item label="移動する（WSADなど）" name="radio_move" value="0"/>
+		<radio_item label="移動する（ＷＳＡＤなど）" name="radio_move" value="0"/>
 	</radio_group>
 	<check_box label="表示名を表示" tool_tip="これを選択すると、チャット、ＩＭなどで表示名が表示されます。" name="display_names_check"/>
 	<check_box label="フレンドをハイライト表示" tool_tip="フレンドの名前をハイライト表示します。" name="show_friends"/>

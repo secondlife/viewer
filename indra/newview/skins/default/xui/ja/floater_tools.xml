@@ -442,12 +442,12 @@
 		<panel label="テクスチャ" name="Texture"/>
 		<panel label="中身" name="Contents">
 			<button label="新しいスクリプト" name="button new script">
-				<flyout_button.item label="新規LSLスクリプト" name="new_lsl_script"/>
+				<flyout_button.item label="新規ＬＳＬスクリプト" name="new_lsl_script"/>
 				<flyout_button.item label="新規Luaスクリプト" name="new_lua_script"/>
 			</button>
 			<button label="新しいノートカード" name="button new notecard"/>
 			<button label="権限" name="button permissions"/>
-			<button label="IDEで開く" label_selected="IDEでの編集を終了" name="button publish"/>
+			<button label="ＩＤＥで開く" label_selected="ＩＤＥでの編集を終了" name="button publish"/>
 			<filter_editor label="フィルタテキストを入力" name="contents_filter"/>
 		</panel>
 	</tab_container>

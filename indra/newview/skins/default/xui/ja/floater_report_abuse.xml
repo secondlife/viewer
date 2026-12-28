@@ -56,7 +56,7 @@
 		<combo_box.item label="スキルゲーミングのポリシー違反" name="Wagering_gambling"/>
 	</combo_box>
 	<text name="abuser_name_title">
-		迷惑ユーザーの名前：
+		迷惑ユーザの名前：
 	</text>
 	<button label="選択" tool_tip="嫌がらせをしてきた人の名前をリストから選択してください。" name="select_abuser"/>
 	<text name="abuser_name_title2">

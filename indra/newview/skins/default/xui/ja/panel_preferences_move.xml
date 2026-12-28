@@ -6,7 +6,7 @@
 		自動ポジション：
 	</text>
 	<check_box label="ビルド／編集" name="edit_camera_movement" tool_tip="編集モードの開始時と終了時に自動カメラ配置を使用します。"/>
-	<check_box label="容姿" name="appearance_camera_movement" tool_tip="編編集モード中に自動カメラ配置を使用します。"/>
+	<check_box label="外観" name="appearance_camera_movement" tool_tip="編集モード中に自動カメラ配置を使用します。"/>
 	<text name="keyboard_lbl">
 		キーボード：
 	</text>

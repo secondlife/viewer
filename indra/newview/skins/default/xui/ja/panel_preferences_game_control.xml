@@ -59,7 +59,7 @@
 		<panel label="デバイスのオプション" name="tab_device_options">
 			<text name="state_nodevice_message">デバイスなし</text>
 			<text name="state_device_prompt">デバイス：</text>
-			<button label="デフォルトに戻す" name="restore_device_options_defaults"/>
+			<button label="デフォルトに戻す" tool_tip="選択したデバイスのすべての軸について、オフセット、反転、デッドゾーン、カーブをデフォルトに戻します。" name="restore_device_options_defaults"/>
 			<button label="自動調整" tool_tip="選択したデバイスの軸の生の値を５フレームにわたって取得します。動かない軸は静止状態とみなし、その値からオフセットとデッドゾーンを設定します。" name="auto_calibrate"/>
 			<panel name="device_state_settings">
 				<panel name="axis_state_panel">
@@ -70,6 +70,7 @@
 						<scroll_list.columns label="オフセット" name="offset"/>
 						<scroll_list.columns label="反転" name="invert"/>
 						<scroll_list.columns label="デッドゾーン" name="dead_zone"/>
+						<scroll_list.columns name="curve" label="カーブ"/>
 						<scroll_list.columns label="補正後の値" name="fixed_value"/>
 					</scroll_list>
 				</panel>

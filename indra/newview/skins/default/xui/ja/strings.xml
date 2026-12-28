@@ -7,7 +7,7 @@
 		Second Lifeサポートポータル
 	</string>
 	<string name="StartupLoading">
-		[APP_NAME]をインストールしています…
+		[APP_NAME]を読み込んでいます…
 	</string>
 	<string name="StartupClearingCache">
 		キャッシュを消去しています…
@@ -28,15 +28,15 @@
 	<string name="AboutPosition">
 		あなたは、現在[REGION]の[POSITION_LOCAL_0,number,1]，[POSITION_LOCAL_1,number,1]，[POSITION_LOCAL_2,number,1]にいます。
 位置は、&lt;nolink&gt;[HOSTNAME]&lt;/nolink&gt;です。
-SLURL：&lt;nolink&gt;[SLURL]&lt;/nolink&gt;
+ＳＬＵＲＬ：&lt;nolink&gt;[SLURL]&lt;/nolink&gt;
 （グローバル座標は、[POSITION_0,number,1]，[POSITION_1,number,1]，[POSITION_2,number,1]です。）
 [SERVER_VERSION]
 [SERVER_RELEASE_NOTES_URL]
 	</string>
 	<string name="AboutSystem">
-		CPU：[CPU]
+		ＣＰＵ：[CPU]
 メモリ：[MEMORY_MB]㎆
-OSのバージョン：[OS_VERSION]
+ＯＳのバージョン：[OS_VERSION]
 グラフィックカード製造元：[GRAPHICS_CARD_VENDOR]
 グラフィックカード:[GRAPHICS_CARD]
 	</string>
@@ -49,10 +49,10 @@ OSのバージョン：[OS_VERSION]
 	<string name="AboutSettings">
 		ウィンドウサイズ:[WINDOW_WIDTH]x[WINDOW_HEIGHT]
 フォントサイズ調整：[FONT_SIZE_ADJUSTMENT]pt
-UIスケーリング：[UI_SCALE]
+ＵＩスケーリング：[UI_SCALE]
 描画距離：[DRAW_DISTANCE]m
 帯域幅：[NET_BANDWITH]kbit/s
-LOD係数：[LOD_FACTOR]
+ＬｏＤ係数：[LOD_FACTOR]
 描画の質：[RENDER_QUALITY]
 テクスチャメモリ：[TEXTURE_MEMORY]㎆
 ディスクキャッシュ：[DISK_CACHE_INFO]
@@ -61,7 +61,7 @@ LOD係数：[LOD_FACTOR]
 		高ＤＰＩ表示モード：[HIDPI]
 	</string>
 	<string name="AboutLibs">
-		J2Cデコーダバージョン：[J2C_VERSION]
+		Ｊ２Ｃデコーダバージョン：[J2C_VERSION]
 オーディオドライババージョン：[AUDIO_DRIVER_VERSION]
 LibCEFバージョン：[LIBCEF_VERSION]
 LibVLCバージョン：[LIBVLC_VERSION]
@@ -164,7 +164,7 @@ LibVLCバージョン：[LIBVLC_VERSION]
 		グリッドが返した証明書は、有効期限が過ぎていると考えられます。お使いのシステムクロックを確認するか、グリッドの管理者にお問い合わせください。
 	</string>
 	<string name="CertKeyUsage">
-		SSL証明書のエラーが発生しました。グリッド管理者にご連絡ください。
+		ＳＳＬ証明書のエラーが発生しました。グリッド管理者にご連絡ください。
 	</string>
 	<string name="CertBasicConstraints">
 		サーバーの証明書チェーンに証明書が多すぎます。グリッド管理者にご連絡ください。
@@ -200,7 +200,7 @@ LibVLCバージョン：[LIBVLC_VERSION]
 	<string name="LoginFailedViewerNotPermitted">
 		お使いの古いビューアでは、Second Lifeにアクセスできません。以下のページから新しいビューアをダウンロードしてください： https://secondlife.com/support/downloads/?lang=ja
 
-詳細については、FAQ を参照してください：
+詳細については、ＦＡＱ を参照してください：
 https://secondlife.com/viewer-access-faq
 	</string>
 	<string name="LoginFailed">
@@ -219,7 +219,7 @@ https://secondlife.com/viewer-access-faq
 	<string name="LoginFailedAuthenticationFailed">
 		申し訳ありませんが、ログインできませんでした。
 以下の情報が正しく入力されたことを確認してください：
-・ユーザー名（bobsmith12またはsteller.sunshineなど）
+・ユーザ名（bobsmith12またはsteller.sunshineなど）
 ・パスワード
 ・２段階認証（使用している場合）
 また、Caps Lockが入っていないこともご確認ください。
@@ -240,8 +240,8 @@ https://secondlife.com/viewer-access-faq
 最新の状況については www.secondlife.com/status でお確かめください。
 	</string>
 	<string name="LoginFailedPremiumOnly">
-		既にログインしているユーザーに最上のインワールド体験を提供するため、Second Lifeへのログインは一時的に制限されています。
-申し訳ございませんが、有料アカウントのユーザーを優先するため、現在のところ無料アカウントのユーザーには Second Lifeへのアクセスをご遠慮いただいています。
+		既にログインしているユーザに最上のインワールド体験を提供するため、Second Lifeへのログインは一時的に制限されています。
+申し訳ございませんが、有料アカウントのユーザを優先するため、現在のところ無料アカウントのユーザには Second Lifeへのアクセスをご遠慮いただいています。
 	</string>
 	<string name="LoginFailedComputerProhibited">
 		お使いのパソコンからは、Second Lifeにアクセスできません。
@@ -410,7 +410,7 @@ support@secondlife.com にお問い合わせください。
 		売り出し中：L$[AMOUNT]
 	</string>
 	<string name="TooltipFlagGroupBuild">
-		グループ作成
+		グループのビルド
 	</string>
 	<string name="TooltipFlagNoBuild">
 		ビルド禁止
@@ -534,7 +534,7 @@ support@secondlife.com にお問い合わせください。
 		クリックしてこのグループの説明文を閲覧します。
 	</string>
 	<string name="TooltipEventUrl">
-		クリックしてこのグループの説明文を閲覧します。
+		クリックしてこのイベントの説明文を閲覧します。
 	</string>
 	<string name="TooltipClassifiedUrl">
 		クリックしてこのクラシファイド広告を見ます。
@@ -796,7 +796,7 @@ support@secondlife.com にお問い合わせください。
 		メッシュ
 	</string>
 	<string name="AvatarEditingAppearance">
-		（容姿を編集中）
+		（外観を編集中）
 	</string>
 	<string name="AvatarAway">
 		一時退席中
@@ -1211,22 +1211,22 @@ support@secondlife.com にお問い合わせください。
 		ビットマップ画像
 	</string>
 	<string name="png_image_files">
-		PNG画像
+		ＰＮＧ画像
 	</string>
 	<string name="save_texture_image_files">
-		TargaまたはPNG画像
+		TargaまたはＰＮＧ画像
 	</string>
 	<string name="avi_movie_file">
-		AVIムービーファイル
+		ＡＶＩムービーファイル
 	</string>
 	<string name="xaf_animation_file">
 		XAFアニメーションファイル
 	</string>
 	<string name="xml_file">
-		XMLファイル
+		ＸＭＬファイル
 	</string>
 	<string name="raw_file">
-		RAWファイル
+		ＲＡＷファイル
 	</string>
 	<string name="compressed_image_files">
 		圧縮画像
@@ -3125,7 +3125,7 @@ For AI Character: Get the closest navigable point to the point provided.
 		ESCキーを押してワールドビューに戻ります
 	</string>
 	<string name="InventoryNoMatchingItems">
-		お探しのものは見つかりましたか？[secondlife:///app/search/all/[SEARCH_TERM] 検索]をお試しください。
+		一致するアイテムはありません。
 	</string>
 	<string name="InventoryNoMatchingFavorites">
 		お気に入りとしてマークしたアイテムはありません。
@@ -3134,7 +3134,7 @@ For AI Character: Get the closest navigable point to the point provided.
 		お探しのものは見つかりましたか？[secondlife:///app/inventory/filters フィルタを表示]をお試しください。
 	</string>
 	<string name="PlacesNoMatchingItems">
-		お探しのものは見つかりましたか？[secondlife:///app/search/places/[SEARCH_TERM] 検索]をお試しください。
+		場所をランドマークに追加するには、場所の名前の右にある星をクリックしてください。
 	</string>
 	<string name="FavoritesNoMatchingItems">
 		ここにランドマークをドラッグしてお気に入りに追加します。
@@ -3286,7 +3286,7 @@ https://support.secondlife.com よりSecond Lifeのサポートまでお問い�
 		このアイテムをマーケットプレイスで販売することはできません。
 	</string>
 	<string name="MarketplaceNoID">
-		Mkt ID なし
+		Mkt ＩＤ なし
 	</string>
 	<string name="MarketplaceLive">
 		出品リスト掲載済み
@@ -4285,7 +4285,7 @@ https://support.secondlife.com よりSecond Lifeのサポートまでお問い�
 		を所有する
 	</string>
 	<string name="InvOfferOwnedByUnknownUser">
-		不明なユーザーの所有する
+		不明なユーザの所有する
 	</string>
 	<string name="InvOfferGaveYou">
 		から以下のアイテムが渡されました：
@@ -4552,6 +4552,9 @@ https://support.secondlife.com よりSecond Lifeのサポートまでお問い�
 		[APP_NAME]は前回の実行時にフリーズしています。
 クラッシュ報告を送信しますか？
 	</string>
+	<string name="MBFreezeDetected">
+		[APP_NAME]がフリーズしたようです。この問題が頻繁に発生する場合は、 https://support.secondlife.com のサポートまでお問い合わせください。
+	</string>
 	<string name="MBAlert">
 		通知
 	</string>
@@ -4611,6 +4614,10 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 	</string>
 	<string name="MBOutOfMemoryTitle">
 		メモリが超過
+	</string>
+	<string name="MBOutOfMemoryErr">
+		[APP_NAME]は、メモリの確保に失敗しました。実行に必要なメモリを確保できないため終了します。
+コンピュータのＲＡＭが少ない場合は、Second Lifeを実行する前に重いアプリケーションを終了し、ページファイルを割り当てるか、描画距離などのグラフィック設定を軽くしてください。
 	</string>
 	<string name="MBMissingFile">
 		[APP_NAME]は、実行に必要なファイルの一部にアクセスできないか、ファイルが見つからなかったため閉じられます。
@@ -6108,6 +6115,9 @@ https://secondlife.com/support/downloads/ からビューアを再インスト�
 	<string name="UpdaterProgressBarText">
 		更新をダウンロードしています…
 	</string>
+	<string name="UpdaterProgressBarCheckingText">
+		更新を確認しています…
+	</string>
 	<string name="UpdaterFailDownloadTitle">
 		更新のダウンロードに失敗しました。
 	</string>
@@ -6119,6 +6129,11 @@ https://secondlife.com/support/downloads/ からビューアを再インスト�
 	</string>
 	<string name="UpdaterFailStartTitle">
 		ビューアの起動に失敗しました。
+	</string>
+	<string name="UpdaterProgressDownloadingUpdate">
+更新[VERSION]をダウンロードしています。
+しばらく時間がかかることがあります。ダウンロードが完了すると、[APP_NAME]は再起動します。
+閉じるとダウンロードは中止されます。
 	</string>
 	<string name="ItemsComingInTooFastFrom">
 		[APP_NAME]：アイテムが[FROM_NAME]から同時にたくさん読み込まれているため、自動プレビューが[TIME]秒間無効となります。
@@ -6163,10 +6178,10 @@ https://secondlife.com/support/downloads/ からビューアを再インスト�
 		オフライン
 	</string>
 	<string name="not_online_msg">
-		ユーザーがオンラインでありません－メッセージは保存され、後で配信されます。
+		ユーザがオンラインでありません－メッセージは保存され、後で配信されます。
 	</string>
 	<string name="not_online_inventory">
-		ユーザーがオンラインでありません－インベントリに保存されました。
+		ユーザがオンラインでありません－インベントリに保存されました。
 	</string>
 	<string name="answered_call">
 		相手がコールを受けました。
@@ -6218,7 +6233,7 @@ https://secondlife.com/support/downloads/ からビューアを再インスト�
 		（ＩＭセッションが存在しません）
 	</string>
 	<string name="only_user_message">
-		このセッションにいるユーザーはあなただけです。
+		このセッションにいるユーザはあなただけです。
 	</string>
 	<string name="offline_message">
 		[NAME]はオフラインです。
@@ -6257,7 +6272,7 @@ https://secondlife.com/support/downloads/ からビューアを再インスト�
 		グループモデレータが、あなたのテキストチャットを無効化しました。
 	</string>
 	<string name="add_session_event">
-		[RECIPIENT]とのチャットセッションにユーザーを追加することができません。
+		[RECIPIENT]とのチャットセッションにユーザを追加することができません。
 	</string>
 	<string name="message">
 		[RECIPIENT]とのチャットセッションに、メッセージを送信することができません。
@@ -6759,6 +6774,9 @@ https://secondlife.com/support/downloads/ からビューアを再インスト�
 	<string name="Premium_PlusMembership">
 		プレミアム・プラス
 	</string>
+	<string name="InternalMembership">
+		内部
+	</string>
 	<string name="MembershipUpgradeText">
 		メンバーシッププランの変更…
 	</string>
@@ -6836,10 +6854,10 @@ https://secondlife.com/support/downloads/ からビューアを再インスト�
 		右クリック
 	</string>
 	<string name="MB4">
-		進むボタン
+		戻るボタン
 	</string>
 	<string name="MB5">
-		戻るボタン
+		進むボタン
 	</string>
 	<string name="Double LMB">
 		左ダブルクリック
@@ -6899,7 +6917,7 @@ https://secondlife.com/support/downloads/ からビューアを再インスト�
 		行き先
 	</string>
 	<string name="Command_Environments_Label">
-		私の環境
+		自然環境の設定
 	</string>
 	<string name="Command_Gestures_Label">
 		ジェスチャー
@@ -6969,13 +6987,13 @@ https://secondlife.com/support/downloads/ からビューアを再インスト�
 		訪問先に関する情報を表示します。
 	</string>
 	<string name="Command_Appearance_Tooltip">
-		アバターの容姿を変更します。
+		アバターの外観を変更します。
 	</string>
 	<string name="Command_Avatar_Tooltip">
 		アバターウェルカムパックを開きます。
 	</string>
 	<string name="Command_Build_Tooltip">
-		オブジェクトの制作や地形の変形をします。
+		オブジェクトのビルドや地形の変形をします。
 	</string>
 	<string name="Command_Chat_Tooltip">
 		近くにいる人物とテキストチャットします。
@@ -6990,7 +7008,7 @@ https://secondlife.com/support/downloads/ からビューアを再インスト�
 		行ってみたい場所を表示します。
 	</string>
 	<string name="Command_Environments_Tooltip">
-		自分の環境を表示します。
+		自分の自然環境の設定を表示します。
 	</string>
 	<string name="Command_Gestures_Tooltip">
 		アバターのジェスチャーを表示します。
@@ -7011,13 +7029,13 @@ https://secondlife.com/support/downloads/ からビューアを再インスト�
 		あなたが制作したアイテムを販売します。
 	</string>
 	<string name="Command_MiniMap_Tooltip">
-		近隣の人を表示します。
+		近くの人を表示します。
 	</string>
 	<string name="Command_Move_Tooltip">
 		アバターの移動操作をします。
 	</string>
 	<string name="Command_People_Tooltip">
-		フレンド、グループ、近隣の人物を表示します。
+		フレンド、グループ、近くの人物を表示します。
 	</string>
 	<string name="Command_Performance_Tooltip">
 		グラフィック性能を向上させます。
@@ -7118,7 +7136,7 @@ https://secondlife.com/support/downloads/ からビューアを再インスト�
 	<string name="TeleportMaturityExceeded">
 		住人はこのリージョンを訪問できません。
 	</string>
-	<string name="UserDictionary">［ユーザー］</string>
+	<string name="UserDictionary">［ユーザ］</string>
 	<string name="experience_tools_experience">
 		体験
 	</string>

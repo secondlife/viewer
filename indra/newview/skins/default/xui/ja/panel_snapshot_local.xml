@@ -19,9 +19,9 @@
 		形式：
 	</text>
 	<combo_box label="ファイル形式" name="local_format_combo">
-		<combo_box.item label="PNG（可逆圧縮）" name="PNG"/>
-		<combo_box.item label="JPEG" name="JPEG"/>
-		<combo_box.item label="BMP（可逆圧縮）" name="BMP"/>
+		<combo_box.item label="ＰＮＧ（可逆圧縮）" name="PNG"/>
+		<combo_box.item label="ＪＰＥＧ" name="JPEG"/>
+		<combo_box.item label="ＢＭＰ（可逆圧縮）" name="BMP"/>
 	</combo_box>
 	<slider label="品質：" name="image_quality_slider"/>
 	<button label="キャンセル" name="cancel_btn"/>
