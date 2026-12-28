@@ -318,7 +318,7 @@
 						ステップ２：殻への変換（オプション）
 					</text>
 					<text name="analysis_method_label">
-                      埋め立てモード：
+						埋め立てモード：
 					</text>
 					<text name="resolution_label">
 						解像度：
@@ -327,7 +327,7 @@
 						メッシュあたりの殻：
 					</text>
 					<text name="smooth_method_label">
-                      頂点あたりの殻：
+						頂点あたりの殻：
 					</text>
 					<text name="tolerance_label">
 						エラーしきい値：
@@ -460,7 +460,7 @@
 
 
 
-		-->
+				-->
 				<text>
 					物理効果コスト
 				</text>
@@ -484,17 +484,17 @@
 	<panel name="right_panel">
 		<combo_box name="preview_lod_combo" tool_tip="プレビューレンダリングで表示したいＬｏＤを選びます。">
 			<combo_item name="high">
-							高
-						</combo_item>
+				高
+			</combo_item>
 			<combo_item name="medium">
-							中
-						</combo_item>
+				中
+			</combo_item>
 			<combo_item name="low">
-							低
-						</combo_item>
+				低
+			</combo_item>
 			<combo_item name="lowest">
-							最低
-						</combo_item>
+				最低
+			</combo_item>
 		</combo_box>
 		<text name="label_display">
 			外観…

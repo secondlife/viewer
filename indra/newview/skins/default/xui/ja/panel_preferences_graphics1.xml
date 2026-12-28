@@ -1,52 +1,52 @@
 <?xml version="1.0" encoding="utf-8" standalone="yes"?>
 <panel label="表示" name="Display panel">
-    <text follows="top|left|right" height="16" layout="topleft" left="5" top="5" width="100">
-        使用中のプリセット：
-    </text>
-    <text name="preset_text">
-                （なし）
-            </text>
-    <text name="QualitySpeed">
-        品質と速度：
-    </text>
-    <text name="ShadersPrefText">
-                低
-            </text>
-    <text name="ShadersPrefText2">
-                中
-            </text>
-    <text name="ShadersPrefText3">
-                高
-            </text>
-    <text name="ShadersPrefText4">
-                超高
-            </text>
-    <text name="FasterText">
-        速度優先
-    </text>
-    <text name="BetterText">
-        品質優先
-    </text>
-    <slider control_name="RenderFarClip" label="描画距離：" name="DrawDistance"/>
-    <text name="DrawDistanceMeterText2">
-                ｍ
-            </text>
-    <button label="自動調整" name="AutoAdjustmentsButton"/>
-    <text name="AvatarComplexityModeLabel">
-                アバターの表示：
-            </text>
-    <combo_box name="AvatarComplexityMode">
-        <combo_box.item label="複雑度で制限" name="0" value="0"/>
-        <combo_box.item label="フレンドは常に表示" name="1" value="1"/>
-        <combo_box.item label="フレンドのみ表示" name="2" value="2"/>
-    </combo_box>
-    <slider label="最大複雑度：" name="IndirectMaxComplexity" tool_tip="複雑度の高いアバターをJerryDollとして表示し始める値を設定します。"/>
-    <slider name="IndirectMaxNonImpostors" label="アニメーションさせる最大アバター数："/>
-    <button label="例外…" name="RenderExceptionsButton"/>
-    <slider label="ブライトネス（露光）:" name="RenderExposure"/>
-    <button label="設定をプリセットとして保存…" name="PrefSaveButton"/>
-    <button label="プリセットを読み込む…" name="PrefLoadButton"/>
-    <button label="プリセットを削除…" name="PrefDeleteButton"/>
-    <button label="推奨設定にリセット" name="Defaults"/>
-    <button label="詳細設定…" name="AdvancedSettings"/>
+	<text follows="top|left|right" height="16" layout="topleft" left="5" top="5" width="100">
+		使用中のプリセット：
+	</text>
+	<text name="preset_text">
+		（なし）
+	</text>
+	<text name="QualitySpeed">
+		品質と速度：
+	</text>
+	<text name="ShadersPrefText">
+		低
+	</text>
+	<text name="ShadersPrefText2">
+		中
+	</text>
+	<text name="ShadersPrefText3">
+		高
+	</text>
+	<text name="ShadersPrefText4">
+		超高
+	</text>
+	<text name="FasterText">
+		速度優先
+	</text>
+	<text name="BetterText">
+		品質優先
+	</text>
+	<slider control_name="RenderFarClip" label="描画距離：" name="DrawDistance"/>
+	<text name="DrawDistanceMeterText2">
+		ｍ
+	</text>
+	<button label="自動調整" name="AutoAdjustmentsButton"/>
+	<text name="AvatarComplexityModeLabel">
+		アバターの表示：
+	</text>
+	<combo_box name="AvatarComplexityMode">
+		<combo_box.item label="複雑度で制限" name="0" value="0"/>
+		<combo_box.item label="フレンドは常に表示" name="1" value="1"/>
+		<combo_box.item label="フレンドのみ表示" name="2" value="2"/>
+	</combo_box>
+	<slider label="最大複雑度：" name="IndirectMaxComplexity" tool_tip="複雑度の高いアバターをJerryDollとして表示し始める値を設定します。"/>
+	<slider name="IndirectMaxNonImpostors" label="アニメーションさせる最大アバター数："/>
+	<button label="例外…" name="RenderExceptionsButton"/>
+	<slider label="ブライトネス（露光）:" name="RenderExposure"/>
+	<button label="設定をプリセットとして保存…" name="PrefSaveButton"/>
+	<button label="プリセットを読み込む…" name="PrefLoadButton"/>
+	<button label="プリセットを削除…" name="PrefDeleteButton"/>
+	<button label="推奨設定にリセット" name="Defaults"/>
+	<button label="詳細設定…" name="AdvancedSettings"/>
 </panel>

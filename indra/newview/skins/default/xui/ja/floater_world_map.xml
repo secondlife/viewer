@@ -74,8 +74,8 @@
 			</panel>
 			<panel name="layout_panel_7">
 				<text name="events_label">
-      場所：
-      </text>
+					場所：
+				</text>
 				<button name="Teleport" label="テレポート" tool_tip="選択した場所にテレポートします。"/>
 				<button name="copy_slurl" label="SLurlをコピー" tool_tip="現在の場所をWebで使えるSLurlにしてコピーします。"/>
 				<button name="Show Destination" label="選択を表示" tool_tip="選択した場所をマップの中心にします。"/>
