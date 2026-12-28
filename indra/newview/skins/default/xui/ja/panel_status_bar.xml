@@ -7,7 +7,7 @@
 		帯域幅
 	</panel.string>
 	<panel.string name="time_ampm">
-		[ampm, datetime, slt]　[hour12, datetime, slt]：[min, datetime, slt]　[timezone,datetime, slt]
+		[ampm, datetime, slt] [hour12, datetime, slt]：[min, datetime, slt] [timezone,datetime, slt]
 	</panel.string>
 	<panel.string name="timeTooltip">
 		[year, datetime, slt]年[month, datetime, slt]月[day, datetime, slt]日（[weekday, datetime, slt]）
@@ -18,10 +18,10 @@
 	<panel name="balance_bg">
 		<text tool_tip="L$ [AMT]&#10;クリックしてL$残高を更新します。ダブルクリックでL$残高の表示／非表示を切り替えます。" name="balance"/>
 		<button label="L$を購入" tool_tip="クリックしてL$を購入します。" name="buyL" width="60"/>
-		<button label="ショップ" name="goShop" tool_tip="Second Lifeのマーケットプレイスを開きます。" width="70"/>
+		<button label="ショップ" name="goShop" tool_tip="Second Lifeのマーケットプレイスを開きます。" width="85"/>
 	</panel>
-	<text name="TimeText" tool_tip="現在時刻（太平洋時間）">
-		午前 24:00 PST
+	<text name="TimeText" tool_tip="現在時刻（太平洋時間）" width="100">
+		午前 12：00 PST
 	</text>
 	<button name="media_toggle_btn" tool_tip="すべてのメディア（音楽、ビデオ、Webページ）を開始／停止します。"/>
 </panel>
