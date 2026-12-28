@@ -2491,6 +2491,8 @@ if (LL_TESTS)
   viewer_unit_test(llchatservicehistorycore)
   viewer_unit_test(llconversationlog)
   viewer_unit_test(lldateutil)
+  # llprimitive leaves the implementation of tinygltf to its users.
+  viewer_unit_test(llfetchedgltfmaterial SOURCES ../llprimitive/gtests/tinygltf_impl.cpp)
   # lllogininstance uses the real llversioninfo.cpp.
   viewer_unit_test(lllogininstance SOURCES llversioninfo.cpp)
   viewer_unit_test(llremoteparcelrequest)
