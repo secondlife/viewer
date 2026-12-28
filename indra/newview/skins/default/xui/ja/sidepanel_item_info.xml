@@ -19,10 +19,10 @@
 		所有者ができること：
 	</panel.string>
 	<panel.string name="acquiredDateAMPM">
-		[year,datetime,slt]年[mth,datetime,slt]月[day,datetime,slt]日（[wkday,datetime,slt]） [ampm,datetime,slt][hour12,datetime,slt]：[min,datetime,slt]：[second,datetime,slt]
+		[year,datetime,slt]年[month,datetime,slt]月[day,datetime,slt]日（[wkday,datetime,slt]） [ampm,datetime,slt][hour12,datetime,slt]：[min,datetime,slt]：[second,datetime,slt]
 	</panel.string>
 	<panel.string name="acquiredDate">
-		[year,datetime,slt]年[mth,datetime,slt]月[day,datetime,slt]日（[wkday,datetime,slt]）[hour,datetime,slt]：[min,datetime,slt]：[second,datetime,slt]
+		[year,datetime,slt]年[month,datetime,slt]月[day,datetime,slt]日（[wkday,datetime,slt]）[hour,datetime,slt]：[min,datetime,slt]：[second,datetime,slt]
 	</panel.string>
 	<panel.string name="origin_inventory">
 		（インベントリ）

@@ -63,10 +63,10 @@
 				区画が選択されていません。
 			</panel.string>
 			<panel.string name="time_stamp_template_ampm">
-				[year,datetime,slt]年[mth,datetime,slt]月[day,datetime,slt]日（[wkday,datetime,slt]）　[ampm,datetime,slt][hour12,datetime,slt]：[min,datetime,slt]：[second,datetime,slt]
+				[year,datetime,slt]年[month,datetime,slt]月[day,datetime,slt]日（[wkday,datetime,slt]）　[ampm,datetime,slt][hour12,datetime,slt]：[min,datetime,slt]：[second,datetime,slt]
 			</panel.string>
 			<panel.string name="time_stamp_template">
-				[year,datetime,slt]年[mth,datetime,slt]月[day,datetime,slt]日（[wkday,datetime,slt]）　[hour,datetime,slt]：[min,datetime,slt]：[second,datetime,slt]
+				[year,datetime,slt]年[month,datetime,slt]月[day,datetime,slt]日（[wkday,datetime,slt]）　[hour,datetime,slt]：[min,datetime,slt]：[second,datetime,slt]
 			</panel.string>
 			<text name="Name:">
 				名前：

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8" standalone="yes"?>
 <panel label="プロフィール" name="panel_profile">
-	<string name="date_format_full" value="ＳＬ誕生日：[year,datetime,utc]年[mth,datetime,utc]月[day,datetime,utc]日"/>
-	<string name="date_format_short" value="ＳＬ誕生日：[mth,datetime,utc]月[day,datetime,utc]日"/>
+	<string name="date_format_full" value="ＳＬ誕生日：[year,datetime,utc]年[month,datetime,utc]月[day,datetime,utc]日"/>
+	<string name="date_format_short" value="ＳＬ誕生日：[month,datetime,utc]月[day,datetime,utc]日"/>
 	<string name="age_format" value="[AGE]経過"/>
 	<string name="partner_text" value="パートナー：[LINK]"/>
 	<string name="CaptionTextAcctInfo">

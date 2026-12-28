@@ -2708,7 +2708,7 @@ https://support.secondlife.com よりSecond Lifeのサポートまでお問い�
 		支出
 	</string>
 	<string name="GroupMoneyStartDate">
-		[year,datetime,utc]年[mth,datetime,utc]月[day,datetime,utc]日　[weekday,datetime,utc]から取引開始
+		[year,datetime,utc]年[month,datetime,utc]月[day,datetime,utc]日　[weekday,datetime,utc]から取引開始
 	</string>
 	<string name="AcquiredItems">
 		取得アイテム
