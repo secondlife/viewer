@@ -160,6 +160,7 @@ void LLPreviewNotecard::draw()
     bool changed = !mEditor->isPristine();
 
     mSaveBtn->setEnabled(changed && getEnabled());
+    showUnsavedInTitle(changed && mAssetStatus == PREVIEW_ASSET_LOADED);
 
     LLPreview::draw();
 }

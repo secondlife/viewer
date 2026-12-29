@@ -219,6 +219,27 @@ void LLPreview::draw()
     }
 }
 
+// Unsaved changes show in the title
+void LLPreview::showUnsavedInTitle(bool unsaved)
+{
+    if (unsaved == mUnsavedInTitle)
+    {
+        return;
+    }
+    mUnsavedInTitle = unsaved;
+
+    static const std::string MARK(" *");
+    std::string title = getTitle();
+    if (unsaved)
+    {
+        setTitle(title + MARK);
+    }
+    else if (LLStringUtil::endsWith(title, MARK))
+    {
+        setTitle(title.substr(0, title.size() - MARK.size()));
+    }
+}
+
 void LLPreview::refreshFromItem()
 {
     const LLInventoryItem* item = getItem();
@@ -232,6 +253,7 @@ void LLPreview::refreshFromItem()
         args["[NAME]"] = item->getName();
         LLUIString title = getString("Title", args);
         setTitle(title.getString());
+        mUnsavedInTitle = false; // the next draw adds it again
     }
     getChild<LLUICtrl>("desc")->setValue(item->getDescription());
 
