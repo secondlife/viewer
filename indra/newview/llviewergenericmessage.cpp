@@ -117,7 +117,7 @@ void process_large_generic_message(LLMessageSystem* msg, void**)
     msg->getUUID("AgentData", "AgentID", agent_id);
     if (agent_id != gAgent.getID())
     {
-        LL_WARNS() << "GenericMessage for wrong agent" << LL_ENDL;
+        LL_WARNS() << "LargeGenericMessage for wrong agent" << LL_ENDL;
         return;
     }
 
@@ -128,7 +128,7 @@ void process_large_generic_message(LLMessageSystem* msg, void**)
 
     if (!gGenericDispatcher.dispatch(request, invoice, strings))
     {
-        LL_WARNS() << "GenericMessage " << request << " failed to dispatch"
+        LL_WARNS() << "LargeGenericMessage " << request << " failed to dispatch"
             << LL_ENDL;
     }
 }

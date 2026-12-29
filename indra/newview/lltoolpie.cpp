@@ -167,7 +167,7 @@ bool LLToolPie::handleMouseDown(S32 x, S32 y, MASK mask)
             mPick = transparent_pick;
         }
     }
-    LL_INFOS() << "pick_rigged is " << (S32) pick_rigged << " pick time elapsed " << pick_timer.getElapsedTimeF32() << LL_ENDL;
+    LL_DEBUGS("UserInput") << "pick_rigged is " << (S32) pick_rigged << " pick time elapsed " << pick_timer.getElapsedTimeF32() << LL_ENDL;
 
     mPick.mKeyMask = mask;
 

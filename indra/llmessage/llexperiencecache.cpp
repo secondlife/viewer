@@ -771,7 +771,7 @@ void LLExperienceCache::getExperiencePermission(const LLUUID &experienceId, Expe
         (&LLCoreHttpUtil::HttpCoroutineAdapter::getAndSuspend), _1, _2, _3, LLCore::HttpOptions::ptr_t(), LLCore::HttpHeaders::ptr_t()));
 
 
-    LLCoprocedureManager::instance().enqueueCoprocedure("ExpCache", "Preferences Set",
+    LLCoprocedureManager::instance().enqueueCoprocedure("ExpCache", "Preferences Get",
         boost::bind(&LLExperienceCache::experiencePermissionCoro, this, _1, invoker, url, fn));
 }
 
@@ -826,7 +826,7 @@ void LLExperienceCache::forgetExperiencePermission(const LLUUID &experienceId, E
         (&LLCoreHttpUtil::HttpCoroutineAdapter::deleteAndSuspend), _1, _2, _3, LLCore::HttpOptions::ptr_t(), LLCore::HttpHeaders::ptr_t()));
 
 
-    LLCoprocedureManager::instance().enqueueCoprocedure("ExpCache", "Preferences Set",
+    LLCoprocedureManager::instance().enqueueCoprocedure("ExpCache", "Preferences Forget",
         boost::bind(&LLExperienceCache::experiencePermissionCoro, this, _1, invoker, url, fn));
 }
 
@@ -868,7 +868,7 @@ void LLExperienceCache::getExperienceAdminCoro(LLCoreHttpUtil::HttpCoroutineAdap
     std::string url = mCapability("IsExperienceAdmin");
     if (url.empty())
     {
-        LL_WARNS("ExperienceCache") << "No Region Experiences capability" << LL_ENDL;
+        LL_WARNS("ExperienceCache") << "No IsExperienceAdmin capability" << LL_ENDL;
         return;
     }
     url += "?experience_id=" + experienceId.asString();
@@ -889,7 +889,7 @@ void LLExperienceCache::updateExperience(LLSD updateData, ExperienceGetFn_t fn)
         return;
     }
 
-    LLCoprocedureManager::instance().enqueueCoprocedure("ExpCache", "IsAdmin",
+    LLCoprocedureManager::instance().enqueueCoprocedure("ExpCache", "UpdateExperience",
         boost::bind(&LLExperienceCache::updateExperienceCoro, this, _1, updateData, fn));
 }
 
@@ -900,7 +900,7 @@ void LLExperienceCache::updateExperienceCoro(LLCoreHttpUtil::HttpCoroutineAdapte
     std::string url = mCapability("UpdateExperience");
     if (url.empty())
     {
-        LL_WARNS("ExperienceCache") << "No Region Experiences capability" << LL_ENDL;
+        LL_WARNS("ExperienceCache") << "No UpdateExperience capability" << LL_ENDL;
         return;
     }
 

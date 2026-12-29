@@ -340,7 +340,7 @@ void LLSettingsVOBase::onAssetDownloadComplete(const LLUUID &asset_id, S32 statu
         if (!settings)
         {
             status = 1;
-            LL_WARNS("SETTINGS") << "Unable to create settings object." << LL_ENDL;
+            LL_WARNS("SETTINGS") << "Unable to create settings object from asset " << asset_id << LL_ENDL;
         }
         else
         {
@@ -407,7 +407,7 @@ LLSettingsBase::ptr_t LLSettingsVOBase::importFile(const std::string &filename)
     }
     catch (const std::ios_base::failure &e)
     {
-        LL_WARNS("SETTINGS") << "Unable to save settings to file '" << filename << "': " << e.what() << LL_ENDL;
+        LL_WARNS("SETTINGS") << "Unable to load settings from file '" << filename << "': " << e.what() << LL_ENDL;
         return LLSettingsBase::ptr_t();
     }
 
@@ -1329,7 +1329,7 @@ LLSettingsDay::ptr_t LLSettingsVODay::buildFromLegacyMessage(const LLUUID &regio
         newsettings[SETTING_NAME] = newname;
         frames[newname] = newsettings;
 
-        LL_WARNS("SETTINGS") << "created region sky '" << newname << "'" << LL_ENDL;
+        LL_DEBUGS("SETTINGS") << "created region sky '" << newname << "'" << LL_ENDL;
     }
 
     LLSD watersettings = LLSettingsWater::translateLegacySettings(waterdef);

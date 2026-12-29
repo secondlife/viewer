@@ -216,7 +216,7 @@ void LLSpellChecker::addToDictFile(const std::string& dict_path, const std::stri
         }
         else
         {
-            // TODO: show error message?
+            LL_WARNS("SpellCheck") << "Failed to open dictionary file for reading: " << dict_path << LL_ENDL;
             return;
         }
     }
@@ -232,6 +232,10 @@ void LLSpellChecker::addToDictFile(const std::string& dict_path, const std::stri
             file_out << *itWord << std::endl;
         }
         file_out.close();
+    }
+    else
+    {
+        LL_WARNS("SpellCheck") << "Failed to open dictionary file for writing: " << dict_path << LL_ENDL;
     }
 }
 

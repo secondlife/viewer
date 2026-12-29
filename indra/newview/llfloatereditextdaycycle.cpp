@@ -1000,7 +1000,7 @@ void LLFloaterEditExtDayCycle::cloneTrack(const LLSettingsDay::ptr_t &source_day
     {   // one of the tracks is a water track, the other is not
         LLSD args;
 
-        LL_WARNS() << "Can not import water track into sky track or vice versa" << LL_ENDL;
+        LL_WARNS("ENVDAYEDIT") << "Can not import water track into sky track or vice versa" << LL_ENDL;
 
         LLButton* button = getChild<LLButton>(track_tabs[source_index], true);
         args["TRACK1"] = button->getCurrentLabel();
@@ -1778,7 +1778,7 @@ void LLFloaterEditExtDayCycle::onAssetLoadedForInsertion(LLUUID item_id, LLUUID 
                 }
                 else
                 {
-                    LL_WARNS("ENVDAYEDIT") << "Trying to load day settings as sky" << LL_ENDL;
+                    LL_WARNS("ENVDAYEDIT") << "Trying to load sky settings as water" << LL_ENDL;
                 }
             }
             else if (settings->getSettingsType() == "water")

@@ -1294,7 +1294,7 @@ void LLVOCache::removeEntry(HeaderEntryInfo* entry)
     // Bit more tracking of cache creation/destruction.
     std::string filename;
     getObjectCacheFilename(entry->mHandle, filename);
-    LL_INFOS() << "Removing entry for region with filename" << filename << LL_ENDL;
+    LL_INFOS() << "Removing entry for region with filename " << filename << LL_ENDL;
 
     // make sure corresponding LLViewerRegion also clears its in-memory cache
     LLViewerRegion* regionp = LLWorld::instance().getRegionFromHandle(entry->mHandle);
@@ -1371,13 +1371,13 @@ void LLVOCache::removeFromCache(HeaderEntryInfo* entry)
 
     std::string filename;
     getObjectCacheFilename(entry->mHandle, filename);
-    LL_WARNS("GLTF", "VOCache") << "Removing object cache for handle " << entry->mHandle << "Filename: " << filename << LL_ENDL;
+    LL_WARNS("GLTF", "VOCache") << "Removing object cache for handle " << entry->mHandle << ", filename: " << filename << LL_ENDL;
     LLFile::remove(filename);
 
     // Note: `removeFromCache` should take responsibility for cleaning up all cache artefacts specfic to the handle/entry.
     // as such this now includes the generic extras
     filename = getObjectCacheExtrasFilename(entry->mHandle);
-    LL_WARNS("GLTF", "VOCache") << "Removing generic extras for handle " << entry->mHandle << "Filename: " << filename << LL_ENDL;
+    LL_WARNS("GLTF", "VOCache") << "Removing generic extras for handle " << entry->mHandle << ", filename: " << filename << LL_ENDL;
     LLFile::remove(filename);
 
     entry->mTime = INVALID_TIME ;
@@ -1533,7 +1533,7 @@ bool LLVOCache::readFromCache(U64 handle, const LLUUID& id, LLVOCacheEntry::voca
 {
     if(!mEnabled)
     {
-        LL_WARNS() << "Not reading cache for handle " << handle << "): Cache is currently disabled." << LL_ENDL;
+        LL_WARNS() << "Not reading cache for handle " << handle << ": Cache is currently disabled." << LL_ENDL;
         return true; // no problem we're just read only
     }
     llassert_always(mInitialized);
@@ -1606,7 +1606,7 @@ void LLVOCache::readGenericExtrasFromCache(U64 handle, const LLUUID& id, LLVOCac
     LLViewerRegion* pRegion = LLWorld::getInstance()->getRegionFromHandle(handle);
     if(!mEnabled)
     {
-        LL_WARNS() << "Not reading cache for handle " << handle << "): Cache is currently disabled." << LL_ENDL;
+        LL_WARNS() << "Not reading cache for handle " << handle << ": Cache is currently disabled." << LL_ENDL;
         return ;
     }
     llassert_always(mInitialized);
@@ -1652,7 +1652,7 @@ void LLVOCache::readGenericExtrasFromCache(U64 handle, const LLUUID& id, LLVOCac
     std::getline(in, line);
     if(!LLUUID::validate(line))
     {
-        LL_WARNS() << "Failed reading extras cache for handle" << handle << ". invalid uuid line: '" << line << "'" << LL_ENDL;
+        LL_WARNS() << "Failed reading extras cache for handle " << handle << ". invalid uuid line: '" << line << "'" << LL_ENDL;
         in.close();
         removeGenericExtrasForHandle(handle);
         return;
@@ -1890,7 +1890,7 @@ void LLVOCache::removeGenericExtrasForHandle(U64 handle)
     handle_entry_map_t::iterator iter = mHandleEntryMap.find(handle);
     if (iter != mHandleEntryMap.end())
     {
-        LL_WARNS("GLTF", "VOCache") << "Removing generic extras for handle " << handle << "Filename: " << getObjectCacheExtrasFilename(handle) << LL_ENDL;
+        LL_WARNS("GLTF", "VOCache") << "Removing generic extras for handle " << handle << ", filename: " << getObjectCacheExtrasFilename(handle) << LL_ENDL;
         removeEntry(iter->second);
     }
     else
@@ -1904,14 +1904,14 @@ void LLVOCache::writeGenericExtrasToCache(U64 handle, const LLUUID& id, const LL
 {
     if(!mEnabled)
     {
-        LL_WARNS() << "Not writing extras cache for handle " << handle << "): Cache is currently disabled." << LL_ENDL;
+        LL_WARNS() << "Not writing extras cache for handle " << handle << ": Cache is currently disabled." << LL_ENDL;
         return;
     }
     llassert_always(mInitialized);
 
     if(mReadOnly)
     {
-        LL_WARNS() << "Not writing extras cache for handle " << handle << "): Cache is currently in read-only mode." << LL_ENDL;
+        LL_WARNS() << "Not writing extras cache for handle " << handle << ": Cache is currently in read-only mode." << LL_ENDL;
         return;
     }
 
