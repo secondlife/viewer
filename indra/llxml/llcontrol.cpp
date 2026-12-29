@@ -816,7 +816,7 @@ U32 LLControlGroup::loadFromFileLegacy(const std::string& filename, bool require
             if (!name.empty())
             {
                 //read in to end of line
-                LL_WARNS("Settings") << "LLControlGroup::loadFromFile() : Trying to set \"" << name << "\", setting doesn't exist." << LL_ENDL;
+                LL_WARNS("Settings") << "LLControlGroup::loadFromFileLegacy() : Trying to set \"" << name << "\", setting doesn't exist." << LL_ENDL;
             }
             child_nodep = rootp->getNextChild();
             continue;

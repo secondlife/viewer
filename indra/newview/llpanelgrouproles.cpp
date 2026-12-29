@@ -2349,7 +2349,7 @@ void LLPanelGroupRolesSubTab::buildMembersList()
     LLGroupMgrGroupData* gdatap = LLGroupMgr::getInstance()->getGroupData(mGroupID);
     if (!gdatap)
     {
-        LL_WARNS() << "LLPanelGroupRolesSubTab::handleRoleSelect() "
+        LL_WARNS() << "LLPanelGroupRolesSubTab::buildMembersList() "
                 << "-- No group data!" << LL_ENDL;
         return;
     }
@@ -2399,12 +2399,12 @@ void LLPanelGroupRolesSubTab::handleActionCheck(LLUICtrl* ctrl, bool force)
     if (!check)
         return;
 
-    LL_DEBUGS() << "LLPanelGroupRolesSubTab::handleActionSelect()" << LL_ENDL;
+    LL_DEBUGS() << "LLPanelGroupRolesSubTab::handleActionCheck()" << LL_ENDL;
 
     LLGroupMgrGroupData* gdatap = LLGroupMgr::getInstance()->getGroupData(mGroupID);
     if (!gdatap)
     {
-        LL_WARNS() << "LLPanelGroupRolesSubTab::handleRoleSelect() "
+        LL_WARNS() << "LLPanelGroupRolesSubTab::handleActionCheck() "
                 << "-- No group data!" << LL_ENDL;
         return;
     }

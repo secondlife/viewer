@@ -332,7 +332,7 @@ void LLTransferManager::processTransferInfo(LLMessageSystem *msgp, void **)
         {
             // This should only happen if the data is corrupt or
             // incorrectly packed.
-            LL_WARNS() << "LLTransferManager::processTransferRequest: bad params."
+            LL_WARNS() << "LLTransferManager::processTransferInfo: bad params."
                 << LL_ENDL;
             ttp->abortTransfer();
             ttcp->deleteTransfer(ttp);

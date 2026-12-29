@@ -294,7 +294,7 @@ LLSD LLMessageConfig::getConfigForMessage(const std::string& msg_name)
 {
     if (sServerName.empty())
     {
-        LL_ERRS() << "LLMessageConfig::isMessageTrusted(name) before"
+        LL_ERRS() << "LLMessageConfig::getConfigForMessage(name) before"
                 << " LLMessageConfig::initClass()" << LL_ENDL;
     }
     LLMessageConfigFile& file = LLMessageConfigFile::instance();

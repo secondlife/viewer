@@ -186,7 +186,7 @@ bool LLGiveInventory::doGiveInventoryItem(const LLUUID& to_agent,
 
 {
     bool res = true;
-    LL_INFOS() << "LLGiveInventory::giveInventory()" << LL_ENDL;
+    LL_INFOS() << "LLGiveInventory::doGiveInventoryItem()" << LL_ENDL;
     if (!isInventoryGiveAcceptable(item))
     {
         return false;
@@ -224,7 +224,7 @@ bool LLGiveInventory::doGiveInventoryCategory(const LLUUID& to_agent,
     {
         return false;
     }
-    LL_INFOS() << "LLGiveInventory::giveInventoryCategory() - "
+    LL_INFOS() << "LLGiveInventory::doGiveInventoryCategory() - "
         << cat->getUUID() << LL_ENDL;
 
     if (!isAgentAvatarValid())

@@ -133,17 +133,17 @@ bool LLHost::setHostByName(const std::string& hostname)
         switch(error_number)
         {
             case TRY_AGAIN: // XXX how to handle this case?
-                LL_WARNS() << "LLHost::setAddress(): try again" << LL_ENDL;
+                LL_WARNS() << "LLHost::setHostByName(): try again" << LL_ENDL;
                 break;
             case HOST_NOT_FOUND:
             case NO_ADDRESS:    // NO_DATA
-                LL_WARNS() << "LLHost::setAddress(): host not found" << LL_ENDL;
+                LL_WARNS() << "LLHost::setHostByName(): host not found" << LL_ENDL;
                 break;
             case NO_RECOVERY:
-                LL_WARNS() << "LLHost::setAddress(): unrecoverable error" << LL_ENDL;
+                LL_WARNS() << "LLHost::setHostByName(): unrecoverable error" << LL_ENDL;
                 break;
             default:
-                LL_WARNS() << "LLHost::setAddress(): unknown error - " << error_number << LL_ENDL;
+                LL_WARNS() << "LLHost::setHostByName(): unknown error - " << error_number << LL_ENDL;
                 break;
         }
         return false;

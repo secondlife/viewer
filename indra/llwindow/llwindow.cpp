@@ -465,7 +465,7 @@ LLWindow* LLWindowManager::createWindow(
     if (false == new_window->isValid())
     {
         delete new_window;
-        LL_WARNS() << "LLWindowManager::create() : Error creating window." << LL_ENDL;
+        LL_WARNS() << "LLWindowManager::createWindow() : Error creating window." << LL_ENDL;
         return NULL;
     }
     sWindowList.insert(new_window);

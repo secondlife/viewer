@@ -453,7 +453,7 @@ void LLPanelGroupNotices::clearNoticeList()
 
 void LLPanelGroupNotices::onClickRefreshNotices(void* data)
 {
-    LL_DEBUGS() << "LLPanelGroupNotices::onClickGetPastNotices" << LL_ENDL;
+    LL_DEBUGS() << "LLPanelGroupNotices::onClickRefreshNotices" << LL_ENDL;
     LLPanelGroupNotices* self = (LLPanelGroupNotices*)data;
 
     self->clearNoticeList();
