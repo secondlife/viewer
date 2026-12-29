@@ -419,6 +419,14 @@ LLModel::EModelStatus load_face_from_dom_polylist(
     LLSD& log_msg)
 {
     domPRef p = poly->getP();
+    if (!p || !poly->getVcount())
+    {
+        LL_WARNS() << "Unable to process mesh without index data" << LL_ENDL;
+        LLSD args;
+        args["Message"] = "ParsingErrorBadElement";
+        log_msg.append(args);
+        return LLModel::BAD_ELEMENT;
+    }
     domListOfUInts& idx = p->getValue();
 
     if (idx.getCount() == 0)
@@ -459,8 +467,8 @@ LLModel::EModelStatus load_face_from_dom_polylist(
     domListOfFloats tc;
     domListOfFloats n;
 
-    // The sources may have no float array, and the first position is read below
-    if ((pos_source && (!pos_source->getFloat_array() || pos_source->getFloat_array()->getValue().getCount() < 3))
+    // The sources may be missing or have no float array, and the first position is read below
+    if (!pos_source || !pos_source->getFloat_array() || pos_source->getFloat_array()->getValue().getCount() < 3
         || (norm_source && !norm_source->getFloat_array()))
     {
         LL_WARNS() << "Unable to process mesh with missing position or normal data" << LL_ENDL;
