@@ -732,7 +732,7 @@
   <key>GridResolution</key>
   <string>Tamanho de um único passo da grade (metros).</string>
   <key>GridStatusFloaterRect</key>
-  <string>Dimensões do floater de perfil web.</string>
+  <string>Dimensões do floater de status da grade.</string>
   <key>GridStatusRSS</key>
   <string>URL que aponta para o RSS de Status da Grade do SL.</string>
   <key>GridStatusUpdateDelay</key>
@@ -2142,7 +2142,7 @@
   <key>RenderSkyAutoAdjustAmbientScale</key>
   <string>Quanto escalar o ambiente ao autoajustar céus legados.</string>
   <key>RenderSkyAutoAdjustBlueDensityScale</key>
-  <string>Valor de escala do Blue Horizon a usar ao autoajustar céus legados.</string>
+  <string>Valor de escala do Blue Density a usar ao autoajustar céus legados.</string>
   <key>RenderSkyAutoAdjustBlueHorizonScale</key>
   <string>Valor de escala do Blue Horizon a usar ao autoajustar céus legados.</string>
   <key>RenderSkyAutoAdjustHDRScale</key>
@@ -2484,7 +2484,7 @@
   <key>SkyAmbientScale</key>
   <string>Controla a intensidade da luz ambiente, ou não direcional, do sol e da lua (fração ou múltiplo do nível de ambiente padrão).</string>
   <key>SkyMoonDefaultPosition</key>
-  <string>Posição padrão do sol no céu (direção em coordenadas do mundo).</string>
+  <string>Posição padrão da lua no céu (direção em coordenadas do mundo).</string>
   <key>SkyNightColorShift</key>
   <string>Controla a cor do luar (cor base aplicada à lua como fonte de luz).</string>
   <key>SkyOverrideSimSunPosition</key>
@@ -2998,9 +2998,9 @@
   <key>physicalbeacon</key>
   <string>Marcador / Destaque de objetos físicos.</string>
   <key>renderbeacons</key>
-  <string>Marcador / Destaque de geradores de partículas.</string>
+  <string>Mostrar marcadores para os tipos de objeto selecionados no floater Balizas.</string>
   <key>renderhighlights</key>
-  <string>Marcador / Destaque de objetos com script e função de toque.</string>
+  <string>Mostrar destaques para os tipos de objeto selecionados no floater Balizas.</string>
   <key>scriptsbeacon</key>
   <string>Marcador / Destaque de objetos com script.</string>
   <key>scripttouchbeacon</key>
