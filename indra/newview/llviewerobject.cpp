@@ -300,6 +300,7 @@ LLViewerObject::LLViewerObject(const LLUUID &id, const LLPCode pcode, LLViewerRe
     mAngularVelocityRot(),
     mPreviousRotation(),
     mServerSpeedSq(0.f),
+    mServerRotUnchanged(false),
     mAttachmentState(0),
     mMedia(NULL),
     mClickAction(0),
@@ -2346,6 +2347,9 @@ U32 LLViewerObject::processUpdateMessage(LLMessageSystem *mesgsys,
         }
     }
 
+    // about 0.06 degrees: above the wire precision, below any real turn between updates
+    mServerRotUnchanged = !new_rot.isNotEqualEps(mPreviousRotation, 0.0005f);
+
     if ((new_rot.isNotEqualEps(getRotation(), F_ALMOST_ZERO))
         || (new_angv != old_angv))
     {
@@ -2500,9 +2504,11 @@ void LLViewerObject::idleUpdate(LLAgent &agent, const F64 &frame_time)
             F32 dt_raw = (F32)((F64Seconds)frame_time - mLastInterpUpdateSecs).value();
             F32 dt = time_dilation * dt_raw;
 
-            // A resting physical object jitters with a tiny omega: extrapolating it makes the
-            // object snap on each update, or spin forever if no further update arrives
+            // A resting physical object can report a tiny omega while it is not turning.
+            // Extrapolating it makes the object snap back, or spin forever without updates.
             const bool resting_jitter = !getParent() && !isAvatar() && flagUsePhysics()
+                && (mServerRotUnchanged                             // updates show no turn
+                    || (F64Seconds)frame_time - mLastMessageUpdateSecs > (F64Seconds)3.0)
                 && mServerSpeedSq <= 0.25f                          // under 0.5 m/s
                 && getAngularVelocity().magVecSquared() <= 0.0009f; // under 0.03 rad/s
             if (!resting_jitter)
