@@ -299,6 +299,7 @@ LLViewerObject::LLViewerObject(const LLUUID &id, const LLPCode pcode, LLViewerRe
     mNumFaces(0),
     mAngularVelocityRot(),
     mPreviousRotation(),
+    mServerSpeedSq(0.f),
     mAttachmentState(0),
     mMedia(NULL),
     mClickAction(0),
@@ -2441,6 +2442,10 @@ U32 LLViewerObject::processUpdateMessage(LLMessageSystem *mesgsys,
 //  U32 ping_delay = mesgsys->mCircuitInfo.getPingDelay();
     mLastInterpUpdateSecs = LLFrameTimer::getElapsedSeconds();
     mLastMessageUpdateSecs = mLastInterpUpdateSecs;
+    if (update_type != OUT_FULL_COMPRESSED && update_type != OUT_FULL_CACHED) // these carry no velocity
+    {
+        mServerSpeedSq = getVelocity().magVecSquared();
+    }
     if (mDrawable.notNull())
     {
         // Don't clear invisibility flag on update if still orphaned!
@@ -2495,7 +2500,15 @@ void LLViewerObject::idleUpdate(LLAgent &agent, const F64 &frame_time)
             F32 dt_raw = (F32)((F64Seconds)frame_time - mLastInterpUpdateSecs).value();
             F32 dt = time_dilation * dt_raw;
 
-            applyAngularVelocity(dt);
+            // A resting physical object jitters with a tiny omega: extrapolating it makes the
+            // object snap on each update, or spin forever if no further update arrives
+            const bool resting_jitter = !getParent() && !isAvatar() && flagUsePhysics()
+                && mServerSpeedSq <= 0.25f                          // under 0.5 m/s
+                && getAngularVelocity().magVecSquared() <= 0.0009f; // under 0.03 rad/s
+            if (!resting_jitter)
+            {
+                applyAngularVelocity(dt);
+            }
 
             if (isAttachment())
             {
