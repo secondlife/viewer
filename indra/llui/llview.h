@@ -239,6 +239,8 @@ public:
     void        setName(std::string name)           { mName = name; }
     void        setUseBoundingRect( bool use_bounding_rect );
     bool        getUseBoundingRect() const;
+    // Also takes clicks this many pixels around it; for controls without children of their own
+    void        widenHitArea(S32 left, S32 top, S32 right, S32 bottom);
 
     ECursorType getHoverCursor() const { return mHoverCursor; }
 

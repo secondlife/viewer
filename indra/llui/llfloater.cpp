@@ -2366,6 +2366,7 @@ void LLFloater::buildButtons(const Params& floater_params)
         p.chrome(true);
 
         LLButton* buttonp = LLUICtrlFactory::create<LLButton>(p);
+        buttonp->widenHitArea(1, 2, 0, 4); // Easier to hit; the top edge of the window stays free for resizing
         addChild(buttonp);
         mButtons[i] = buttonp;
     }
