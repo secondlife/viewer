@@ -269,6 +269,20 @@ bool LLScrollContainer::handleScrollWheel( S32 x, S32 y, S32 clicks )
     if (LLUICtrl::handleScrollWheel(x,y,clicks))
         return true;
 
+    // Shift+wheel scrolls sideways
+    if (gKeyboard->currentMask(true) & MASK_SHIFT)
+    {
+        LLScrollbar* sideways = mScrollbar[HORIZONTAL];
+        if (sideways->getVisible() && sideways->getEnabled())
+        {
+            if (sideways->handleScrollWheel(0, 0, clicks))
+            {
+                updateScroll();
+            }
+            return true;
+        }
+    }
+
     // When the vertical scrollbar is visible, scroll wheel
     // only affects vertical scrolling.  It's confusing to have
     // scroll wheel perform both vertical and horizontal in a
