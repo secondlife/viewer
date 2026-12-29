@@ -3946,6 +3946,12 @@ void LLVoiceWebRTCAdHocConnection::requestVoiceConnection()
         return;
     }
 
+    // The session may have been started before the agent had a region
+    if (mRegionID.isNull() && gAgent.getRegion())
+    {
+        mRegionID = gAgent.getRegion()->getRegionID();
+    }
+
     LLViewerRegion *regionp = LLWorld::instance().getRegionFromID(mRegionID);
 
     LL_DEBUGS("Voice") << "Requesting voice connection." << LL_ENDL;
