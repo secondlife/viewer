@@ -79,7 +79,7 @@ protected:
     S32             mEncodeQuality;     // on a scale from 1 to 100
 private:
 #if !LL_ARM64
-    static thread_local jmp_buf sSetjmpBuffer; // To allow the library to abort; one per decoding thread.
+static thread_local jmp_buf sSetjmpBuffer; // To allow the library to abort; one per thread.
 #endif
 };
 
