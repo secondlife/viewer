@@ -1720,6 +1720,24 @@ bool LLFloater::handleMouseDown(S32 x, S32 y, MASK mask)
 }
 
 // virtual
+bool LLFloater::handleToolTip(S32 x, S32 y, MASK mask)
+{
+    if (!mMinimized || !mDragHandle)
+    {
+        return LLPanel::handleToolTip(x, y, mask);
+    }
+    for (LLButton* button : mButtons)
+    {
+        if (button && button->getVisible() && button->parentPointInView(x, y))
+        {
+            return button->handleToolTip(x - button->getRect().mLeft, y - button->getRect().mBottom, mask);
+        }
+    }
+    mDragHandle->handleToolTip(x - mDragHandle->getRect().mLeft, y - mDragHandle->getRect().mBottom, mask);
+    return true;
+}
+
+// virtual
 bool LLFloater::handleRightMouseDown(S32 x, S32 y, MASK mask)
 {
     bool was_minimized = mMinimized;
