@@ -913,12 +913,18 @@ bool LLTabContainer::handleDragAndDrop(S32 x, S32 y, MASK mask, bool drop,  EDra
                         hovered_button = tuple->mButton;
                     }
                 }
-                if (hovered_button)
-                {
-                    hovered_button->onCommit();
-                }
                 // Stop the timer whether successful or not. Don't let it run forever.
                 mDragAndDropDelayTimer.stop();
+                if (hovered_button)
+                {
+                    // The commit may destroy this container
+                    LLHandle<LLView> handle = getHandle();
+                    hovered_button->onCommit();
+                    if (handle.isDead())
+                    {
+                        return true;
+                    }
+                }
             }
         }
         else
