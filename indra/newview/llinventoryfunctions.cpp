@@ -1588,6 +1588,7 @@ bool move_item_to_marketplacelistings(LLInventoryItem* inv_item, LLUUID dest_fol
                     LLSD subs;
                     subs["[ERROR_CODE]"] = LLTrans::getString("Marketplace Error Prefix") + LLTrans::getString("Marketplace Error Not Accepted");
                     LLNotificationsUtil::add("MerchantPasteFailed", subs);
+                    return;
                 }
 
                 if (copy)

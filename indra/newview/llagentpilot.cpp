@@ -172,7 +172,8 @@ void LLAgentPilot::saveTxt(const std::string& filename)
 
     if (!file)
     {
-        LL_INFOS() << "Couldn't open " << filename << ", aborting agentpilot save!" << LL_ENDL;
+        LL_WARNS() << "Couldn't open " << filename << ", aborting agentpilot save!" << LL_ENDL;
+        return;
     }
 
     file << mActions.size() << '\n';
@@ -195,7 +196,8 @@ void LLAgentPilot::saveXML(const std::string& filename)
 
     if (!file)
     {
-        LL_INFOS() << "Couldn't open " << filename << ", aborting agentpilot save!" << LL_ENDL;
+        LL_WARNS() << "Couldn't open " << filename << ", aborting agentpilot save!" << LL_ENDL;
+        return;
     }
 
     S32 i;

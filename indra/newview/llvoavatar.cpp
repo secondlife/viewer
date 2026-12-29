@@ -7934,7 +7934,7 @@ void LLVOAvatar::rebuildRiggedAttachments( void )
              attachmentIter != attachmentIterEnd; ++attachmentIter)
         {
             const LLViewerObject* pAttachedObject =  *attachmentIter;
-            if ( pAttachment && pAttachedObject->mDrawable.notNull() )
+            if ( pAttachedObject && pAttachedObject->mDrawable.notNull() )
             {
                 gPipeline.markRebuild(pAttachedObject->mDrawable);
             }

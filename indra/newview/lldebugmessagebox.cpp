@@ -105,7 +105,7 @@ LLDebugVarMessageBox::LLDebugVarMessageBox(const std::string& title, EDebugVarTy
         slider_p.label("z: ");
         slider_p.rect(LLRect(20,70,190,50));
         slider_p.initial_value(((LLVector3*)var)->mV[VZ]);
-        mSlider2 = LLUICtrlFactory::create<LLSliderCtrl>(slider_p);
+        mSlider3 = LLUICtrlFactory::create<LLSliderCtrl>(slider_p);
 
         addChild(mSlider1);
         addChild(mSlider2);
