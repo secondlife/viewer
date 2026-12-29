@@ -57,7 +57,7 @@ LLScrollColumnHeader::LLScrollColumnHeader(const LLScrollColumnHeader::Params& p
     setClickedCallback(boost::bind(&LLScrollColumnHeader::onClick, this, _2));
 
     // resize handles on left and right
-    const S32 RESIZE_BAR_THICKNESS = 3;
+    const S32 RESIZE_BAR_THICKNESS = 5;
     LLResizeBar::Params resize_bar_p;
     resize_bar_p.resizing_view(this);
     resize_bar_p.rect(LLRect(getRect().getWidth() - RESIZE_BAR_THICKNESS, getRect().getHeight(), getRect().getWidth(), 0));

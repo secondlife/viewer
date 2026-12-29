@@ -462,7 +462,7 @@ void LLFloater::layoutResizeCtrls()
     LLRect rect;
 
     // Resize bars (sides)
-    const S32 RESIZE_BAR_THICKNESS = 3;
+    const S32 RESIZE_BAR_THICKNESS = 5;
     rect = LLRect( 0, getRect().getHeight(), RESIZE_BAR_THICKNESS, 0);
     mResizeBar[LLResizeBar::LEFT]->setRect(rect);
 
@@ -1560,6 +1560,14 @@ void LLFloater::moveResizeHandlesToFront()
         if( mResizeHandle[i] )
         {
             sendChildToFront(mResizeHandle[i]);
+        }
+    }
+
+    for (LLButton* button : mButtons)
+    {
+        if (button)
+        {
+            sendChildToFront(button);
         }
     }
 }
