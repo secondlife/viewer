@@ -547,7 +547,16 @@ void LLAvatarPropertiesProcessor::notifyObservers(const LLUUID& id, void* data, 
         // didn't know the agent ID and passed a NULL id.
         if (agent_id == id || agent_id.isNull())
         {
-            observer->processProperties(data, type);
+            // An observer notified before this one may have deleted it
+            const auto [first, last] = mObservers.equal_range(agent_id);
+            for (auto it = first; it != last; ++it)
+            {
+                if (it->second == observer)
+                {
+                    observer->processProperties(data, type);
+                    break;
+                }
+            }
         }
     }
 }
