@@ -2353,7 +2353,11 @@ U32 LLViewerObject::processUpdateMessage(LLMessageSystem *mesgsys,
     if ((new_rot.isNotEqualEps(getRotation(), F_ALMOST_ZERO))
         || (new_angv != old_angv))
     {
-        if (new_rot != mPreviousRotation || (new_angv != old_angv && flagUsePhysics()))
+        // At rest, drop what was extrapolated so the object shows the server rotation
+        const bool confirmed_rest = mServerRotUnchanged && flagUsePhysics() && !getParent() && !isAvatar()
+            && new_angv.magVecSquared() <= 0.0009f; // under 0.03 rad/s
+
+        if (new_rot != mPreviousRotation || (new_angv != old_angv && flagUsePhysics()) || confirmed_rest)
         {
             resetRot();
         }
@@ -2510,6 +2514,7 @@ void LLViewerObject::idleUpdate(LLAgent &agent, const F64 &frame_time)
                 && (mServerRotUnchanged                             // updates show no turn
                     || (F64Seconds)frame_time - mLastMessageUpdateSecs > (F64Seconds)3.0)
                 && mServerSpeedSq <= 0.25f                          // under 0.5 m/s
+                && getAcceleration().magVecSquared() <= 0.01f       // under 0.1 m/s^2
                 && getAngularVelocity().magVecSquared() <= 0.0009f; // under 0.03 rad/s
             if (!resting_jitter)
             {
