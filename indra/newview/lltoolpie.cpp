@@ -311,6 +311,7 @@ bool LLToolPie::handleLeftClickPick()
                     return true;
                 } // else nothing (fall through to touch)
             }
+            break;
         case CLICK_ACTION_PAY:
             if ( mClickActionPayEnabled )
             {
