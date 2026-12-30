@@ -1593,9 +1593,12 @@ U32 LLInventoryModel::updateItem(const LLViewerInventoryItem* item, U32 mask)
             else
             {
                 // Fetch the current name
-                LLAvatarNameCache::get(id,
-                    boost::bind(&LLViewerInventoryItem::onCallingCardNameLookup, new_item.get(),
-                    _1, _2));
+                // Keep the card alive until the name arrives, it can be deleted meanwhile
+                LLPointer<LLViewerInventoryItem> card(new_item.get());
+                LLAvatarNameCache::get(id, [card](const LLUUID& name_id, const LLAvatarName& name) mutable
+                    {
+                        card->onCallingCardNameLookup(name_id, name);
+                    });
             }
 
         }
