@@ -2535,9 +2535,9 @@ void LLViewerObject::idleUpdate(LLAgent &agent, const F64 &frame_time)
 
 
 // A physical root object with so little motion that its omega may be only simulator jitter
-bool LLViewerObject::isNearlyAtRest(F32 speed_sq, F32 omega_sq)
+bool LLViewerObject::isNearlyAtRest(F32 speed_sq, F32 omega_sq) const
 {
-    return !getParent() && !isAvatar() && flagUsePhysics()
+    return !mParent && !isAvatar() && flagUsePhysics()
         && speed_sq <= 0.25f                              // under 0.5 m/s
         && getAcceleration().magVecSquared() <= 0.01f     // under 0.1 m/s^2
         && omega_sq <= 0.0009f;                           // under 0.03 rad/s
