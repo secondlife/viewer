@@ -104,7 +104,7 @@ bool LLInventoryFilter::check(const LLFolderViewModelItem* item)
         return true;
     }
 
-    std::string desc = listener->getSearchableCreatorName();
+    std::string desc;
     switch (mSearchType)
     {
         case SEARCHTYPE_CREATOR:
