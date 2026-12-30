@@ -742,6 +742,7 @@ private:
 
     // Motion prediction between updates
     void interpolateLinearMotion(const F64SecondsImplicit & frame_time, const F32SecondsImplicit & dt);
+    bool isNearlyAtRest(F32 speed_sq, F32 omega_sq);
 
     static void initObjectDataMap();
 

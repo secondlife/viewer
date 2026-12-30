@@ -2354,8 +2354,8 @@ U32 LLViewerObject::processUpdateMessage(LLMessageSystem *mesgsys,
         || (new_angv != old_angv))
     {
         // At rest, drop what was extrapolated so the object shows the server rotation
-        const bool confirmed_rest = mServerRotUnchanged && flagUsePhysics() && !getParent() && !isAvatar()
-            && new_angv.magVecSquared() <= 0.0009f; // under 0.03 rad/s
+        const bool confirmed_rest = mServerRotUnchanged
+            && isNearlyAtRest(getVelocity().magVecSquared(), new_angv.magVecSquared());
 
         if (new_rot != mPreviousRotation || (new_angv != old_angv && flagUsePhysics()) || confirmed_rest)
         {
@@ -2510,12 +2510,9 @@ void LLViewerObject::idleUpdate(LLAgent &agent, const F64 &frame_time)
 
             // A resting physical object can report a tiny omega while it is not turning.
             // Extrapolating it makes the object snap back, or spin forever without updates.
-            const bool resting_jitter = !getParent() && !isAvatar() && flagUsePhysics()
-                && (mServerRotUnchanged                             // updates show no turn
-                    || (F64Seconds)frame_time - mLastMessageUpdateSecs > (F64Seconds)3.0)
-                && mServerSpeedSq <= 0.25f                          // under 0.5 m/s
-                && getAcceleration().magVecSquared() <= 0.01f       // under 0.1 m/s^2
-                && getAngularVelocity().magVecSquared() <= 0.0009f; // under 0.03 rad/s
+            const bool resting_jitter =
+                (mServerRotUnchanged || (F64Seconds)frame_time - mLastMessageUpdateSecs > (F64Seconds)3.0)
+                && isNearlyAtRest(mServerSpeedSq, getAngularVelocity().magVecSquared());
             if (!resting_jitter)
             {
                 applyAngularVelocity(dt);
@@ -2534,6 +2531,16 @@ void LLViewerObject::idleUpdate(LLAgent &agent, const F64 &frame_time)
 
         updateDrawable(false);
     }
+}
+
+
+// A physical root object with so little motion that its omega may be only simulator jitter
+bool LLViewerObject::isNearlyAtRest(F32 speed_sq, F32 omega_sq)
+{
+    return !getParent() && !isAvatar() && flagUsePhysics()
+        && speed_sq <= 0.25f                              // under 0.5 m/s
+        && getAcceleration().magVecSquared() <= 0.01f     // under 0.1 m/s^2
+        && omega_sq <= 0.0009f;                           // under 0.03 rad/s
 }
 
 
