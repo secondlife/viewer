@@ -325,10 +325,9 @@ void LLInventoryGallery::updateRootFolder()
         }
     }
 
-    LLOutfitObserver::instance().addCOFChangedCallback(boost::bind(&LLInventoryGallery::onCOFChanged, this));
-
     if (!mGalleryCreated)
     {
+        LLOutfitObserver::instance().addCOFChangedCallback(boost::bind(&LLInventoryGallery::onCOFChanged, this));
         initGallery();
     }
 
