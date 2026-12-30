@@ -3337,6 +3337,7 @@ void LLIMMgr::addMessage(
             if (skip_message)
             {
                 gIMMgr->leaveSession(new_session_id);
+                return;
             }
             // When we get a new IM, and if you are a god, display a bit
             // of information about the source. This is to help liaisons
