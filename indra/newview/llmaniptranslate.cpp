@@ -901,6 +901,10 @@ bool LLManipTranslate::canSnapToSurface()
 
 void LLManipTranslate::beginSurfaceSnap(LLSelectNode* node)
 {
+    static LLCachedControl<bool> preserve_rotation(gSavedSettings, "SnapSurfacePreserveRotation");
+    static LLCachedControl<S32> bottom_side(gSavedSettings, "SnapSurfaceBottomSide");
+    static LLCachedControl<bool> click_through(gSavedSettings, "SnapSurfaceClickThrough");
+
     mSurfaceStartRotation = node->mSavedRotation;
     mSurfaceWheelHeight = false;
 
@@ -913,8 +917,8 @@ void LLManipTranslate::beginSurfaceSnap(LLSelectNode* node)
         mSurfaceHeight = 0.f;
     }
     if (!same_object
-        || gSavedSettings.getBOOL("SnapSurfacePreserveRotation")
-        || gSavedSettings.getS32("SnapSurfaceBottomSide") == SURFACE_BOTTOM_CURRENT)
+        || preserve_rotation
+        || bottom_side == SURFACE_BOTTOM_CURRENT)
     {
         mSurfaceSpin = 0.f;
     }
@@ -939,7 +943,7 @@ void LLManipTranslate::beginSurfaceSnap(LLSelectNode* node)
 
     // Going through all objects is too slow to do for every pick
     mSurfaceClickThroughIDs.clear();
-    if (gSavedSettings.getBOOL("SnapSurfaceClickThrough"))
+    if (click_through)
     {
         for (S32 i = 0; i < gObjectList.getNumObjects(); ++i)
         {
@@ -1135,6 +1139,12 @@ LLQuaternion LLManipTranslate::getSurfaceRotation(const LLQuaternion& start, con
 
 bool LLManipTranslate::dragOnSurface(S32 x, S32 y)
 {
+    static LLCachedControl<S32> bottom_side(gSavedSettings, "SnapSurfaceBottomSide");
+    static LLCachedControl<bool> keep_upright(gSavedSettings, "SnapSurfaceKeepZUp");
+    static LLCachedControl<bool> preserve_rotation(gSavedSettings, "SnapSurfacePreserveRotation");
+    static LLCachedControl<bool> limit_drag_distance(gSavedSettings, "LimitDragDistance");
+    static LLCachedControl<F32> max_drag_distance(gSavedSettings, "MaxDragDistance");
+
     LLVector3 point;
     LLVector3 normal;
     if (!pickSurface(x, y, point, normal))
@@ -1142,13 +1152,10 @@ bool LLManipTranslate::dragOnSurface(S32 x, S32 y)
         return false;
     }
 
-    const S32 bottom_side = gSavedSettings.getS32("SnapSurfaceBottomSide");
-    const bool keep_upright = gSavedSettings.getBOOL("SnapSurfaceKeepZUp");
     LLQuaternion rotation = mSurfaceStartRotation;
     if (bottom_side != SURFACE_BOTTOM_CURRENT)
     {
-        rotation = getSurfaceRotation(mSurfaceStartRotation, getSurfaceLocalUp(bottom_side), normal, keep_upright,
-                                      gSavedSettings.getBOOL("SnapSurfacePreserveRotation"));
+        rotation = getSurfaceRotation(mSurfaceStartRotation, getSurfaceLocalUp(bottom_side), normal, keep_upright, preserve_rotation);
     }
     rotation = rotation * LLQuaternion(mSurfaceSpin, keep_upright ? LLVector3::z_axis : normal);
     rotation.normalize();
@@ -1180,13 +1187,10 @@ bool LLManipTranslate::dragOnSurface(S32 x, S32 y)
 
     const LLVector3d pivot_global = gAgent.getPosGlobalFromAgent(point + normal * mSurfaceHeight - contact * rotation);
 
-    if (gSavedSettings.getBOOL("LimitDragDistance"))
+    if (limit_drag_distance
+        && (pivot_global - mDragSelectionStartGlobal).magVecSquared() > max_drag_distance * max_drag_distance)
     {
-        const F32 max_drag_distance = gSavedSettings.getF32("MaxDragDistance");
-        if ((pivot_global - mDragSelectionStartGlobal).magVecSquared() > max_drag_distance * max_drag_distance)
-        {
-            return false;
-        }
+        return false;
     }
 
     moveSelectionToSurface(rotation, pivot_global);
