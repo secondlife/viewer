@@ -753,7 +753,9 @@ void LLMarketplaceData::initializeSLM(const status_updated_signal_t::slot_type& 
     }
     mStatusUpdatedSignal->connect(cb);
 
-    if (mMarketPlaceStatus != MarketplaceStatusCodes::MARKET_PLACE_NOT_INITIALIZED)
+    // Try again when the connection failed before
+    if (mMarketPlaceStatus != MarketplaceStatusCodes::MARKET_PLACE_NOT_INITIALIZED &&
+        mMarketPlaceStatus != MarketplaceStatusCodes::MARKET_PLACE_CONNECTION_FAILURE)
     {
         // If already initialized, just confirm the status so the callback gets called
         if (mMarketPlaceFailureReason.empty())
