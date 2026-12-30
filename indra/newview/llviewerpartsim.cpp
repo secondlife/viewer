@@ -799,7 +799,8 @@ void LLViewerPartSim::updateSimulation()
             {
                 gPipeline.markRebuild(vobj->mDrawable, LLDrawable::REBUILD_ALL);
             }
-            mViewerPartGroups[i]->updateParticles(dt * visirate);
+            // mSkippedTime already holds the time of the skipped frames, so don't scale dt by visirate
+            mViewerPartGroups[i]->updateParticles(dt);
             mViewerPartGroups[i]->mSkippedTime=0.0f;
             if (!mViewerPartGroups[i]->getCount())
             {
