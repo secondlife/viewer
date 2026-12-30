@@ -100,6 +100,7 @@ protected:
     void        moveSelectionToSurface(const LLQuaternion& rotation, const LLVector3d& pivot_global);
     static LLVector3 getSurfaceLocalUp(S32 bottom_side);
     static LLQuaternion getSurfaceRotation(const LLQuaternion& start, const LLVector3& local_up, const LLVector3& normal, bool keep_upright, bool preserve_rotation);
+    bool        isSurfaceDragging() { return mManipPart == LL_SURFACE_CENTER && hasMouseCapture(); }
 
 private:
     S32         mLastHoverMouseX;
@@ -125,7 +126,6 @@ private:
     LLVector3   mGridScale;
     F32         mSubdivisions;
     bool        mInSnapRegime;
-    bool        mSurfaceSnapping;       // current drag follows surfaces instead of the grid
     bool        mSurfaceMoved;          // current drag has changed the selection's rotation
     LLQuaternion mSurfaceStartRotation; // rotation of the first selected object when the drag started
     LLBBox      mSurfaceStartBBox;      // selection bounds in that object's frame, relative to the pivot

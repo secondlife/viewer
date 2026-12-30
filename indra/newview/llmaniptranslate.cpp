@@ -131,7 +131,6 @@ LLManipTranslate::LLManipTranslate( LLToolComposite* composite )
     mSnapOffsetMeters(0.f),
     mSubdivisions(10.f),
     mInSnapRegime(false),
-    mSurfaceSnapping(false),
     mSurfaceMoved(false),
     mSurfaceWheelHeight(false),
     mSurfaceSpin(0.f),
@@ -416,8 +415,7 @@ bool LLManipTranslate::handleMouseDownOnPart( S32 x, S32 y, MASK mask )
     mCopyMadeThisDrag = false;
 
     mSurfaceMoved = false;
-    mSurfaceSnapping = mManipPart == LL_SURFACE_CENTER;
-    if (mSurfaceSnapping)
+    if (mManipPart == LL_SURFACE_CENTER)
     {
         beginSurfaceSnap(selectNode);
     }
@@ -531,7 +529,7 @@ bool LLManipTranslate::handleHover(S32 x, S32 y, MASK mask)
         return true;
     }
 
-    if (mSurfaceSnapping)
+    if (mManipPart == LL_SURFACE_CENTER)
     {
         updateSurfaceDrag(x, y);
         LL_DEBUGS("UserInput") << "hover handled by LLManipTranslate (surface snap)" << LL_ENDL;
@@ -827,7 +825,7 @@ bool LLManipTranslate::handleScrollWheel(S32 x, S32 y, S32 clicks)
     constexpr F32 SPIN_STEP = 15.f * DEG_TO_RAD;
     constexpr F32 HEIGHT_STEP = 0.05f; // meters
 
-    if (!mSurfaceSnapping || !hasMouseCapture())
+    if (!isSurfaceDragging())
     {
         return false;
     }
@@ -853,7 +851,7 @@ bool LLManipTranslate::handleScrollWheel(S32 x, S32 y, S32 clicks)
 // Handled clicks don't reach the key bindings, so this doesn't toggle voice
 bool LLManipTranslate::handleMiddleMouseDown(S32 x, S32 y, MASK mask)
 {
-    if (!mSurfaceSnapping || !hasMouseCapture())
+    if (!isSurfaceDragging())
     {
         return false;
     }
@@ -864,7 +862,7 @@ bool LLManipTranslate::handleMiddleMouseDown(S32 x, S32 y, MASK mask)
 
 bool LLManipTranslate::handleMiddleMouseUp(S32 x, S32 y, MASK mask)
 {
-    return mSurfaceSnapping && hasMouseCapture();
+    return isSurfaceDragging();
 }
 
 void LLManipTranslate::updateSurfaceDrag(S32 x, S32 y)
@@ -882,27 +880,22 @@ void LLManipTranslate::updateSurfaceDrag(S32 x, S32 y)
 // Whether the center handle is available
 bool LLManipTranslate::canSnapToSurface()
 {
-    if (!gSavedSettings.getBOOL("SnapEnabled") || !gSavedSettings.getBOOL("SnapToSurfaceNormal"))
-    {
-        return false;
-    }
-
-    if (mObjectSelection->getSelectType() != SELECT_TYPE_WORLD)
+    if (!gSavedSettings.getBOOL("SnapEnabled")
+        || !gSavedSettings.getBOOL("SnapToSurfaceNormal")
+        || mObjectSelection->getSelectType() != SELECT_TYPE_WORLD)
     {
         return false;
     }
 
     LLSelectNode* node = mObjectSelection->getFirstMoveableNode(true);
     LLViewerObject* object = node ? node->getObject() : nullptr;
-    if (!object)
-    {
-        return false;
-    }
 
-    // GLTF nodes and avatars have their own transform handling, and grass always sits on the ground
-    return node->mSelectedGLTFNode == -1
+    // GLTF nodes and avatars have their own transform handling, and Linden plants belong on the ground
+    return object
+        && node->mSelectedGLTFNode == -1
         && !object->isAvatar()
-        && object->getPCode() != LL_PCODE_LEGACY_GRASS;
+        && object->getPCode() != LL_PCODE_LEGACY_GRASS
+        && object->getPCode() != LL_PCODE_LEGACY_TREE;
 }
 
 void LLManipTranslate::beginSurfaceSnap(LLSelectNode* node)
@@ -962,61 +955,54 @@ bool LLManipTranslate::pickSurface(S32 x, S32 y, LLVector3& point, LLVector3& no
         LLViewerRegion::PARTITION_BRIDGE
     };
 
-    // Objects are taken out of the pick by clearing mbCanSelect, which is restored on exit
-    struct HiddenObjects
+    // Changes made to objects for the duration of the pick, undone on exit
+    struct PickOverrides
     {
-        std::vector<LLPointer<LLViewerObject>> mObjects;
+        std::vector<LLPointer<LLViewerObject>> mHidden;
+        std::vector<LLPointer<LLViewerObject>> mClickThrough;
 
+        // Take an object out of the pick
         void hide(LLViewerObject* object)
         {
             if (object && object->mbCanSelect)
             {
                 object->mbCanSelect = false;
-                mObjects.push_back(object);
+                mHidden.push_back(object);
             }
         }
 
-        ~HiddenObjects()
+        // Picking skips click-through objects while the build floater is hidden,
+        // and the viewer hides it during drags
+        void includeClickThrough()
         {
-            for (LLPointer<LLViewerObject>& object : mObjects)
-            {
-                object->mbCanSelect = true;
-            }
-        }
-    } hidden;
-
-    // Picking skips click-through objects while the build floater is hidden, and the viewer
-    // hides it during drags. Lift that for this pick if they should count as surfaces.
-    struct ClickThroughObjects
-    {
-        std::vector<LLPointer<LLViewerObject>> mObjects;
-
-        ClickThroughObjects()
-        {
-            if (!gSavedSettings.getBOOL("SnapSurfaceClickThrough"))
-            {
-                return;
-            }
-
             for (S32 i = 0; i < gObjectList.getNumObjects(); ++i)
             {
                 LLViewerObject* object = gObjectList.getObject(i);
                 if (object && object->getClickAction() == CLICK_ACTION_IGNORE)
                 {
                     object->setClickAction(CLICK_ACTION_NONE);
-                    mObjects.push_back(object);
+                    mClickThrough.push_back(object);
                 }
             }
         }
 
-        ~ClickThroughObjects()
+        ~PickOverrides()
         {
-            for (LLPointer<LLViewerObject>& object : mObjects)
+            for (LLPointer<LLViewerObject>& object : mHidden)
+            {
+                object->mbCanSelect = true;
+            }
+            for (LLPointer<LLViewerObject>& object : mClickThrough)
             {
                 object->setClickAction(CLICK_ACTION_IGNORE);
             }
         }
-    } click_through;
+    } overrides;
+
+    if (gSavedSettings.getBOOL("SnapSurfaceClickThrough"))
+    {
+        overrides.includeClickThrough();
+    }
 
     for (LLObjectSelection::iterator iter = mObjectSelection->begin(); iter != mObjectSelection->end(); ++iter)
     {
@@ -1027,13 +1013,13 @@ bool LLManipTranslate::pickSurface(S32 x, S32 y, LLVector3& point, LLVector3& no
             continue;
         }
 
-        hidden.hide(object);
+        overrides.hide(object);
         if (object->isRootEdit() && !node->mIndividualSelection)
         {
             // the rest of the linkset moves along
             for (LLViewerObject* child : object->getChildren())
             {
-                hidden.hide(child);
+                overrides.hide(child);
             }
         }
     }
@@ -1092,7 +1078,7 @@ bool LLManipTranslate::pickSurface(S32 x, S32 y, LLVector3& point, LLVector3& no
         LLViewerObject* object = hit->getVObj();
         if (object && object->isAttachment())
         {
-            hidden.hide(object);
+            overrides.hide(object);
             continue;
         }
 
@@ -1156,7 +1142,6 @@ LLQuaternion LLManipTranslate::getSurfaceRotation(const LLQuaternion& start, con
         rotation = rotation * LLQuaternion(turn, LLVector3::z_axis);
     }
 
-    rotation.normalize();
     return rotation;
 }
 
@@ -1572,8 +1557,6 @@ bool LLManipTranslate::handleMouseUp(S32 x, S32 y, MASK mask)
         LLSelectMgr::getInstance()->sendMultipleUpdate( mSurfaceMoved ? (UPD_POSITION | UPD_ROTATION) : UPD_POSITION );
 
         mInSnapRegime = false;
-        mSurfaceSnapping = false;
-        mSurfaceMoved = false;
         LLSelectMgr::getInstance()->saveSelectedObjectTransform(SELECT_ACTION_TYPE_PICK);
         //gAgent.setObjectTracking(gSavedSettings.getBOOL("TrackFocusObject"));
     }
@@ -1620,7 +1603,7 @@ void LLManipTranslate::renderSnapGuides()
     LLGLDisable gls_cull(GL_CULL_FACE);
     LLVector3 translate_axis;
 
-    if (mManipPart == LL_NO_PART || mSurfaceSnapping)
+    if (mManipPart == LL_NO_PART || mManipPart == LL_SURFACE_CENTER)
     {
         return;
     }
@@ -2733,7 +2716,7 @@ void LLManipTranslate::renderSurfaceHandle()
         if (active)
         {
             // yellow, or cyan while the wheel changes the height
-            color = (mSurfaceSnapping && mSurfaceWheelHeight) ? LLColor4(0.f, 1.f, 1.f, 1.f) : LLColor4(1.f, 1.f, 0.f, 1.f);
+            color = (mManipPart == LL_SURFACE_CENTER && mSurfaceWheelHeight) ? LLColor4(0.f, 1.f, 1.f, 1.f) : LLColor4(1.f, 1.f, 0.f, 1.f);
         }
         if (pass == 2)
         {
