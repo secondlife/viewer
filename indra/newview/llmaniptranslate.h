@@ -133,6 +133,7 @@ private:
     F32         mSurfaceSpin;           // scroll wheel rotation around the object's up direction, radians
     F32         mSurfaceHeight;         // scroll wheel distance from the surface, meters
     LLUUID      mSurfaceLastObjectID;   // wheel adjustments are kept when this object is dragged again
+    std::vector<LLUUID> mSurfaceClickThroughIDs; // click-through objects to snap to, collected when the drag started
     LLVector3   mArrowScales;
     LLVector3   mPlaneScales;
     LLVector4   mPlaneManipPositions;

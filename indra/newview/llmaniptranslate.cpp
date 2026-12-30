@@ -381,10 +381,6 @@ bool LLManipTranslate::handleMouseDownOnPart( S32 x, S32 y, MASK mask )
     // Compute unit vectors for arrow hit and a plane through that vector
     bool axis_exists = getManipAxis(selected_object, mManipPart, axis);
     getManipNormal(selected_object, mManipPart, mManipNormal);
-    if (mManipPart == LL_SURFACE_CENTER)
-    {
-        mManipNormal = LLViewerCamera::getInstance()->getAtAxis();
-    }
 
     //LLVector3 select_center_agent = gAgent.getPosAgentFromGlobal(LLSelectMgr::getInstance()->getSelectionCenterGlobal());
     // TomY: The above should (?) be identical to the below
@@ -877,25 +873,30 @@ void LLManipTranslate::updateSurfaceDrag(S32 x, S32 y)
     gViewerWindow->setCursor(on_surface ? UI_CURSOR_TOOLTRANSLATE : UI_CURSOR_NOLOCKED);
 }
 
-// Whether the center handle is available
-bool LLManipTranslate::canSnapToSurface()
+// GLTF nodes and avatars have their own transform handling, and Linden plants belong on the ground
+static bool can_node_snap_to_surface(LLSelectNode* node)
 {
-    if (!gSavedSettings.getBOOL("SnapEnabled")
-        || !gSavedSettings.getBOOL("SnapToSurfaceNormal")
-        || mObjectSelection->getSelectType() != SELECT_TYPE_WORLD)
-    {
-        return false;
-    }
-
-    LLSelectNode* node = mObjectSelection->getFirstMoveableNode(true);
     LLViewerObject* object = node ? node->getObject() : nullptr;
-
-    // GLTF nodes and avatars have their own transform handling, and Linden plants belong on the ground
     return object
         && node->mSelectedGLTFNode == -1
         && !object->isAvatar()
         && object->getPCode() != LL_PCODE_LEGACY_GRASS
         && object->getPCode() != LL_PCODE_LEGACY_TREE;
+}
+
+// Whether the center handle is available
+bool LLManipTranslate::canSnapToSurface()
+{
+    static LLCachedControl<bool> snap_enabled(gSavedSettings, "SnapEnabled");
+    static LLCachedControl<bool> snap_to_surface(gSavedSettings, "SnapToSurfaceNormal");
+    if (!snap_enabled
+        || !snap_to_surface
+        || mObjectSelection->getSelectType() != SELECT_TYPE_WORLD)
+    {
+        return false;
+    }
+
+    return can_node_snap_to_surface(mObjectSelection->getFirstMoveableNode(true));
 }
 
 void LLManipTranslate::beginSurfaceSnap(LLSelectNode* node)
@@ -924,21 +925,29 @@ void LLManipTranslate::beginSurfaceSnap(LLSelectNode* node)
 
     for (LLObjectSelection::iterator iter = mObjectSelection->begin(); iter != mObjectSelection->end(); ++iter)
     {
-        LLViewerObject* object = (*iter)->getObject();
-        if (!object)
+        LLSelectNode* selected_node = *iter;
+        if (!can_node_snap_to_surface(selected_node))
         {
             continue;
         }
 
-        const LLBBox bbox = object->getBoundingBoxAgent();
-        const LLVector3& min = bbox.getMinLocal();
-        const LLVector3& max = bbox.getMaxLocal();
-        for (S32 i = 0; i < 8; ++i)
+        const LLBBox bbox = selected_node->getObject()->getBoundingBoxAgent();
+        // An empty box would take over the position and rotation of the box added to it
+        mSurfaceStartBBox.addPointAgent(bbox.getPositionAgent());
+        mSurfaceStartBBox.addBBoxAgent(bbox);
+    }
+
+    // Going through all objects is too slow to do for every pick
+    mSurfaceClickThroughIDs.clear();
+    if (gSavedSettings.getBOOL("SnapSurfaceClickThrough"))
+    {
+        for (S32 i = 0; i < gObjectList.getNumObjects(); ++i)
         {
-            const LLVector3 corner((i & 1) ? max.mV[VX] : min.mV[VX],
-                                   (i & 2) ? max.mV[VY] : min.mV[VY],
-                                   (i & 4) ? max.mV[VZ] : min.mV[VZ]);
-            mSurfaceStartBBox.addPointAgent(bbox.localToAgent(corner));
+            LLViewerObject* object = gObjectList.getObject(i);
+            if (object && object->getClickAction() == CLICK_ACTION_IGNORE)
+            {
+                mSurfaceClickThroughIDs.push_back(object->getID());
+            }
         }
     }
 }
@@ -947,7 +956,6 @@ void LLManipTranslate::beginSurfaceSnap(LLSelectNode* node)
 bool LLManipTranslate::pickSurface(S32 x, S32 y, LLVector3& point, LLVector3& normal)
 {
     constexpr F32 MAX_PICK_DISTANCE = 512.f;
-    constexpr S32 MAX_PICK_ATTEMPTS = 16;
     static const U32 SURFACE_PARTITIONS[] =
     {
         LLViewerRegion::PARTITION_TERRAIN,
@@ -973,16 +981,12 @@ bool LLManipTranslate::pickSurface(S32 x, S32 y, LLVector3& point, LLVector3& no
 
         // Picking skips click-through objects while the build floater is hidden,
         // and the viewer hides it during drags
-        void includeClickThrough()
+        void includeClickThrough(LLViewerObject* object)
         {
-            for (S32 i = 0; i < gObjectList.getNumObjects(); ++i)
+            if (object && object->getClickAction() == CLICK_ACTION_IGNORE)
             {
-                LLViewerObject* object = gObjectList.getObject(i);
-                if (object && object->getClickAction() == CLICK_ACTION_IGNORE)
-                {
-                    object->setClickAction(CLICK_ACTION_NONE);
-                    mClickThrough.push_back(object);
-                }
+                object->setClickAction(CLICK_ACTION_NONE);
+                mClickThrough.push_back(object);
             }
         }
 
@@ -999,9 +1003,9 @@ bool LLManipTranslate::pickSurface(S32 x, S32 y, LLVector3& point, LLVector3& no
         }
     } overrides;
 
-    if (gSavedSettings.getBOOL("SnapSurfaceClickThrough"))
+    for (const LLUUID& id : mSurfaceClickThroughIDs)
     {
-        overrides.includeClickThrough();
+        overrides.includeClickThrough(gObjectList.findObject(id));
     }
 
     for (LLObjectSelection::iterator iter = mObjectSelection->begin(); iter != mObjectSelection->end(); ++iter)
@@ -1034,60 +1038,44 @@ bool LLManipTranslate::pickSurface(S32 x, S32 y, LLVector3& point, LLVector3& no
     start.load3(ray_start.mV);
     end.load3(ray_end.mV);
 
-    for (S32 attempt = 0; attempt < MAX_PICK_ATTEMPTS; ++attempt)
+    bool hit = false;
+    LLVector4a closest = end;
+    LLVector4a hit_normal;
+    hit_normal.clear();
+
+    for (LLViewerRegion* region : LLWorld::getInstance()->getRegionList())
     {
-        LLDrawable* hit = nullptr;
-        LLVector4a closest = end;
-        LLVector4a hit_normal;
-        hit_normal.clear();
-
-        for (LLViewerRegion* region : LLWorld::getInstance()->getRegionList())
+        for (U32 type : SURFACE_PARTITIONS)
         {
-            for (U32 type : SURFACE_PARTITIONS)
+            LLSpatialPartition* partition = region->getSpatialPartition(type);
+            if (!partition || !gPipeline.hasRenderType(partition->mDrawableType))
             {
-                LLSpatialPartition* partition = region->getSpatialPartition(type);
-                if (!partition || !gPipeline.hasRenderType(partition->mDrawableType))
-                {
-                    continue;
-                }
+                continue;
+            }
 
-                S32 face = -1;
-                LLVector4a position = closest;
-                LLVector4a candidate_normal;
-                candidate_normal.clear();
-                LLDrawable* drawable = partition->lineSegmentIntersect(start, closest,
-                                                                       LLDrawPoolAlpha::sShowDebugAlpha, // pick_transparent
-                                                                       false,   // pick_rigged
-                                                                       true,    // pick_unselectable
-                                                                       false,   // pick_reflection_probe
-                                                                       &face, &position, nullptr, &candidate_normal);
-                if (drawable)
-                {
-                    hit = drawable;
-                    closest = position;
-                    hit_normal = candidate_normal;
-                }
+            // The outputs are only written on a hit, which shortens the ray for the next partition
+            LLVector4a position;
+            if (partition->lineSegmentIntersect(start, closest,
+                                                LLDrawPoolAlpha::sShowDebugAlpha, // pick_transparent
+                                                false,   // pick_rigged
+                                                true,    // pick_unselectable
+                                                false,   // pick_reflection_probe
+                                                nullptr, &position, nullptr, &hit_normal))
+            {
+                hit = true;
+                closest = position;
             }
         }
-
-        if (!hit)
-        {
-            return false;
-        }
-
-        LLViewerObject* object = hit->getVObj();
-        if (object && object->isAttachment())
-        {
-            overrides.hide(object);
-            continue;
-        }
-
-        point.set(closest.getF32ptr());
-        normal.set(hit_normal.getF32ptr());
-        return point.isFinite() && normal.isFinite() && normal.normVec() > F_APPROXIMATELY_ZERO;
     }
 
-    return false;
+    if (!hit)
+    {
+        return false;
+    }
+
+    point.set(closest.getF32ptr());
+    normal.set(hit_normal.getF32ptr());
+    return point.isFinite() && normal.isFinite() && normal.normVec() > F_APPROXIMATELY_ZERO;
 }
 
 // static
@@ -1213,12 +1201,12 @@ void LLManipTranslate::moveSelectionToSurface(const LLQuaternion& rotation, cons
     for (LLObjectSelection::iterator iter = mObjectSelection->begin(); iter != mObjectSelection->end(); ++iter)
     {
         LLSelectNode* node = *iter;
-        LLViewerObject* object = node->getObject();
-        if (!object || object->isAvatar() || node->mSelectedGLTFNode != -1)
+        if (!can_node_snap_to_surface(node))
         {
             continue;
         }
 
+        LLViewerObject* object = node->getObject();
         const bool is_root = object->isRootEdit();
         LLViewerObject* root = object->getRootEdit();
         if (!is_root && (!node->mIndividualSelection || root->isSelected()))
