@@ -43,18 +43,22 @@
 #include "llcriticaldamp.h"
 #include "llcylinder.h"
 #include "lldrawable.h"
+#include "lldrawpoolalpha.h"
 #include "llfloatertools.h"
 #include "llfontgl.h"
 #include "llglheaders.h"
 #include "llhudrender.h"
 #include "llresmgr.h"
 #include "llselectmgr.h"
+#include "llspatialpartition.h"
 #include "llrendersphere.h"
 #include "llstatusbar.h"
 #include "lltoolmgr.h"
 #include "llviewercamera.h"
 #include "llviewerjoint.h"
 #include "llviewerobject.h"
+#include "llviewerobjectlist.h"
+#include "llviewerregion.h"
 #include "llviewerwindow.h"
 #include "llvoavatarself.h"
 #include "llworld.h"
@@ -73,6 +77,9 @@ const F32 MIN_PLANE_MANIP_DOT_PRODUCT = 0.25f;
 const F32 PLANE_TICK_SIZE = 0.4f;
 const F32 MANIPULATOR_SCALE_HALF_LIFE = 0.07f;
 const F32 SNAP_ARROW_SCALE = 0.7f;
+const F32 SURFACE_HANDLE_SCALE = 0.12f;     // radius relative to the arrow length
+const F32 SURFACE_HANDLE_HOTSPOT = 10.f;    // pixels
+const S32 SURFACE_BOTTOM_CURRENT = 6;       // SnapSurfaceBottomSide: leave the rotation alone
 
 static LLPointer<LLViewerTexture> sGridTex = NULL ;
 
@@ -124,6 +131,11 @@ LLManipTranslate::LLManipTranslate( LLToolComposite* composite )
     mSnapOffsetMeters(0.f),
     mSubdivisions(10.f),
     mInSnapRegime(false),
+    mSurfaceSnapping(false),
+    mSurfaceMoved(false),
+    mSurfaceWheelHeight(false),
+    mSurfaceSpin(0.f),
+    mSurfaceHeight(0.f),
     mArrowScales(1.f, 1.f, 1.f),
     mPlaneScales(1.f, 1.f, 1.f),
     mPlaneManipPositions(1.f, 1.f, 1.f, 1.f)
@@ -300,7 +312,8 @@ bool LLManipTranslate::handleMouseDown(S32 x, S32 y, MASK mask)
          mHighlightedPart == LL_Z_ARROW ||
          mHighlightedPart == LL_YZ_PLANE ||
          mHighlightedPart == LL_XZ_PLANE ||
-         mHighlightedPart == LL_XY_PLANE ) )
+         mHighlightedPart == LL_XY_PLANE ||
+         mHighlightedPart == LL_SURFACE_CENTER ) )
     {
         handled = handleMouseDownOnPart( x, y, mask );
     }
@@ -325,7 +338,8 @@ bool LLManipTranslate::handleMouseDownOnPart( S32 x, S32 y, MASK mask )
         (hit_part != LL_Z_ARROW) &&
         (hit_part != LL_YZ_PLANE) &&
         (hit_part != LL_XZ_PLANE) &&
-        (hit_part != LL_XY_PLANE) )
+        (hit_part != LL_XY_PLANE) &&
+        (hit_part != LL_SURFACE_CENTER) )
     {
         return true;
     }
@@ -368,6 +382,10 @@ bool LLManipTranslate::handleMouseDownOnPart( S32 x, S32 y, MASK mask )
     // Compute unit vectors for arrow hit and a plane through that vector
     bool axis_exists = getManipAxis(selected_object, mManipPart, axis);
     getManipNormal(selected_object, mManipPart, mManipNormal);
+    if (mManipPart == LL_SURFACE_CENTER)
+    {
+        mManipNormal = LLViewerCamera::getInstance()->getAtAxis();
+    }
 
     //LLVector3 select_center_agent = gAgent.getPosAgentFromGlobal(LLSelectMgr::getInstance()->getSelectionCenterGlobal());
     // TomY: The above should (?) be identical to the below
@@ -396,6 +414,13 @@ bool LLManipTranslate::handleMouseDownOnPart( S32 x, S32 y, MASK mask )
     getMousePointOnPlaneGlobal(mDragCursorStartGlobal, x, y, object_start_global, mManipNormal);
     mDragSelectionStartGlobal = object_start_global;
     mCopyMadeThisDrag = false;
+
+    mSurfaceMoved = false;
+    mSurfaceSnapping = mManipPart == LL_SURFACE_CENTER;
+    if (mSurfaceSnapping)
+    {
+        beginSurfaceSnap(selectNode);
+    }
 
     // Route future Mouse messages here preemptively.  (Release on mouse up.)
     setMouseCapture( true );
@@ -503,6 +528,13 @@ bool LLManipTranslate::handleHover(S32 x, S32 y, MASK mask)
         // somehow we lost the object!
         LL_WARNS() << "Translate manip lost the object, no object in selectNode" << LL_ENDL;
         gViewerWindow->setCursor(UI_CURSOR_TOOLTRANSLATE);
+        return true;
+    }
+
+    if (mSurfaceSnapping)
+    {
+        updateSurfaceDrag(x, y);
+        LL_DEBUGS("UserInput") << "hover handled by LLManipTranslate (surface snap)" << LL_ENDL;
         return true;
     }
 
@@ -788,6 +820,479 @@ bool LLManipTranslate::handleHover(S32 x, S32 y, MASK mask)
     return true;
 }
 
+// While snapping to a surface, the wheel rotates the selection or changes its distance from the
+// surface. Clicking the middle button switches between the two.
+bool LLManipTranslate::handleScrollWheel(S32 x, S32 y, S32 clicks)
+{
+    constexpr F32 SPIN_STEP = 15.f * DEG_TO_RAD;
+    constexpr F32 HEIGHT_STEP = 0.05f; // meters
+
+    if (!mSurfaceSnapping || !hasMouseCapture())
+    {
+        return false;
+    }
+
+    // clicks are negative when scrolling up
+    if (mSurfaceWheelHeight)
+    {
+        mSurfaceHeight -= clicks * HEIGHT_STEP;
+    }
+    else
+    {
+        mSurfaceSpin -= clicks * SPIN_STEP;
+    }
+
+    // Before the drag has really started, this takes effect with the first move
+    if (mMouseOutsideSlop)
+    {
+        updateSurfaceDrag(x, y);
+    }
+    return true;
+}
+
+// Handled clicks don't reach the key bindings, so this doesn't toggle voice
+bool LLManipTranslate::handleMiddleMouseDown(S32 x, S32 y, MASK mask)
+{
+    if (!mSurfaceSnapping || !hasMouseCapture())
+    {
+        return false;
+    }
+
+    mSurfaceWheelHeight = !mSurfaceWheelHeight;
+    return true;
+}
+
+bool LLManipTranslate::handleMiddleMouseUp(S32 x, S32 y, MASK mask)
+{
+    return mSurfaceSnapping && hasMouseCapture();
+}
+
+void LLManipTranslate::updateSurfaceDrag(S32 x, S32 y)
+{
+    const bool on_surface = dragOnSurface(x, y);
+    if (on_surface)
+    {
+        LLSelectMgr::getInstance()->updateSelectionCenter();
+        gAgentCamera.clearFocusObject();
+        dialog_refresh_all();
+    }
+    gViewerWindow->setCursor(on_surface ? UI_CURSOR_TOOLTRANSLATE : UI_CURSOR_NOLOCKED);
+}
+
+// Whether the center handle is available
+bool LLManipTranslate::canSnapToSurface()
+{
+    if (!gSavedSettings.getBOOL("SnapEnabled") || !gSavedSettings.getBOOL("SnapToSurfaceNormal"))
+    {
+        return false;
+    }
+
+    if (mObjectSelection->getSelectType() != SELECT_TYPE_WORLD)
+    {
+        return false;
+    }
+
+    LLSelectNode* node = mObjectSelection->getFirstMoveableNode(true);
+    LLViewerObject* object = node ? node->getObject() : nullptr;
+    if (!object)
+    {
+        return false;
+    }
+
+    // GLTF nodes and avatars have their own transform handling, and grass always sits on the ground
+    return node->mSelectedGLTFNode == -1
+        && !object->isAvatar()
+        && object->getPCode() != LL_PCODE_LEGACY_GRASS;
+}
+
+void LLManipTranslate::beginSurfaceSnap(LLSelectNode* node)
+{
+    mSurfaceStartRotation = node->mSavedRotation;
+    mSurfaceWheelHeight = false;
+
+    // Continue with the same wheel adjustments when an object is picked up again. If its rotation
+    // is what the drag starts from, that includes the previous spin already.
+    const LLUUID& object_id = node->getObject()->getID();
+    const bool same_object = object_id == mSurfaceLastObjectID;
+    if (!same_object)
+    {
+        mSurfaceHeight = 0.f;
+    }
+    if (!same_object
+        || gSavedSettings.getBOOL("SnapSurfacePreserveRotation")
+        || gSavedSettings.getS32("SnapSurfaceBottomSide") == SURFACE_BOTTOM_CURRENT)
+    {
+        mSurfaceSpin = 0.f;
+    }
+    mSurfaceLastObjectID = object_id;
+
+    const LLVector3 pivot = gAgent.getPosAgentFromGlobal(mDragSelectionStartGlobal);
+    mSurfaceStartBBox = LLBBox(pivot, mSurfaceStartRotation, LLVector3::zero, LLVector3::zero);
+
+    for (LLObjectSelection::iterator iter = mObjectSelection->begin(); iter != mObjectSelection->end(); ++iter)
+    {
+        LLViewerObject* object = (*iter)->getObject();
+        if (!object)
+        {
+            continue;
+        }
+
+        const LLBBox bbox = object->getBoundingBoxAgent();
+        const LLVector3& min = bbox.getMinLocal();
+        const LLVector3& max = bbox.getMaxLocal();
+        for (S32 i = 0; i < 8; ++i)
+        {
+            const LLVector3 corner((i & 1) ? max.mV[VX] : min.mV[VX],
+                                   (i & 2) ? max.mV[VY] : min.mV[VY],
+                                   (i & 4) ? max.mV[VZ] : min.mV[VZ]);
+            mSurfaceStartBBox.addPointAgent(bbox.localToAgent(corner));
+        }
+    }
+}
+
+// Find the visible, non-avatar geometry under the cursor, looking through the selection itself.
+bool LLManipTranslate::pickSurface(S32 x, S32 y, LLVector3& point, LLVector3& normal)
+{
+    constexpr F32 MAX_PICK_DISTANCE = 512.f;
+    constexpr S32 MAX_PICK_ATTEMPTS = 16;
+    static const U32 SURFACE_PARTITIONS[] =
+    {
+        LLViewerRegion::PARTITION_TERRAIN,
+        LLViewerRegion::PARTITION_VOLUME,
+        LLViewerRegion::PARTITION_BRIDGE
+    };
+
+    // Objects are taken out of the pick by clearing mbCanSelect, which is restored on exit
+    struct HiddenObjects
+    {
+        std::vector<LLPointer<LLViewerObject>> mObjects;
+
+        void hide(LLViewerObject* object)
+        {
+            if (object && object->mbCanSelect)
+            {
+                object->mbCanSelect = false;
+                mObjects.push_back(object);
+            }
+        }
+
+        ~HiddenObjects()
+        {
+            for (LLPointer<LLViewerObject>& object : mObjects)
+            {
+                object->mbCanSelect = true;
+            }
+        }
+    } hidden;
+
+    // Picking skips click-through objects while the build floater is hidden, and the viewer
+    // hides it during drags. Lift that for this pick if they should count as surfaces.
+    struct ClickThroughObjects
+    {
+        std::vector<LLPointer<LLViewerObject>> mObjects;
+
+        ClickThroughObjects()
+        {
+            if (!gSavedSettings.getBOOL("SnapSurfaceClickThrough"))
+            {
+                return;
+            }
+
+            for (S32 i = 0; i < gObjectList.getNumObjects(); ++i)
+            {
+                LLViewerObject* object = gObjectList.getObject(i);
+                if (object && object->getClickAction() == CLICK_ACTION_IGNORE)
+                {
+                    object->setClickAction(CLICK_ACTION_NONE);
+                    mObjects.push_back(object);
+                }
+            }
+        }
+
+        ~ClickThroughObjects()
+        {
+            for (LLPointer<LLViewerObject>& object : mObjects)
+            {
+                object->setClickAction(CLICK_ACTION_IGNORE);
+            }
+        }
+    } click_through;
+
+    for (LLObjectSelection::iterator iter = mObjectSelection->begin(); iter != mObjectSelection->end(); ++iter)
+    {
+        LLSelectNode* node = *iter;
+        LLViewerObject* object = node->getObject();
+        if (!object)
+        {
+            continue;
+        }
+
+        hidden.hide(object);
+        if (object->isRootEdit() && !node->mIndividualSelection)
+        {
+            // the rest of the linkset moves along
+            for (LLViewerObject* child : object->getChildren())
+            {
+                hidden.hide(child);
+            }
+        }
+    }
+
+    const LLViewerCamera* camera = LLViewerCamera::getInstance();
+    const LLVector3 direction = gViewerWindow->mouseDirectionGlobal(x, y);
+    const LLVector3 ray_start = camera->getOrigin() + direction * camera->getNear();
+    const LLVector3 ray_end = ray_start + direction * MAX_PICK_DISTANCE;
+
+    LLVector4a start;
+    LLVector4a end;
+    start.load3(ray_start.mV);
+    end.load3(ray_end.mV);
+
+    for (S32 attempt = 0; attempt < MAX_PICK_ATTEMPTS; ++attempt)
+    {
+        LLDrawable* hit = nullptr;
+        LLVector4a closest = end;
+        LLVector4a hit_normal;
+        hit_normal.clear();
+
+        for (LLViewerRegion* region : LLWorld::getInstance()->getRegionList())
+        {
+            for (U32 type : SURFACE_PARTITIONS)
+            {
+                LLSpatialPartition* partition = region->getSpatialPartition(type);
+                if (!partition || !gPipeline.hasRenderType(partition->mDrawableType))
+                {
+                    continue;
+                }
+
+                S32 face = -1;
+                LLVector4a position = closest;
+                LLVector4a candidate_normal;
+                candidate_normal.clear();
+                LLDrawable* drawable = partition->lineSegmentIntersect(start, closest,
+                                                                       LLDrawPoolAlpha::sShowDebugAlpha, // pick_transparent
+                                                                       false,   // pick_rigged
+                                                                       true,    // pick_unselectable
+                                                                       false,   // pick_reflection_probe
+                                                                       &face, &position, nullptr, &candidate_normal);
+                if (drawable)
+                {
+                    hit = drawable;
+                    closest = position;
+                    hit_normal = candidate_normal;
+                }
+            }
+        }
+
+        if (!hit)
+        {
+            return false;
+        }
+
+        LLViewerObject* object = hit->getVObj();
+        if (object && object->isAttachment())
+        {
+            hidden.hide(object);
+            continue;
+        }
+
+        point.set(closest.getF32ptr());
+        normal.set(hit_normal.getF32ptr());
+        return point.isFinite() && normal.isFinite() && normal.normVec() > F_APPROXIMATELY_ZERO;
+    }
+
+    return false;
+}
+
+// static
+// The local direction that points away from the surface, opposite of the side chosen as bottom
+LLVector3 LLManipTranslate::getSurfaceLocalUp(S32 bottom_side)
+{
+    switch (bottom_side)
+    {
+    case 1:  return -LLVector3::z_axis; // +Z
+    case 2:  return LLVector3::y_axis;  // -Y
+    case 3:  return -LLVector3::y_axis; // +Y
+    case 4:  return LLVector3::x_axis;  // -X
+    case 5:  return -LLVector3::x_axis; // +X
+    default: return LLVector3::z_axis;  // -Z
+    }
+}
+
+// static
+LLQuaternion LLManipTranslate::getSurfaceRotation(const LLQuaternion& start, const LLVector3& local_up, const LLVector3& normal, bool keep_upright, bool preserve_rotation)
+{
+    // Without "preserve", every object gets the same heading for a given normal
+    LLQuaternion rotation = preserve_rotation ? start : LLQuaternion::DEFAULT;
+
+    const LLVector3 up = keep_upright ? LLVector3::z_axis : normal;
+
+    // A side of the object, used as its front
+    const LLVector3 local_side = local_up.mV[VX] != 0.f ? LLVector3::y_axis : LLVector3::x_axis;
+
+    // When local up points almost exactly away from the target (ceilings), the shortest arc
+    // has an arbitrary axis, decided by rounding errors. Flip around the side first.
+    if ((local_up * rotation) * up < -0.999f)
+    {
+        rotation = rotation * LLQuaternion(F_PI, local_side * rotation);
+    }
+
+    // Tilt local up by the smallest possible rotation, so that the heading around it is retained
+    LLQuaternion tilt;
+    tilt.shortestArc(local_up * rotation, up);
+    rotation = rotation * tilt;
+
+    // Upright objects turn to face walls. On floors and ceilings the slope direction is
+    // mostly noise, so the heading is left alone there.
+    if (keep_upright && llabs(normal.mV[VZ]) < F_SQRT2 * 0.5f)
+    {
+        const LLVector3 side = local_side * rotation;
+        F32 turn = atan2f(normal.mV[VY], normal.mV[VX]) - atan2f(side.mV[VY], side.mV[VX]);
+        if (preserve_rotation)
+        {
+            // whichever side is closest to facing the wall already will do
+            turn -= F_PI_BY_TWO * (F32)ll_round(turn / F_PI_BY_TWO);
+        }
+        rotation = rotation * LLQuaternion(turn, LLVector3::z_axis);
+    }
+
+    rotation.normalize();
+    return rotation;
+}
+
+bool LLManipTranslate::dragOnSurface(S32 x, S32 y)
+{
+    LLVector3 point;
+    LLVector3 normal;
+    if (!pickSurface(x, y, point, normal))
+    {
+        return false;
+    }
+
+    const S32 bottom_side = gSavedSettings.getS32("SnapSurfaceBottomSide");
+    const bool keep_upright = gSavedSettings.getBOOL("SnapSurfaceKeepZUp");
+    LLQuaternion rotation = mSurfaceStartRotation;
+    if (bottom_side != SURFACE_BOTTOM_CURRENT)
+    {
+        rotation = getSurfaceRotation(mSurfaceStartRotation, getSurfaceLocalUp(bottom_side), normal, keep_upright,
+                                      gSavedSettings.getBOOL("SnapSurfacePreserveRotation"));
+    }
+    rotation = rotation * LLQuaternion(mSurfaceSpin, keep_upright ? LLVector3::z_axis : normal);
+    rotation.normalize();
+
+    const LLVector3 local_normal = normal * ~rotation;
+    LLVector3 nearest_corner;
+    S32 axis = VX;
+    for (S32 i = VX; i <= VZ; ++i)
+    {
+        nearest_corner.mV[i] = local_normal.mV[i] > 0.f ? mSurfaceStartBBox.getMinLocal().mV[i] : mSurfaceStartBBox.getMaxLocal().mV[i];
+        // Prefer Z when tied
+        if (llabs(local_normal.mV[i]) >= llabs(local_normal.mV[axis]))
+        {
+            axis = i;
+        }
+    }
+
+    LLVector3 contact;
+    if (bottom_side == SURFACE_BOTTOM_CURRENT)
+    {
+        // The object can be at any angle, so rest the corner of the bounding box that is nearest to the surface on it
+        contact = local_normal * (nearest_corner * local_normal);
+    }
+    else
+    {
+        // Rest the side of the bounding box that faces the surface on the picked point
+        contact.mV[axis] = nearest_corner.mV[axis];
+    }
+
+    const LLVector3d pivot_global = gAgent.getPosGlobalFromAgent(point + normal * mSurfaceHeight - contact * rotation);
+
+    if (gSavedSettings.getBOOL("LimitDragDistance"))
+    {
+        const F32 max_drag_distance = gSavedSettings.getF32("MaxDragDistance");
+        if ((pivot_global - mDragSelectionStartGlobal).magVecSquared() > max_drag_distance * max_drag_distance)
+        {
+            return false;
+        }
+    }
+
+    moveSelectionToSurface(rotation, pivot_global);
+    return true;
+}
+
+// Moves the selection as a rigid body. Always starts from the saved transforms, so errors don't accumulate over a drag.
+void LLManipTranslate::moveSelectionToSurface(const LLQuaternion& rotation, const LLVector3d& pivot_global)
+{
+    const LLQuaternion delta = ~mSurfaceStartRotation * rotation;
+
+    for (LLObjectSelection::iterator iter = mObjectSelection->begin(); iter != mObjectSelection->end(); ++iter)
+    {
+        LLSelectNode* node = *iter;
+        LLViewerObject* object = node->getObject();
+        if (!object || object->isAvatar() || node->mSelectedGLTFNode != -1)
+        {
+            continue;
+        }
+
+        const bool is_root = object->isRootEdit();
+        LLViewerObject* root = object->getRootEdit();
+        if (!is_root && (!node->mIndividualSelection || root->isSelected()))
+        {
+            // moved by its parent
+            continue;
+        }
+
+        if (!object->permMove() || object->isPermanentEnforced() || root->isPermanentEnforced())
+        {
+            continue;
+        }
+
+        const LLQuaternion new_rotation = node->mSavedRotation * delta;
+        const LLVector3 offset(node->mSavedPositionGlobal - mDragSelectionStartGlobal);
+        LLVector3d new_position_global = pivot_global + LLVector3d(offset * delta);
+
+        // Same limits as a regular move
+        const F64 min_height = LLWorld::getInstance()->getMinAllowedZ(object, object->getPositionGlobal());
+        const F64 max_height = LLWorld::getInstance()->getRegionMaxHeight();
+        new_position_global.mdV[VZ] = llmin(llmax(new_position_global.mdV[VZ], min_height), max_height);
+
+        if (is_root)
+        {
+            new_position_global = LLWorld::getInstance()->clipToVisibleRegions(object->getPositionGlobal(), new_position_global);
+
+            // When only the root prim is being edited, its children stay where they are
+            std::vector<LLVector3> child_positions;
+            std::vector<LLQuaternion> child_rotations;
+            if (node->mIndividualSelection)
+            {
+                object->saveUnselectedChildrenPosition(child_positions);
+                object->saveUnselectedChildrenRotation(child_rotations);
+            }
+
+            object->setRotation(new_rotation);
+            object->setPositionAgent(gAgent.getPosAgentFromGlobal(new_position_global));
+            rebuild(object);
+
+            if (node->mIndividualSelection)
+            {
+                object->resetChildrenRotationAndPosition(child_rotations, child_positions);
+            }
+        }
+        else
+        {
+            const LLQuaternion inv_root_rotation = ~root->getRotation();
+            const LLVector3 new_position = gAgent.getPosAgentFromGlobal(new_position_global) - root->getPositionAgent();
+            object->setRotation(new_rotation * inv_root_rotation);
+            object->setPositionParent(new_position * inv_root_rotation, false);
+            rebuild(object);
+        }
+
+        node->mLastRotation = object->getRotation();
+        node->mLastPositionLocal = object->getPosition();
+        mSurfaceMoved = true;
+    }
+}
+
 void LLManipTranslate::highlightManipulators(S32 x, S32 y)
 {
     mHighlightedPart = LL_NO_PART;
@@ -972,6 +1477,21 @@ void LLManipTranslate::highlightManipulators(S32 x, S32 y)
     LLVector2 mousePos((F32)x - half_width, (F32)y - half_height);
     LLVector2 mouse_delta;
 
+    // The center handle goes first, the hotspots of the arrows reach into it
+    if (canSnapToSurface())
+    {
+        const LLVector4 center = LLVector4(0.f, 0.f, 0.f, 1.f) * transform;
+        if (center.mV[VW] > 0.f)
+        {
+            const LLVector2 center_2d(center.mV[VX] / center.mV[VW] * half_width, center.mV[VY] / center.mV[VW] * half_height);
+            if ((mousePos - center_2d).magVec() < SURFACE_HANDLE_HOTSPOT)
+            {
+                mHighlightedPart = LL_SURFACE_CENTER;
+                return;
+            }
+        }
+    }
+
     // Keep order consistent with insertion via stable_sort
     std::stable_sort( projected_manipulators.begin(),
         projected_manipulators.end(),
@@ -1049,9 +1569,11 @@ bool LLManipTranslate::handleMouseUp(S32 x, S32 y, MASK mask)
         LLSelectMgr::getInstance()->enableSilhouette(true);
 
         // Might have missed last update due to UPDATE_DELAY timing.
-        LLSelectMgr::getInstance()->sendMultipleUpdate( UPD_POSITION );
+        LLSelectMgr::getInstance()->sendMultipleUpdate( mSurfaceMoved ? (UPD_POSITION | UPD_ROTATION) : UPD_POSITION );
 
         mInSnapRegime = false;
+        mSurfaceSnapping = false;
+        mSurfaceMoved = false;
         LLSelectMgr::getInstance()->saveSelectedObjectTransform(SELECT_ACTION_TYPE_PICK);
         //gAgent.setObjectTracking(gSavedSettings.getBOOL("TrackFocusObject"));
     }
@@ -1098,7 +1620,7 @@ void LLManipTranslate::renderSnapGuides()
     LLGLDisable gls_cull(GL_CULL_FACE);
     LLVector3 translate_axis;
 
-    if (mManipPart == LL_NO_PART)
+    if (mManipPart == LL_NO_PART || mSurfaceSnapping)
     {
         return;
     }
@@ -2180,11 +2702,52 @@ void LLManipTranslate::renderTranslationHandles()
                             mConeSize,
                             false);
             }
+
+            renderSurfaceHandle();
         }
     }
     gGL.popMatrix();
 }
 
+
+// Draws the center handle at the origin of the current matrix
+void LLManipTranslate::renderSurfaceHandle()
+{
+    if ((mManipPart != LL_NO_PART && mManipPart != LL_SURFACE_CENTER) || !canSnapToSurface())
+    {
+        return;
+    }
+
+    const bool active = mManipPart == LL_SURFACE_CENTER || mHighlightedPart == LL_SURFACE_CENTER;
+    const F32 radius = mArrowLengthMeters * SURFACE_HANDLE_SCALE * (active ? SELECTED_ARROW_SCALE : 1.f);
+
+    gGL.getTexUnit(0)->unbind(LLTexUnit::TT_TEXTURE);
+    LLGLEnable gls_blend(GL_BLEND);
+    LLGLEnable gls_cull(GL_CULL_FACE);
+
+    for (S32 pass = 1; pass <= 2; pass++)
+    {
+        // dimmer where it is inside or behind something, like the arrows
+        LLGLDepthTest gls_depth(GL_TRUE, GL_FALSE, pass == 1 ? GL_LEQUAL : GL_GREATER);
+        LLColor4 color(1.f, 1.f, 1.f, 0.8f);
+        if (active)
+        {
+            // yellow, or cyan while the wheel changes the height
+            color = (mSurfaceSnapping && mSurfaceWheelHeight) ? LLColor4(0.f, 1.f, 1.f, 1.f) : LLColor4(1.f, 1.f, 0.f, 1.f);
+        }
+        if (pass == 2)
+        {
+            color.mV[VALPHA] *= 0.6f;
+        }
+
+        gGL.pushMatrix();
+        gGL.scalef(radius, radius, radius);
+        gGL.color4fv(color.mV);
+        gGL.diffuseColor4fv(color.mV);
+        gSphere.render();
+        gGL.popMatrix();
+    }
+}
 
 void LLManipTranslate::renderArrow(S32 which_arrow, S32 selected_arrow, F32 box_size, F32 arrow_size, F32 handle_size, bool reverse_direction)
 {

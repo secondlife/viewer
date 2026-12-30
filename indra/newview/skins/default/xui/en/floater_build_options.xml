@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8" standalone="yes"?>
 <floater
  legacy_header_height="18"
- height="170"
+ height="272"
  layout="topleft"
  name="build options floater"
  help_topic="build_options_floater"
@@ -46,6 +46,102 @@
      name="GridSubUnit"
      top_pad="0"
      width="200" />
+    <check_box
+     control_name="SnapToSurfaceNormal"
+     enabled_control="SnapEnabled"
+     height="16"
+     label="Snap to surface normal"
+     layout="topleft"
+     left="10"
+     name="SnapToSurfaceNormal"
+     tool_tip="Drag the dot in the middle of the move arrows to place the object on the surface under the cursor, with its bottom side against it. Requires Snap to be enabled.&#10;While dragging:&#10;Wheel: rotate the object, or change its height above the surface&#10;Middle click: switch the wheel between rotation (yellow dot) and height (cyan dot)"
+     top_pad="3"
+     width="240" />
+    <check_box
+     control_name="SnapSurfaceKeepZUp"
+     enabled_control="SnapToSurfaceNormal"
+     height="16"
+     label="Stay upright"
+     layout="topleft"
+     left="26"
+     name="SnapSurfaceKeepZUp"
+     tool_tip="Keep the object upright instead of tilting it with the surface. Against walls it only turns to face them."
+     top_pad="3"
+     width="224" />
+    <check_box
+     control_name="SnapSurfacePreserveRotation"
+     enabled_control="SnapToSurfaceNormal"
+     height="16"
+     label="Keep current heading"
+     layout="topleft"
+     left="26"
+     name="SnapSurfacePreserveRotation"
+     tool_tip="Keep the object turned the way it was before the drag, as far as possible. When off, objects all face the same way on the same surface."
+     top_pad="3"
+     width="224" />
+    <check_box
+     control_name="SnapSurfaceClickThrough"
+     enabled_control="SnapToSurfaceNormal"
+     height="16"
+     label="Snap to click-through objects"
+     layout="topleft"
+     left="26"
+     name="SnapSurfaceClickThrough"
+     tool_tip="Also snap to objects whose click action is set to Ignore. When off, they are passed through."
+     top_pad="3"
+     width="224" />
+    <text
+     type="string"
+     length="1"
+     follows="left|top"
+     height="16"
+     layout="topleft"
+     left="28"
+     name="SnapSurfaceBottomSide_label"
+     top_pad="6"
+     width="80">
+        Bottom side:
+    </text>
+    <combo_box
+     control_name="SnapSurfaceBottomSide"
+     enabled_control="SnapToSurfaceNormal"
+     follows="left|top"
+     height="20"
+     layout="topleft"
+     left_pad="4"
+     name="SnapSurfaceBottomSide"
+     tool_tip="Side of the object that is placed on the surface. With Current rotation the object is placed without turning it."
+     top_delta="-3"
+     width="110">
+        <combo_box.item
+         label="-Z (default)"
+         name="0"
+         value="0" />
+        <combo_box.item
+         label="+Z"
+         name="1"
+         value="1" />
+        <combo_box.item
+         label="-Y"
+         name="2"
+         value="2" />
+        <combo_box.item
+         label="+Y"
+         name="3"
+         value="3" />
+        <combo_box.item
+         label="-X"
+         name="4"
+         value="4" />
+        <combo_box.item
+         label="+X"
+         name="5"
+         value="5" />
+        <combo_box.item
+         label="Current rotation"
+         name="6"
+         value="6" />
+    </combo_box>
     <!-- <check_box
      control_name="GridCrossSections"
      height="16"

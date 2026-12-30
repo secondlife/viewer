@@ -11860,6 +11860,61 @@
       <key>Value</key>
       <integer>10</integer>
     </map>
+    <key>SnapSurfaceBottomSide</key>
+    <map>
+      <key>Comment</key>
+      <string>Side of the object that is placed on the surface when snapping to surfaces (0 = -Z, 1 = +Z, 2 = -Y, 3 = +Y, 4 = -X, 5 = +X, 6 = none, keep the current rotation)</string>
+      <key>Persist</key>
+      <integer>1</integer>
+      <key>Type</key>
+      <string>S32</string>
+      <key>Value</key>
+      <integer>0</integer>
+    </map>
+    <key>SnapSurfaceClickThrough</key>
+    <map>
+      <key>Comment</key>
+      <string>When snapping to surfaces, also snap to objects whose click action is set to ignore</string>
+      <key>Persist</key>
+      <integer>1</integer>
+      <key>Type</key>
+      <string>Boolean</string>
+      <key>Value</key>
+      <integer>1</integer>
+    </map>
+    <key>SnapSurfaceKeepZUp</key>
+    <map>
+      <key>Comment</key>
+      <string>When snapping to surfaces, keep the object upright and only turn it to face walls</string>
+      <key>Persist</key>
+      <integer>1</integer>
+      <key>Type</key>
+      <string>Boolean</string>
+      <key>Value</key>
+      <integer>0</integer>
+    </map>
+    <key>SnapSurfacePreserveRotation</key>
+    <map>
+      <key>Comment</key>
+      <string>When snapping to surfaces, keep as much of the existing rotation of the object as possible</string>
+      <key>Persist</key>
+      <integer>1</integer>
+      <key>Type</key>
+      <string>Boolean</string>
+      <key>Value</key>
+      <integer>1</integer>
+    </map>
+    <key>SnapToSurfaceNormal</key>
+    <map>
+      <key>Comment</key>
+      <string>Show a dot in the middle of the move arrows, which places the object on the surface under the cursor and aligns it to the surface normal when dragged (requires SnapEnabled)</string>
+      <key>Persist</key>
+      <integer>1</integer>
+      <key>Type</key>
+      <string>Boolean</string>
+      <key>Value</key>
+      <integer>0</integer>
+    </map>
     <key>SnapToMouseCursor</key>
     <map>
       <key>Comment</key>
