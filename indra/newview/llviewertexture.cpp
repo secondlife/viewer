@@ -2008,6 +2008,16 @@ bool LLViewerFetchedTexture::processFetchResults(S32& desired_discard, S32 curre
                             << " scheduled in " << cooldown << "s"
                             << LL_ENDL;
                     }
+                    mLastHttpGetStatus = LLCore::HttpStatus();
+                    if (mHasFetcher)
+                    {
+                        LLAppViewer::getTextureFetch()->deleteRequest(getID(), true);
+                        mHasFetcher = false;
+                        mIsFetching = false;
+                        mLastPacketTimer.reset();
+                        mFetchState = 0;
+                        mFetchPriority = 0;
+                    }
                 }
                 else
                 {
