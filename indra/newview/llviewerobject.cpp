@@ -299,7 +299,7 @@ LLViewerObject::LLViewerObject(const LLUUID &id, const LLPCode pcode, LLViewerRe
     mNumFaces(0),
     mAngularVelocityRot(),
     mPreviousRotation(),
-    mServerSpeedSq(0.f),
+    mServerSpeedSq(F32_MAX), // unknown: not at rest until the simulator sends a velocity
     mServerRotUnchanged(false),
     mAttachmentState(0),
     mMedia(NULL),
@@ -2347,6 +2347,11 @@ U32 LLViewerObject::processUpdateMessage(LLMessageSystem *mesgsys,
         }
     }
 
+    if (update_type != OUT_FULL_COMPRESSED && update_type != OUT_FULL_CACHED) // these carry no velocity
+    {
+        mServerSpeedSq = getVelocity().magVecSquared();
+    }
+
     // about 0.06 degrees: above the wire precision, below any real turn between updates
     mServerRotUnchanged = !new_rot.isNotEqualEps(mPreviousRotation, 0.0005f);
 
@@ -2355,7 +2360,7 @@ U32 LLViewerObject::processUpdateMessage(LLMessageSystem *mesgsys,
     {
         // At rest, drop what was extrapolated so the object shows the server rotation
         const bool confirmed_rest = mServerRotUnchanged
-            && isNearlyAtRest(getVelocity().magVecSquared(), new_angv.magVecSquared());
+            && isNearlyAtRest(mServerSpeedSq, new_angv.magVecSquared());
 
         if (new_rot != mPreviousRotation || (new_angv != old_angv && flagUsePhysics()) || confirmed_rest)
         {
@@ -2450,10 +2455,6 @@ U32 LLViewerObject::processUpdateMessage(LLMessageSystem *mesgsys,
 //  U32 ping_delay = mesgsys->mCircuitInfo.getPingDelay();
     mLastInterpUpdateSecs = LLFrameTimer::getElapsedSeconds();
     mLastMessageUpdateSecs = mLastInterpUpdateSecs;
-    if (update_type != OUT_FULL_COMPRESSED && update_type != OUT_FULL_CACHED) // these carry no velocity
-    {
-        mServerSpeedSq = getVelocity().magVecSquared();
-    }
     if (mDrawable.notNull())
     {
         // Don't clear invisibility flag on update if still orphaned!
