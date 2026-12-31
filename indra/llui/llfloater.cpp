@@ -1562,14 +1562,6 @@ void LLFloater::moveResizeHandlesToFront()
             sendChildToFront(mResizeHandle[i]);
         }
     }
-
-    for (LLButton* button : mButtons)
-    {
-        if (button)
-        {
-            sendChildToFront(button);
-        }
-    }
 }
 
 /*virtual*/
