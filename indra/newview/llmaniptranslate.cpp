@@ -880,6 +880,7 @@ static bool can_node_snap_to_surface(LLSelectNode* node)
     return object
         && node->mSelectedGLTFNode == -1
         && !object->isAvatar()
+        && !object->isReflectionProbe()
         && object->getPCode() != LL_PCODE_LEGACY_GRASS
         && object->getPCode() != LL_PCODE_LEGACY_TREE;
 }
