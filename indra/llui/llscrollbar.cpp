@@ -211,7 +211,7 @@ void LLScrollbar::updateThumbRect()
     S32 window_length = (mOrientation == LLScrollbar::HORIZONTAL) ? getRect().getWidth() : getRect().getHeight();
     S32 thumb_bg_length = llmax(0, window_length - 2 * mThickness);
     S32 visible_lines = llmin( mDocSize, mPageSize );
-    S32 thumb_length = mDocSize ? llmin(llmax( visible_lines * thumb_bg_length / mDocSize, THUMB_MIN_LENGTH), thumb_bg_length) : thumb_bg_length;
+    S32 thumb_length = mDocSize ? llmin(llmax( (visible_lines * thumb_bg_length + mDocSize - 1) / mDocSize, THUMB_MIN_LENGTH), thumb_bg_length) : thumb_bg_length;
 
     S32 variable_lines = mDocSize - visible_lines;
 
