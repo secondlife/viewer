@@ -481,7 +481,7 @@ jobs:
           tar -xJf "${{ needs.build.outputs.viewer_channel }}.sym.tar.xz" -C _artifacts
       - name: Post Windows symbols
         if: env.BUGSPLAT_DATABASE && env.SYMBOL_UPLOAD_CLIENT_ID
-        uses: BugSplat-Git/symbol-upload@63a9d67e0d581f4b314d61327ce0e74b77f74823
+        uses: BugSplat-Git/symbol-upload@ce18fcb12a34f9fb053d96ceb2302cb483668d69
         with:
           clientId: "${{ env.SYMBOL_UPLOAD_CLIENT_ID }}"
           clientSecret: "${{ env.SYMBOL_UPLOAD_CLIENT_SECRET }}"
@@ -525,7 +525,7 @@ jobs:
           done
       - name: Post Mac symbols
         if: env.BUGSPLAT_DATABASE && env.SYMBOL_UPLOAD_CLIENT_ID
-        uses: BugSplat-Git/symbol-upload@63a9d67e0d581f4b314d61327ce0e74b77f74823
+        uses: BugSplat-Git/symbol-upload@ce18fcb12a34f9fb053d96ceb2302cb483668d69
         with:
           clientId: "${{ env.SYMBOL_UPLOAD_CLIENT_ID }}"
           clientSecret: "${{ env.SYMBOL_UPLOAD_CLIENT_SECRET }}"
