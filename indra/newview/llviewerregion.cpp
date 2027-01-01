@@ -1151,6 +1151,12 @@ void LLViewerRegion::killCacheEntry(LLVOCacheEntry* entry, bool for_rendering)
         {
             parent->removeChild(entry);
         }
+        else
+        {
+            // The parent left the cache first. Forget it, or decodeBoundingInfo() takes this entry
+            // for one that is already waiting for its parent, when the object is sent again
+            entry->setParentID(0);
+        }
     }
     else if(entry->getNumOfChildren() > 0)//remove children from cache if has any
     {
