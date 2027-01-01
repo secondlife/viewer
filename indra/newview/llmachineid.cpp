@@ -32,6 +32,7 @@
 #include <iostream>
 #include <comdef.h>
 #include <Wbemidl.h>
+#include "llmd5.h"
 #elif LL_DARWIN
 #include <CoreFoundation/CoreFoundation.h>
 #include "llwindowmacosx_iokit.h"
@@ -392,6 +393,31 @@ bool getSerialNumber(unsigned char *unique_id, size_t len)
 }
 #endif
 
+#if LL_WINDOWS
+// Makes an ID from the GUID that Windows creates for each installation.
+// Unlike WMI, any program can read it, even in an AppContainer.
+static bool getMachineGuidID(unsigned char *unique_id, size_t len)
+{
+    wchar_t guid[64];
+    DWORD size = sizeof(guid);
+    LSTATUS status = RegGetValueW(HKEY_LOCAL_MACHINE, L"SOFTWARE\\Microsoft\\Cryptography", L"MachineGuid",
+                                  RRF_RT_REG_SZ, NULL, guid, &size);
+    if (status != ERROR_SUCCESS)
+    {
+        LL_WARNS("AppInit") << "Failed to read the machine GUID. Error code = " << status << LL_ENDL;
+        return false;
+    }
+
+    LLMD5 md5;
+    md5.update((const unsigned char*)guid, size);
+    md5.finalize();
+    unsigned char digest[MD5RAW_BYTES];
+    md5.raw_digest(digest);
+    memcpy(unique_id, digest, llmin(len, sizeof(digest)));
+    return true;
+}
+#endif
+
 // get an unique machine id.
 // NOT THREAD SAFE - do before setting up threads.
 // MAC Address doesn't work for Windows 7 since the first returned hardware MAC address changes with each reboot,  Go figure??
@@ -433,6 +459,12 @@ S32 LLMachineID::init()
             has_static_legacy_id = false;
             has_static_unique_id = true;
             LL_DEBUGS("AppInit") << "Using legacy serial" << LL_ENDL;
+        }
+        // WMI isn't available to a program in an AppContainer, so use the Machine Guid instead
+        else if (getMachineGuidID(static_unique_id, len))
+        {
+            has_static_unique_id = true;
+            LL_DEBUGS("AppInit") << "Using machine GUID as unique id" << LL_ENDL;
         }
         else
         {
@@ -499,6 +531,7 @@ S32 LLMachineID::getUniqueID(unsigned char *unique_id, size_t len)
         memcpy ( unique_id, &static_unique_id, len);
         return 1;
     }
+    memset(unique_id, 0, len); // Some callers use the ID even if this function fails, so don't return random bytes
     return 0;
 }
 
