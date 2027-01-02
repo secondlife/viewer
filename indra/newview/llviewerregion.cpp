@@ -28,6 +28,8 @@
 
 #include "llviewerregion.h"
 
+#include <atomic>
+
 // linden libraries
 #include "indra_constants.h"
 #include "llaisapi.h"
@@ -3472,6 +3474,7 @@ void LLViewerRegion::setCapability(const std::string& name, const std::string& u
         mImpl->mCapabilities[name] = url;
         if(name == "ViewerAsset")
         {
+            const std::string prev_url = mViewerAssetUrl;
             /*==============================================================*/
             // The following inserted lines are a hack for testing MAINT-7081,
             // which is why the indentation and formatting are left ugly.
@@ -3484,8 +3487,29 @@ void LLViewerRegion::setCapability(const std::string& name, const std::string& u
             else
             /*==============================================================*/
             mViewerAssetUrl = url;
+            if (mViewerAssetUrl != prev_url)
+            {
+                bumpViewerAssetEpoch();
+            }
         }
     }
+}
+
+namespace
+{
+std::atomic<U32> sViewerAssetEpoch{ 1 };
+}
+
+// static
+U32 LLViewerRegion::getViewerAssetEpoch()
+{
+    return sViewerAssetEpoch.load(std::memory_order_relaxed);
+}
+
+// static
+void LLViewerRegion::bumpViewerAssetEpoch()
+{
+    sViewerAssetEpoch.fetch_add(1, std::memory_order_relaxed);
 }
 
 void LLViewerRegion::setCapabilityDebug(const std::string& name, const std::string& url)

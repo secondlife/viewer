@@ -1042,6 +1042,7 @@ bool LLTextureFetchWorker::doWork(S32 param)
         return true;
     }
     static const LLCore::HttpStatus http_not_found(HTTP_NOT_FOUND);                     // 404
+    static const LLCore::HttpStatus http_forbidden(HTTP_FORBIDDEN);                     // 403
     static const LLCore::HttpStatus http_service_unavail(HTTP_SERVICE_UNAVAILABLE);     // 503
     static const LLCore::HttpStatus http_not_sat(HTTP_REQUESTED_RANGE_NOT_SATISFIABLE); // 416;
 
@@ -1568,6 +1569,26 @@ bool LLTextureFetchWorker::doWork(S32 param)
                             mUrl.clear();
                             ++mRetryAttempt;
                             mLastRegionId.setNull();
+                            setState(INIT);
+                            return false;
+                        }
+                    }
+                }
+                else if (http_forbidden == mGetStatus)
+                {
+                    LL_INFOS_ONCE(LOG_TXT) << "Texture server forbidden (403): " << mUrl << LL_ENDL;
+                    if (mFTType == FTT_DEFAULT && mCanUseHTTP && !mUrl.empty() && cur_size <= 0)
+                    {
+                        LLViewerRegion* region = getRegion();
+                        if (mRetryAttempt == 0 || !region || mLastRegionId != region->getRegionID())
+                        {
+                            LL_INFOS(LOG_TXT) << "Texture capability expired or forbidden (403), retrying: " << mUrl << " mRetryAttempt " << mRetryAttempt << LL_ENDL;
+                            // Release HTTP semaphore so we do not hold a global slot while waiting in INIT
+                            releaseHttpSemaphore();
+
+                            mUrl.clear();
+                            mLastRegionId.setNull();
+                            ++mRetryAttempt;
                             setState(INIT);
                             return false;
                         }

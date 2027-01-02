@@ -400,6 +400,8 @@ public:
     /// implements LLCapabilityProvider
     virtual std::string getDescription() const;
     std::string getViewerAssetUrl() const { return mViewerAssetUrl; }
+    static U32 getViewerAssetEpoch();
+    static void bumpViewerAssetEpoch();
 
     U32 getNumOfVisibleGroups() const;
     U32 getNumOfActiveCachedObjects() const;
