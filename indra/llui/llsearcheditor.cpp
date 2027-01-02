@@ -100,6 +100,7 @@ LLSearchEditor::LLSearchEditor(const LLSearchEditor::Params& p)
         clr_btn_params.click_callback.function(boost::bind(&LLSearchEditor::onClearButtonClick, this, _2));
 
         mClearButton = LLUICtrlFactory::create<LLButton>(clr_btn_params);
+        mClearButton->widenHitArea(3, 4, 6, 6); // Up to the edges of the field
         mSearchEditor->addChild(mClearButton);
     }
 }

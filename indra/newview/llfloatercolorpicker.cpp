@@ -712,6 +712,12 @@ bool LLFloaterColorPicker::isValidHexColor(std::string& hex_color, F32& hr, F32&
         hex_color = hex_color.substr(1);
     }
 
+    // The short form has one digit for each color: F80 is FF8800
+    if (hex_color.length() == 3)
+    {
+        hex_color = { hex_color[0], hex_color[0], hex_color[1], hex_color[1], hex_color[2], hex_color[2] };
+    }
+
     // Make sure it's a real string and valid hex - we can't use the
     // hex to dec code because that coerces invalid hex into decimal 0
     if (hex_color.length() ==0 || hex_color.find_first_not_of("0123456789abcdefABCDEF") != std::string::npos)

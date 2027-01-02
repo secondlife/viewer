@@ -304,6 +304,7 @@ public:
     virtual bool    handleMouseUp(S32 x, S32 y, MASK mask);
     virtual bool    handleRightMouseDown(S32 x, S32 y, MASK mask);
     virtual bool    handleDoubleClick(S32 x, S32 y, MASK mask);
+    virtual bool    handleToolTip(S32 x, S32 y, MASK mask);
     virtual bool    handleMiddleMouseDown(S32 x, S32 y, MASK mask);
 
     virtual bool    handleScrollWheel(S32 x, S32 y, S32 mask);

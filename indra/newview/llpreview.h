@@ -103,6 +103,7 @@ public:
     // llview
     /*virtual*/ void draw();
     virtual void refreshFromItem();
+    void showUnsavedInTitle(bool unsaved); // " *" after the title while there are unsaved changes
 
     // We can't modify Item or description in preview if either in-world Object
     // or Item  itself is unmodifiable
@@ -149,6 +150,8 @@ protected:
     // I am unsure if this is always the same as mObjectUUID, or why it exists
     // at the LLPreview level.  JC 2009-06-24
     LLUUID mNotecardObjectID;
+
+    bool mUnsavedInTitle{ false };
 };
 
 

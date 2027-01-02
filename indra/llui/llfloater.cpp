@@ -462,7 +462,7 @@ void LLFloater::layoutResizeCtrls()
     LLRect rect;
 
     // Resize bars (sides)
-    const S32 RESIZE_BAR_THICKNESS = 3;
+    const S32 RESIZE_BAR_THICKNESS = 5;
     rect = LLRect( 0, getRect().getHeight(), RESIZE_BAR_THICKNESS, 0);
     mResizeBar[LLResizeBar::LEFT]->setRect(rect);
 
@@ -1720,6 +1720,24 @@ bool LLFloater::handleMouseDown(S32 x, S32 y, MASK mask)
 }
 
 // virtual
+bool LLFloater::handleToolTip(S32 x, S32 y, MASK mask)
+{
+    if (!mMinimized || !mDragHandle)
+    {
+        return LLPanel::handleToolTip(x, y, mask);
+    }
+    for (LLButton* button : mButtons)
+    {
+        if (button && button->getVisible() && button->parentPointInView(x, y))
+        {
+            return button->handleToolTip(x - button->getRect().mLeft, y - button->getRect().mBottom, mask);
+        }
+    }
+    mDragHandle->handleToolTip(x - mDragHandle->getRect().mLeft, y - mDragHandle->getRect().mBottom, mask);
+    return true;
+}
+
+// virtual
 bool LLFloater::handleRightMouseDown(S32 x, S32 y, MASK mask)
 {
     bool was_minimized = mMinimized;
@@ -2366,6 +2384,7 @@ void LLFloater::buildButtons(const Params& floater_params)
         p.chrome(true);
 
         LLButton* buttonp = LLUICtrlFactory::create<LLButton>(p);
+        buttonp->widenHitArea(1, 2, 0, 4); // Easier to hit; the top edge of the window stays free for resizing
         addChild(buttonp);
         mButtons[i] = buttonp;
     }

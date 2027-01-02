@@ -786,6 +786,7 @@ void LLScriptEdCore::draw()
 {
     bool script_changed = hasChanged();
     mSaveBtn->setEnabled(script_changed && !mScriptRemoved);
+    mContainer->showUnsavedInTitle(script_changed && !mScriptRemoved);
 
     if( mEditor->hasFocus() )
     {

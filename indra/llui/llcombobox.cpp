@@ -747,6 +747,8 @@ void LLComboBox::showList()
         mList->translate(0, -y);
     }
 
+    mList->scrollToShowSelected(); // A long list opens at the current choice
+
     // NB: this call will trigger the focuslost callback which will hide the list, so do it first
     // before finally showing the list
 
