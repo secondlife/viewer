@@ -1493,8 +1493,10 @@ U32 LLViewerObject::processUpdateMessage(LLMessageSystem *mesgsys,
                     else
                     {   // Extract number of prims
                         U8 generic_data[GENERIC_DATA_BUFFER_SIZE];
+                        // Size 0 with a max size: data longer than the buffer is truncated.
+                        // A fixed size that differs from the block's size is an LL_ERRS.
                         mesgsys->getBinaryDataFast(_PREHASH_ObjectData, _PREHASH_Data,
-                            &generic_data[0], llmin(data_size, GENERIC_DATA_BUFFER_SIZE), block_num);
+                            &generic_data[0], 0, block_num, GENERIC_DATA_BUFFER_SIZE);
                         // This is sample code to extract the number of prims
                         //    Future viewers should use it for their own purposes
                         if (!isAvatar())
