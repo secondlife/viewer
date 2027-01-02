@@ -111,12 +111,12 @@ namespace std
 
     string to_string(SDL_GamepadButton button)
     {
-        return SDL_GetGamepadStringForButton(button);
+        return ll_safe_string(SDL_GetGamepadStringForButton(button));
     }
 
     string to_string(SDL_GamepadAxis axis)
     {
-        return SDL_GetGamepadStringForAxis(axis);
+        return ll_safe_string(SDL_GetGamepadStringForAxis(axis));
     }
 
     string to_string(SDL_GamepadButtonLabel label)
