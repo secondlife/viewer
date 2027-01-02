@@ -94,6 +94,10 @@ namespace Details
     void LLEventPollImpl::handleMessage(const std::string &msg_name, const LLSD &body)
     {
         LL_PROFILE_ZONE_SCOPED_CATEGORY_APP;
+        if (LLApp::isExiting())
+        {
+            return;
+        }
         LLSD message;
         message["sender"] = mSenderIp;
         message["body"] = body;
