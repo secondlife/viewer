@@ -159,6 +159,10 @@ void LLPersistentNotificationStorage::loadNotifications()
             ++notification_it)
     {
         LLSD notification_params = *notification_it;
+        if (notification_params["name"].asString() == "GroupNotice" && notification_params["payload"].has("inventory_offer"))
+        {
+            notification_params["payload"]["inventory_offer"]["sender"] = "";
+        }
         LLNotificationPtr notification = std::make_shared<LLNotification>(notification_params);
 
         LLNotificationResponderPtr responder(createResponder(notification_params["name"], notification_params["responder"]));
