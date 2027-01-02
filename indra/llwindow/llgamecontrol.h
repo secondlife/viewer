@@ -724,6 +724,12 @@ public:
     static F32 getSpeedFactor(const std::string& mode);
     static void setSpeedFactor(const std::string& mode, F32 speed_factor);
 
+    // FlyCam-only extra multiplier for Pan/Tilt/Roll (not movement), applied on
+    // top of the speed factor above (see LLFlycam::mTurnSpeedFactor).
+    // Range [0.5, 4.0]; defaults to 1.0 when absent.
+    static F32 getFlycamTurnSpeedFactor();
+    static void setFlycamTurnSpeedFactor(F32 turn_speed_factor);
+
     // FlyCam-only flag: whether a centered crosshair is drawn over the 3D view
     // while flycam is engaged (see LLViewerWindow::draw() /
     // LLAgentCamera::isUsingFlycam()). Defaults to false when absent.

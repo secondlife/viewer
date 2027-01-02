@@ -62,7 +62,7 @@ void LLFlycam::setPitchRate(F32 pitch_rate)
 {
     // Note: this math expects pitch_rate to be in range [-1.0, 1.0]
     constexpr F32 PITCH_RATE_FACTOR = 0.75f;
-    mPitchRate = pitch_rate * mSpeedFactor * PITCH_RATE_FACTOR;
+    mPitchRate = pitch_rate * mSpeedFactor * mTurnSpeedFactor * PITCH_RATE_FACTOR;
 }
 
 
@@ -70,7 +70,7 @@ void LLFlycam::setYawRate(F32 yaw_rate)
 {
     // Note: this math expects yaw_rate to be in range [-1.0, 1.0]
     constexpr F32 YAW_RATE_FACTOR = 0.90f;
-    mYawRate = yaw_rate * mSpeedFactor * YAW_RATE_FACTOR;
+    mYawRate = yaw_rate * mSpeedFactor * mTurnSpeedFactor * YAW_RATE_FACTOR;
 }
 
 
@@ -78,13 +78,19 @@ void LLFlycam::setRollRate(F32 roll_rate)
 {
     // Note: this math expects roll_rate to be in range [-1.0, 1.0]
     constexpr F32 ROLL_RATE_FACTOR = 0.90f;
-    mRollRate = mAllowRoll ? roll_rate * mSpeedFactor * ROLL_RATE_FACTOR : 0.0f;
+    mRollRate = mAllowRoll ? roll_rate * mSpeedFactor * mTurnSpeedFactor * ROLL_RATE_FACTOR : 0.0f;
 }
 
 
 void LLFlycam::setSpeedFactor(F32 speed_factor)
 {
     mSpeedFactor = std::clamp(speed_factor, MIN_FLYCAM_SPEED_FACTOR, MAX_FLYCAM_SPEED_FACTOR);
+}
+
+
+void LLFlycam::setTurnSpeedFactor(F32 turn_speed_factor)
+{
+    mTurnSpeedFactor = std::clamp(turn_speed_factor, MIN_FLYCAM_TURN_SPEED_FACTOR, MAX_FLYCAM_TURN_SPEED_FACTOR);
 }
 
 
@@ -163,16 +169,10 @@ void LLFlycam::integrate(F32 delta_time)
     F32 angle;
     bool needs_renormalization = false;
 
-    // Before we adjust the rotation let's prepare precautions against Eulerian spinlock
-    LLVector3 forward = LLVector3::x_axis * mRotation;
-    F32 forward_up = forward.mV[VZ];
-    if (fabsf(forward_up) > 1.0f)
-    {
-        forward_up = forward_up / fabsf(forward_up);
-    }
-    F32 sin_pitch = sqrtf(1.0f - std::min(forward_up*forward_up, 1.0f));
-
     // Yaw
+    // Reduce yaw near the poles.
+    const F32 pre_yaw_forward_up = (LLVector3::x_axis * mRotation).mV[VZ];
+    const F32 sin_pitch = sqrtf(1.0f - std::min(pre_yaw_forward_up * pre_yaw_forward_up, 1.0f));
     angle = delta_time * mYawRate * (mView / DEFAULT_FIELD_OF_VIEW);
     angle *= std::max(sin_pitch, 0.1f);
     if (fabsf(angle) > 0.0f)
@@ -215,11 +215,38 @@ void LLFlycam::integrate(F32 delta_time)
     // Note: we modulate pitch and yaw rates by view ratio
     // to make pitch and yaw work better when zoomed in close
     angle = delta_time * mPitchRate * (mView / DEFAULT_FIELD_OF_VIEW);
-    // and avoid overshooting the vertical by using small angle approximation trick
-    F32 small_angle_approx_to_vertical = 1.0f - fabsf(forward_up);
-    if (angle != 0.0f
-            && !(forward_up > 0.0f && angle < -small_angle_approx_to_vertical)
-            && !(forward_up < 0.0f && angle > small_angle_approx_to_vertical))
+    // Keep forward about 1 degree short of straight up/down. Pitching by t turns
+    // forward within the plane of forward and the camera's up axis, so
+    //   forward_up(t) = radius * cos(phi + t)
+    // with phi/radius taken from the current forward_up and up axis. Staying
+    // short of vertical means keeping phi out of the arcs around 0 and pi.
+    // Clamp the step to the nearest arc edge rather than dropping it: the
+    // limit is then the same at any turn speed or framerate, and no step,
+    // however big, can flip the camera over a pole.
+    if (angle != 0.0f)
+    {
+        constexpr F32 MAX_FORWARD_UP = 0.99985f; // cos(~1 degree)
+        const F32 forward_up = (LLVector3::x_axis * mRotation).mV[VZ];
+        F32 up_z = (LLVector3::z_axis * mRotation).mV[VZ];
+        if (!mAllowRoll && fabsf(forward_up) > MAX_FORWARD_UP)
+        {
+            // Within a degree of vertical the up axis is (nearly) horizontal
+            // and its sign is just noise; without roll the camera is upright.
+            up_z = fabsf(up_z);
+        }
+        F32 radius = sqrtf(forward_up * forward_up + up_z * up_z);
+        if (radius > MAX_FORWARD_UP)
+        {
+            F32 phi = atan2f(up_z, forward_up);
+            F32 half_arc = acosf(std::min(MAX_FORWARD_UP / radius, 1.0f));
+            F32 lo = (phi >= 0.0f) ? half_arc : -(F_PI - half_arc);
+            F32 hi = (phi >= 0.0f) ? (F_PI - half_arc) : -half_arc;
+            // Starting inside an arc (e.g. entering flycam looking straight
+            // down): only moving out of it is allowed.
+            angle = std::clamp(phi + angle, std::min(lo, phi), std::max(hi, phi)) - phi;
+        }
+    }
+    if (angle != 0.0f)
     {
         LLQuaternion dQ;
         dQ.setAngleAxis(angle, 0.0f, 1.0f, 0.0f);
