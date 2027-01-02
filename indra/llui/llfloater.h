@@ -223,6 +223,7 @@ public:
     void initFromParams(const LLFloater::Params& p);
     bool initFloaterXML(LLXMLNodePtr node, LLView *parent, const std::string& filename, LLXMLNodePtr output_node = NULL);
 
+    /*virtual*/ void dirtyRect();
     /*virtual*/ void handleReshape(const LLRect& new_rect, bool by_user = false);
     /*virtual*/ bool canSnapTo(const LLView* other_view);
     /*virtual*/ void setSnappedTo(const LLView* snap_view);

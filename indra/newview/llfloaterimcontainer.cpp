@@ -336,6 +336,7 @@ bool LLFloaterIMContainer::postBuild()
 
 void LLFloaterIMContainer::onOpen(const LLSD& key)
 {
+    forceNextDraw();
     LLMultiFloater::onOpen(key);
     reSelectConversation();
     assignResizeLimits();
@@ -403,8 +404,14 @@ void LLFloaterIMContainer::addFloater(LLFloater* floaterp,
     floaterp->setRect(wrapper_rect);
 
     mTabContainer->setTabImage(floaterp, icon);
+    forceNextDraw();
 }
 
+void LLFloaterIMContainer::removeFloater(LLFloater* floaterp)
+{
+    LLMultiFloater::removeFloater(floaterp);
+    forceNextDraw();
+}
 
 void LLFloaterIMContainer::onCloseFloater(LLUUID& id)
 {
@@ -425,6 +432,7 @@ void LLFloaterIMContainer::onNewMessageReceived(const LLSD& data)
             LLMultiFloater::setFloaterFlashing(floaterp, false);
         LLMultiFloater::setFloaterFlashing(floaterp, true);
     }
+    forceNextDraw();
 }
 
 void LLFloaterIMContainer::onStubCollapseButtonClicked()
@@ -738,7 +746,10 @@ void LLFloaterIMContainer::handleConversationModelEvent(const LLSD& event)
 
 void LLFloaterIMContainer::draw()
 {
-    LLFloater::draw();
+    drawBuffered(this, [this]()
+    {
+        LLFloater::draw();
+    });
 }
 
 void LLFloaterIMContainer::tabClose()
@@ -2671,6 +2682,18 @@ void LLFloaterIMContainer::handleReshape(const LLRect& rect, bool by_user)
 {
     LLMultiFloater::handleReshape(rect, by_user);
     storeRectControl();
+}
+
+void LLFloaterIMContainer::onVisibilityChange(bool new_visibility)
+{
+    forceNextDraw();
+    LLMultiFloater::onVisibilityChange(new_visibility);
+}
+
+void LLFloaterIMContainer::reshape(S32 width, S32 height, bool called_from_parent)
+{
+    forceNextDraw();
+    LLMultiFloater::reshape(width, height, called_from_parent);
 }
 
 // EOF

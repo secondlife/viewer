@@ -61,6 +61,7 @@ bool LLFloaterSidePanelContainer::postBuild()
 
 void LLFloaterSidePanelContainer::onOpen(const LLSD& key)
 {
+    forceNextDraw();
     mMainPanel->onOpen(key);
 }
 
@@ -127,6 +128,26 @@ void LLFloaterSidePanelContainer::onClickCloseBtn(bool app_quitting)
     }
 
     closeFloater();
+}
+
+void LLFloaterSidePanelContainer::onVisibilityChange(bool new_visibility)
+{
+    forceNextDraw();
+    LLFloater::onVisibilityChange(new_visibility);
+}
+
+void LLFloaterSidePanelContainer::draw()
+{
+    drawBuffered(this, [this]()
+    {
+        LLFloater::draw();
+    });
+}
+
+void LLFloaterSidePanelContainer::reshape(S32 width, S32 height, bool called_from_parent)
+{
+    forceNextDraw();
+    LLFloater::reshape(width, height, called_from_parent);
 }
 
 void LLFloaterSidePanelContainer::onCloseMsgCallback(const LLSD& notification, const LLSD& response)

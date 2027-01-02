@@ -249,6 +249,33 @@ void LLFloaterIMNearbyChat::closeHostedFloater()
     }
 }
 
+void LLFloaterIMNearbyChat::onVisibilityChange(bool new_visibility)
+{
+    forceNextDraw();
+    LLFloaterIMSessionTab::onVisibilityChange(new_visibility);
+}
+
+void LLFloaterIMNearbyChat::reshape(S32 width, S32 height, bool called_from_parent)
+{
+    forceNextDraw();
+    LLFloaterIMSessionTab::reshape(width, height, called_from_parent);
+}
+
+void LLFloaterIMNearbyChat::draw()
+{
+    //LLFloaterIMSessionTab::draw();
+    drawBuffered(this, [this]()
+    {
+        // Note that LLFloaterIMSessionTab::draw does internal periodical updates
+        // so it needs to be called peridically.
+        // At the moment drawBuffered periodically calls LLFloaterIMSessionTab::draw()
+        // at 10fps rate, which should be enough, but be carefull of drawBuffered
+        // changes, as it is intended to eventually store buffer permanently with
+        // no updates.
+        LLFloaterIMSessionTab::draw();
+    });
+}
+
 // virtual
 void LLFloaterIMNearbyChat::refresh()
 {
@@ -260,6 +287,7 @@ void LLFloaterIMNearbyChat::refresh()
     // the transparency type setting code from LLFloater::setFocus() isn't reached.
     if (getTransparencyType() != TT_DEFAULT)
     {
+        forceNextDraw();
         setTransparencyType(hasFocus() ? TT_ACTIVE : TT_INACTIVE);
     }
 }
@@ -378,6 +406,7 @@ void LLFloaterIMNearbyChat::onTearOffClicked()
 // virtual
 void LLFloaterIMNearbyChat::onOpen(const LLSD& key)
 {
+    forceNextDraw();
     LLFloaterIMSessionTab::onOpen(key);
     if(!isMessagePaneExpanded())
     {

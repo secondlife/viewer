@@ -37,11 +37,13 @@
 #include "llscrollbar.h"
 #include "llviewerchat.h"
 #include "llpanel.h"
+#include "llfloaterbuffereddraw.h"
 
 class LLResizeBar;
 
 class LLFloaterIMNearbyChat
     :   public LLFloaterIMSessionTab
+    , public LLFloaterBufferedDraw
 {
 public:
     // constructor for inline chat-bars (e.g. hosted in chat history window)
@@ -57,6 +59,9 @@ public:
     /*virtual*/ void setVisible(bool visible);
     /*virtual*/ void setVisibleAndFrontmost(bool take_focus=true, const LLSD& key = LLSD());
     /*virtual*/ void closeHostedFloater();
+    /*virtual*/ void onVisibilityChange(bool new_visibility);
+    /*virtual*/ void reshape(S32 width, S32 height, bool called_from_parent);
+    /*virtual*/ void draw();
 
     void loadHistory();
     void reloadMessages(bool clean_messages = false);

@@ -1112,6 +1112,24 @@ void LLFloaterIMSession::processSessionUpdate(const LLSD& session_update)
     }
 }
 
+void LLFloaterIMSession::onOpen(const LLSD& key)
+{
+    forceNextDraw();
+    LLFloaterIMSessionTab::onOpen(key);
+}
+
+void LLFloaterIMSession::onVisibilityChange(bool new_visibility)
+{
+    forceNextDraw();
+    LLFloaterIMSessionTab::onVisibilityChange(new_visibility);
+}
+
+void LLFloaterIMSession::reshape(S32 width, S32 height, bool called_from_parent)
+{
+    forceNextDraw();
+    LLFloaterIMSessionTab::reshape(width, height, called_from_parent);
+}
+
 // virtual
 void LLFloaterIMSession::draw()
 {
@@ -1131,6 +1149,7 @@ void LLFloaterIMSession::draw()
     if (mChatServiceLoadingPanel->getVisible() != loading)
     {
         mChatServiceLoadingPanel->setVisible(loading);
+        forceNextDraw();
     }
 
     // add people who were added via dropPerson()
@@ -1138,9 +1157,13 @@ void LLFloaterIMSession::draw()
     {
         addSessionParticipants(mPendingParticipants);
         mPendingParticipants.clear();
+        forceNextDraw();
     }
 
-    LLFloaterIMSessionTab::draw();
+    drawBuffered(this, [this]()
+    {
+        LLFloaterIMSessionTab::draw();
+    });
 }
 
 // virtual
