@@ -6553,7 +6553,17 @@ bool callback_script_dialog(const LLSD& notification, const LLSD& response)
         msg->addS32("ChatChannel", notification["payload"]["chat_channel"].asInteger());
         msg->addS32("ButtonIndex", button_idx);
         msg->addString("ButtonLabel", rtn_text);
-        msg->sendReliable(LLHost(notification["payload"]["sender"].asString()));
+
+        // An object that crossed a border is no longer in the region that sent it, the reply should be sent to the region the object is now in
+        // But only if the object is still known (it may be gone entirely).
+        LLHost reply_host(notification["payload"]["sender"].asString());
+        LLViewerObject* dialog_object = gObjectList.findObject(notification["payload"]["object_id"].asUUID());
+        LLViewerRegion* object_region = (dialog_object && !dialog_object->isDead()) ? dialog_object->getRootEdit()->getRegion() : nullptr;
+        if (object_region && object_region->getHost() != reply_host)
+        {
+            reply_host = object_region->getHost();
+        }
+        msg->sendReliable(reply_host);
     }
 
     return false;
