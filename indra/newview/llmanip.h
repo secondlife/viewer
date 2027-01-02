@@ -94,7 +94,10 @@ public:
         LL_ROT_X,
         LL_ROT_Y,
         LL_ROT_Z,
-        LL_ROT_ROLL
+        LL_ROT_ROLL,
+
+        // Translation along surfaces
+        LL_SURFACE_CENTER
     } EManipPart;
 
     // For use in loops and range checking.

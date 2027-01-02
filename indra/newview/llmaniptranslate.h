@@ -31,6 +31,10 @@
 #include "lltimer.h"
 #include "v4math.h"
 #include "llquaternion.h"
+#include "llbbox.h"
+#include "lluuid.h"
+
+class LLSelectNode;
 
 class LLManipTranslate : public LLManip
 {
@@ -56,6 +60,9 @@ public:
     virtual bool    handleMouseDown(S32 x, S32 y, MASK mask);
     virtual bool    handleMouseUp(S32 x, S32 y, MASK mask);
     virtual bool    handleHover(S32 x, S32 y, MASK mask);
+    virtual bool    handleScrollWheel(S32 x, S32 y, S32 clicks);
+    virtual bool    handleMiddleMouseDown(S32 x, S32 y, MASK mask);
+    virtual bool    handleMiddleMouseUp(S32 x, S32 y, MASK mask);
     virtual void    render();
     virtual void    handleSelect();
 
@@ -82,6 +89,19 @@ protected:
                                      LLColor4 inner_color);
     F32         getMinGridScale();
 
+    // Surface snapping: dragging the center handle places the selection on the
+    // geometry under the cursor and orients it to the surface normal.
+    bool        canSnapToSurface();
+    void        renderSurfaceHandle();
+    void        beginSurfaceSnap(LLSelectNode* node);
+    void        updateSurfaceDrag(S32 x, S32 y);
+    bool        dragOnSurface(S32 x, S32 y);
+    bool        pickSurface(S32 x, S32 y, LLVector3& point, LLVector3& normal);
+    void        moveSelectionToSurface(const LLQuaternion& rotation, const LLVector3d& pivot_global);
+    static LLVector3 getSurfaceLocalUp(S32 bottom_side);
+    static LLQuaternion getSurfaceRotation(const LLQuaternion& start, const LLVector3& local_up, const LLVector3& normal, bool keep_upright, bool preserve_rotation);
+    bool        isSurfaceDragging() { return mManipPart == LL_SURFACE_CENTER && hasMouseCapture(); }
+
 private:
     S32         mLastHoverMouseX;
     S32         mLastHoverMouseY;
@@ -106,6 +126,14 @@ private:
     LLVector3   mGridScale;
     F32         mSubdivisions;
     bool        mInSnapRegime;
+    bool        mSurfaceMoved;          // current drag has changed the selection's rotation
+    LLQuaternion mSurfaceStartRotation; // rotation of the first selected object when the drag started
+    LLBBox      mSurfaceStartBBox;      // selection bounds in that object's frame, relative to the pivot
+    bool        mSurfaceWheelHeight;    // scroll wheel changes the height instead of the rotation
+    F32         mSurfaceSpin;           // scroll wheel rotation around the object's up direction, radians
+    F32         mSurfaceHeight;         // scroll wheel distance from the surface, meters
+    LLUUID      mSurfaceLastObjectID;   // wheel adjustments are kept when this object is dragged again
+    std::vector<LLUUID> mSurfaceClickThroughIDs; // click-through objects to snap to, collected when the drag started
     LLVector3   mArrowScales;
     LLVector3   mPlaneScales;
     LLVector4   mPlaneManipPositions;

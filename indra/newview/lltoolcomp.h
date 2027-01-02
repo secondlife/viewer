@@ -137,6 +137,8 @@ public:
     virtual bool        handleDoubleClick(S32 x, S32 y, MASK mask) override;
     virtual bool        handleHover(S32 x, S32 y, MASK mask) override;
     virtual bool        handleMouseUp(S32 x, S32 y, MASK mask) override;            // Returns to the default tool
+    virtual bool        handleMiddleMouseDown(S32 x, S32 y, MASK mask) override { return mCur->handleMiddleMouseDown(x, y, mask); }
+    virtual bool        handleMiddleMouseUp(S32 x, S32 y, MASK mask) override   { return mCur->handleMiddleMouseUp(x, y, mask); }
     virtual void        render() override;
 
     virtual LLTool*     getOverrideTool(MASK mask) override;

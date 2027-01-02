@@ -1708,6 +1708,17 @@ function="World.EnvPreset"
                     <menu_item_check.on_enable
                      function="Tools.EnableToolNotPie" />
                 </menu_item_check>
+                <menu_item_check
+                 label="Snap to Surface Normal"
+                 name="Snap to Surface Normal">
+                    <menu_item_check.on_check
+                     control="SnapToSurfaceNormal" />
+                    <menu_item_check.on_click
+                     function="ToggleControl"
+                     parameter="SnapToSurfaceNormal" />
+                    <menu_item_check.on_enable
+                     control="SnapEnabled" />
+                </menu_item_check>
                 <menu_item_call
                  label="Snap Object XY to Grid"
                  name="Snap Object XY to Grid"
