@@ -5213,7 +5213,7 @@ bool LLViewerWindow::saveSnapshot(const std::string& filepath, S32 image_width, 
     LLPointer<LLImageRaw> raw = new LLImageRaw;
     // Don't keep the window's aspect ratio: an image with another aspect ratio
     // shows the middle of the window's view, instead of the whole view stretched.
-    bool success = rawSnapshot(raw, image_width, image_height, false, false, show_ui, show_hud, do_rebuild, false, show_balance, type);
+    bool success = rawSnapshot(raw, image_width, image_height, false, false, show_ui, show_hud, do_rebuild, false, show_balance, type, MAX_SNAPSHOT_IMAGE_SIZE, false);
 
     if (success)
     {
@@ -5277,11 +5277,38 @@ bool LLViewerWindow::thumbnailSnapshot(LLImageRaw *raw, S32 preview_width, S32 p
     return rawSnapshot(raw, preview_width, preview_height, false, false, show_ui, show_hud, do_rebuild, no_post, gSavedSettings.getBOOL("RenderBalanceInSnapshot"), type);
 }
 
+// Scales an image to a new size, using nearest neighbor. Unlike LLImageRaw::scale(), it doesn't
+// modify the individual components of a pixel.
+static bool scale_nearest(LLImageRaw* raw, S32 new_width, S32 new_height)
+{
+    const S32 old_width = raw->getWidth();
+    const S32 old_height = raw->getHeight();
+    const S32 components = raw->getComponents();
+    std::vector<U8> old_data(raw->getData(), raw->getData() + old_width * old_height * components);
+
+    U8* new_data = raw->allocateDataSize(new_width, new_height, components);
+    if (!new_data)
+    {
+        return false;
+    }
+
+    for (S32 y = 0; y < new_height; ++y)
+    {
+        const S32 old_y = (2 * y + 1) * old_height / (2 * new_height);
+        for (S32 x = 0; x < new_width; ++x)
+        {
+            const S32 old_x = (2 * x + 1) * old_width / (2 * new_width);
+            memcpy(new_data + (y * new_width + x) * components, &old_data[(old_y * old_width + old_x) * components], components);
+        }
+    }
+    return true;
+}
+
 // Saves the image from the screen to a raw image
 // Since the required size might be bigger than the available screen, this method rerenders the scene in parts (called subimages) and copy
 // the results over to the final raw image.
 bool LLViewerWindow::rawSnapshot(LLImageRaw *raw, S32 image_width, S32 image_height,
-    bool keep_window_aspect, bool is_texture, bool show_ui, bool show_hud, bool do_rebuild, bool no_post, bool show_balance, LLSnapshotModel::ESnapshotLayerType type, S32 max_size)
+    bool keep_window_aspect, bool is_texture, bool show_ui, bool show_hud, bool do_rebuild, bool no_post, bool show_balance, LLSnapshotModel::ESnapshotLayerType type, S32 max_size, bool pad_for_bmp)
 {
     if (!raw)
     {
@@ -5371,7 +5398,7 @@ bool LLViewerWindow::rawSnapshot(LLImageRaw *raw, S32 image_width, S32 image_hei
         if ((image_width <= gGLManager.mGLMaxTextureSize && image_height <= gGLManager.mGLMaxTextureSize) &&
             (image_width > window_width || image_height > window_height) && LLPipeline::sRenderDeferred && !show_ui)
         {
-            U32 color_fmt = type == LLSnapshotModel::SNAPSHOT_TYPE_DEPTH ? GL_DEPTH_COMPONENT : GL_RGBA;
+            U32 color_fmt = type == LLSnapshotModel::SNAPSHOT_TYPE_COLOR ? GL_RGBA : GL_DEPTH_COMPONENT;
             if (scratch_space.allocate(image_width, image_height, color_fmt, true))
             {
                 original_width = (S32)gPipeline.mRT->width;
@@ -5539,7 +5566,7 @@ bool LLViewerWindow::rawSnapshot(LLImageRaw *raw, S32 image_width, S32 image_hei
                                      raw->getData() + output_buffer_offset
                                      );
                         }
-                        else // LLSnapshotModel::SNAPSHOT_TYPE_DEPTH
+                        else // LLSnapshotModel::SNAPSHOT_TYPE_DEPTH or SNAPSHOT_TYPE_DEPTH24
                         {
                             LLPointer<LLImageRaw> depth_line_buffer = new LLImageRaw(read_width, 1, sizeof(GL_FLOAT)); // need to store floating point values
                             glReadPixels(
@@ -5554,11 +5581,26 @@ bool LLViewerWindow::rawSnapshot(LLImageRaw *raw, S32 image_width, S32 image_hei
                                 F32 depth_float = *(F32*)(depth_line_buffer->getData() + (i * sizeof(F32)));
 
                                 F32 linear_depth_float = 1.f / (depth_conversion_factor_1 - (depth_float * depth_conversion_factor_2));
-                                U8 depth_byte = F32_to_U8(linear_depth_float, LLViewerCamera::getInstance()->getNear(), LLViewerCamera::getInstance()->getFar());
                                 // write converted scanline out to result image
-                                for (S32 j = 0; j < raw->getComponents(); j++)
+                                U8* pixel = raw->getData() + output_buffer_offset + (i * raw->getComponents());
+                                if (type == LLSnapshotModel::SNAPSHOT_TYPE_DEPTH24)
                                 {
-                                    *(raw->getData() + output_buffer_offset + (i * raw->getComponents()) + j) = depth_byte;
+                                    // The distance as a 24-bit number. Its range is fixed: from the near
+                                    // plane to the depth buffer's far plane. Red is its most significant
+                                    // byte, and blue is the least significant.
+                                    F32 fraction = (llclamp(linear_depth_float, depth_near, depth_far) - depth_near) / (depth_far - depth_near);
+                                    U32 depth_24 = (U32)llfloor(fraction * 0xFFFFFF);
+                                    pixel[0] = (U8)(depth_24 >> 16);
+                                    pixel[1] = (U8)(depth_24 >> 8);
+                                    pixel[2] = (U8)depth_24;
+                                }
+                                else
+                                {
+                                    U8 depth_byte = F32_to_U8(linear_depth_float, LLViewerCamera::getInstance()->getNear(), LLViewerCamera::getInstance()->getFar());
+                                    for (S32 j = 0; j < raw->getComponents(); j++)
+                                    {
+                                        pixel[j] = depth_byte;
+                                    }
                                 }
                             }
                         }
@@ -5594,13 +5636,26 @@ bool LLViewerWindow::rawSnapshot(LLImageRaw *raw, S32 image_width, S32 image_hei
 
     // Pre-pad image to number of pixels such that the line length is a multiple of 4 bytes (for BMP encoding)
     // Note: this formula depends on the number of components being 3.  Not obvious, but it's correct.
-    image_width += (image_width * 3) % 4;
+    if (pad_for_bmp)
+    {
+        image_width += (image_width * 3) % 4;
+    }
 
     bool ret = true ;
     // Resize image
     if(llabs(image_width - image_buffer_x) > 4 || llabs(image_height - image_buffer_y) > 4)
     {
-        ret = raw->scale( image_width, image_height );
+        if (type == LLSnapshotModel::SNAPSHOT_TYPE_DEPTH24)
+        {
+            // LLImageRaw::scale() uses bilinear filtering. That would corrupt a DEPTH24 image,
+            // because its red, green and blue are the parts of one number, and they can't be
+            // blended. So we use nearest neighbor instead.
+            ret = scale_nearest(raw, image_width, image_height);
+        }
+        else
+        {
+            ret = raw->scale( image_width, image_height );
+        }
     }
     else if(image_width != image_buffer_x || image_height != image_buffer_y)
     {
