@@ -1151,6 +1151,12 @@ void LLViewerRegion::killCacheEntry(LLVOCacheEntry* entry, bool for_rendering)
         {
             parent->removeChild(entry);
         }
+        else
+        {
+            // The parent left the cache first. Forget it, or decodeBoundingInfo() takes this entry
+            // for one that is already waiting for its parent, when the object is sent again
+            entry->setParentID(0);
+        }
     }
     else if(entry->getNumOfChildren() > 0)//remove children from cache if has any
     {
@@ -2739,7 +2745,9 @@ LLViewerRegion::eCacheUpdateResult LLViewerRegion::cacheFullUpdate(LLDataPackerB
 
     if (entry)
     {
+        const bool was_valid = entry->isValid();
         entry->setValid();
+        entry->setUpdateFlags(flags); // before decodeBoundingInfo(), which passes them to the object
 
         // we've seen this object before
         if (entry->getCRC() == crc)
@@ -2749,6 +2757,22 @@ LLViewerRegion::eCacheUpdateResult LLViewerRegion::cacheFullUpdate(LLDataPackerB
             // Record a hit
             entry->recordDupe();
             result = CACHE_UPDATE_DUPE;
+            // The entry was dropped, by a kill for example, or never probed. It is in no octree and has no object,
+            // but counts as valid from here on, so nothing would create the object later
+            if (!was_valid)
+            {
+                entry->updateEntry(crc, dp);
+                decodeBoundingInfo(entry);
+            }
+            else if (entry->isState(LLVOCacheEntry::ACTIVE) && entry->getEntry())
+            {
+                // As in probeCache()
+                LLDrawable* drawable = (LLDrawable*)entry->getEntry()->getDrawable();
+                if (drawable && drawable->getVObj())
+                {
+                    drawable->getVObj()->loadFlags(flags);
+                }
+            }
         }
         else //CRC changed
         {
@@ -2774,9 +2798,9 @@ LLViewerRegion::eCacheUpdateResult LLViewerRegion::cacheFullUpdate(LLDataPackerB
 
         mImpl->mCacheMap[local_id] = entry;
 
+        entry->setUpdateFlags(flags);
         decodeBoundingInfo(entry);
     }
-    entry->setUpdateFlags(flags);
 
     return result;
     }
