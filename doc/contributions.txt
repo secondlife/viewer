@@ -639,6 +639,8 @@ Ian Kas
 	[NO JIRA] (Ukranian localization)
 	CT-322
 	CT-325
+Ice12192 Dover
+	#7019
 Identity Euler
 Ima Mechanique
 	OPEN-50

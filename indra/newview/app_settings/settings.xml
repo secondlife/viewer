@@ -16836,6 +16836,39 @@
       <key>Value</key>
       <integer>0</integer>
     </map>
+    <key>ScriptEditorAutocomplete</key>
+    <map>
+      <key>Comment</key>
+      <string>Show a list of matching functions, constants and keywords while typing in the script editor. Ctrl+Space shows the list at any time.</string>
+      <key>Persist</key>
+      <integer>1</integer>
+      <key>Type</key>
+      <string>Boolean</string>
+      <key>Value</key>
+      <integer>1</integer>
+    </map>
+    <key>ScriptEditorAutocompleteMinChars</key>
+    <map>
+      <key>Comment</key>
+      <string>Number of letters to type before the script editor shows suggestions (1-20).</string>
+      <key>Persist</key>
+      <integer>1</integer>
+      <key>Type</key>
+      <string>S32</string>
+      <key>Value</key>
+      <integer>3</integer>
+    </map>
+    <key>ScriptEditorAutocompleteEnterAccepts</key>
+    <map>
+      <key>Comment</key>
+      <string>Enter accepts the highlighted script editor suggestion. If off, only Tab accepts and Enter adds a new line.</string>
+      <key>Persist</key>
+      <integer>1</integer>
+      <key>Type</key>
+      <string>Boolean</string>
+      <key>Value</key>
+      <integer>1</integer>
+    </map>
     <key>StopMicCaptureWhenMuted</key>
     <map>
       <key>Comment</key>

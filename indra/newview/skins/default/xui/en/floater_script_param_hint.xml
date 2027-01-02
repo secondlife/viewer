@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes" ?>
+<floater
+ name="script_param_hint"
+ single_instance="true"
+ layout="topleft"
+ bg_opaque_image="Window_NoTitle_Foreground"
+ bg_alpha_image="Window_NoTitle_Background"
+ can_close="false"
+ can_dock="false"
+ can_drag_on_left="false"
+ can_minimize="false"
+ can_resize="false"
+ can_tear_off="false"
+ chrome="true"
+ header_height="0"
+ legacy_header_height="0"
+ show_title="false"
+ sound_flags="0"
+ width="300"
+ height="22">
+   <text
+    name="hint_text"
+    follows="all"
+    layout="topleft"
+    left="8"
+    top="4"
+    height="16"
+    width="2000"
+    use_ellipses="false"
+    word_wrap="false"
+    parse_urls="false" />
+</floater>

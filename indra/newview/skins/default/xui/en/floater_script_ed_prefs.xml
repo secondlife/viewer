@@ -2,7 +2,7 @@
 <floater
  legacy_header_height="18"
  can_resize="false"
- height="354"
+ height="426"
  layout="topleft"
  name="floater_script_colors"
  help_topic="script_colors"
@@ -321,10 +321,48 @@
     Comment
     </text>
 
+    <check_box
+     control_name="ScriptEditorAutocomplete"
+     follows="left|top"
+     height="16"
+     layout="topleft"
+     left="12"
+     name="autocomplete_checkbox"
+     label="Suggest functions and keywords while typing"
+     tool_tip="Ctrl+Space shows all suggestions at any time"
+     top="176"
+     width="300" />
+    <spinner
+     control_name="ScriptEditorAutocompleteMinChars"
+     decimal_digits="0"
+     follows="left|top"
+     height="20"
+     increment="1"
+     label="Letters before suggestions:"
+     label_width="190"
+     layout="topleft"
+     left_delta="18"
+     max_val="20"
+     min_val="1"
+     name="autocomplete_min_chars_spinner"
+     top_pad="6"
+     width="240" />
+    <check_box
+     control_name="ScriptEditorAutocompleteEnterAccepts"
+     follows="left|top"
+     height="16"
+     layout="topleft"
+     left_delta="0"
+     name="autocomplete_enter_accepts_checkbox"
+     label="Enter accepts a suggestion"
+     tool_tip="Tab always accepts a suggestion"
+     top_pad="6"
+     width="280" />
+
     <script_editor
      left="8"
      right="-8"
-     top="176"
+     top="248"
      bottom="-8"
      type="string"
      length="1"

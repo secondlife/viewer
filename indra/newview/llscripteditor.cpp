@@ -243,12 +243,25 @@ LLScriptEditor::LLScriptEditor(const Params& p)
 
 LLScriptEditor::~LLScriptEditor()
 {
+    hideCompletionPopups();
+
     if (mSyntaxWorker)
     {
         mSyntaxWorker->shutdown();
         getSyntaxWorkerThread().update(0.f);
         mSyntaxWorker = nullptr;
     }
+}
+
+bool LLScriptEditor::handleKeyHere(KEY key, MASK mask)
+{
+    if (handleCompletionKey(key, mask))
+    {
+        return true;
+    }
+    const bool handled = LLTextEditor::handleKeyHere(key, mask);
+    onCompletionKeyHandled(key, handled);
+    return handled;
 }
 
 bool LLScriptEditor::postBuild()
