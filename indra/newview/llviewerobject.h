@@ -742,6 +742,7 @@ private:
 
     // Motion prediction between updates
     void interpolateLinearMotion(const F64SecondsImplicit & frame_time, const F32SecondsImplicit & dt);
+    bool isNearlyAtRest(F32 speed_sq, F32 omega_sq) const;
 
     static void initObjectDataMap();
 
@@ -986,6 +987,8 @@ protected:
 
     LLQuaternion    mAngularVelocityRot;        // accumulated rotation from the angular velocity computations
     LLQuaternion    mPreviousRotation;
+    F32             mServerSpeedSq;             // squared speed last sent by the simulator
+    bool            mServerRotUnchanged;        // last update repeated the previous rotation
 
     U8              mAttachmentState;   // this encodes the attachment id in a somewhat complex way. 0 if not an attachment.
     LLViewerObjectMedia* mMedia;    // NULL if no media associated

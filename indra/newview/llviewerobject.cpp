@@ -299,6 +299,8 @@ LLViewerObject::LLViewerObject(const LLUUID &id, const LLPCode pcode, LLViewerRe
     mNumFaces(0),
     mAngularVelocityRot(),
     mPreviousRotation(),
+    mServerSpeedSq(F32_MAX), // unknown: not at rest until the simulator sends a velocity
+    mServerRotUnchanged(false),
     mAttachmentState(0),
     mMedia(NULL),
     mClickAction(0),
@@ -2345,10 +2347,22 @@ U32 LLViewerObject::processUpdateMessage(LLMessageSystem *mesgsys,
         }
     }
 
+    if (update_type != OUT_FULL_COMPRESSED && update_type != OUT_FULL_CACHED) // these carry no velocity
+    {
+        mServerSpeedSq = getVelocity().magVecSquared();
+    }
+
+    // about 0.06 degrees: above the wire precision, below any real turn between updates
+    mServerRotUnchanged = !new_rot.isNotEqualEps(mPreviousRotation, 0.0005f);
+
     if ((new_rot.isNotEqualEps(getRotation(), F_ALMOST_ZERO))
         || (new_angv != old_angv))
     {
-        if (new_rot != mPreviousRotation || (new_angv != old_angv && flagUsePhysics()))
+        // At rest, drop what was extrapolated so the object shows the server rotation
+        const bool confirmed_rest = mServerRotUnchanged
+            && isNearlyAtRest(mServerSpeedSq, new_angv.magVecSquared());
+
+        if (new_rot != mPreviousRotation || (new_angv != old_angv && flagUsePhysics()) || confirmed_rest)
         {
             resetRot();
         }
@@ -2495,7 +2509,15 @@ void LLViewerObject::idleUpdate(LLAgent &agent, const F64 &frame_time)
             F32 dt_raw = (F32)((F64Seconds)frame_time - mLastInterpUpdateSecs).value();
             F32 dt = time_dilation * dt_raw;
 
-            applyAngularVelocity(dt);
+            // A resting physical object can report a tiny omega while it is not turning.
+            // Extrapolating it makes the object snap back, or spin forever without updates.
+            const bool resting_jitter =
+                (mServerRotUnchanged || (F64Seconds)frame_time - mLastMessageUpdateSecs > (F64Seconds)3.0)
+                && isNearlyAtRest(mServerSpeedSq, getAngularVelocity().magVecSquared());
+            if (!resting_jitter)
+            {
+                applyAngularVelocity(dt);
+            }
 
             if (isAttachment())
             {
@@ -2510,6 +2532,16 @@ void LLViewerObject::idleUpdate(LLAgent &agent, const F64 &frame_time)
 
         updateDrawable(false);
     }
+}
+
+
+// A physical root object with so little motion that its omega may be only simulator jitter
+bool LLViewerObject::isNearlyAtRest(F32 speed_sq, F32 omega_sq) const
+{
+    return !mParent && !isAvatar() && flagUsePhysics()
+        && speed_sq <= 0.25f                              // under 0.5 m/s
+        && getAcceleration().magVecSquared() <= 0.01f     // under 0.1 m/s^2
+        && omega_sq <= 0.0009f;                           // under 0.03 rad/s
 }
 
 
