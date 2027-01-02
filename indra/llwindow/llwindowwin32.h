@@ -33,7 +33,6 @@
 #include "llwindow.h"
 #include "llpreeditor.h"
 #include "llwindowcallbacks.h"
-#include "lldragdropwin32.h"
 #include "llthread.h"
 #include "llthreadsafequeue.h"
 #include "llmutex.h"
@@ -292,8 +291,6 @@ protected:
     };
     LLMutex         mImeCacheMutex;
     ImeCache        mImeCache;
-
-    LLDragDropWin32* mDragDrop;
 
     U32             mKeyCharCode;
     U32             mKeyScanCode;
