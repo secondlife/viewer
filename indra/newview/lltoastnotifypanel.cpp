@@ -112,6 +112,20 @@ LLButton* LLToastNotifyPanel::createButton(const LLSD& form_element, bool is_opt
         font_name, make_small_btn ? "Small" : "Medium", 0));
     p.name = name;
     p.label = text;
+    if (mIsScriptDialog && !make_small_btn)
+    {
+        // Hide text after the first 3 consecutive spaces, but keep the spaces so the
+        // label is positioned as it was before ScriptToastButtonWidth change, see #6961.
+        size_t spaces = text.find("   ");
+        if (spaces != std::string::npos && spaces > 0)
+        {
+            size_t hidden = text.find_first_not_of(' ', spaces);
+            if (hidden != std::string::npos)
+            {
+                p.label = text.substr(0, hidden);
+            }
+        }
+    }
     p.tool_tip = text;
     p.font = font;
     p.rect.height = BTN_HEIGHT;
