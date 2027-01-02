@@ -533,6 +533,33 @@ TEST_F(LLVoiceWebRTCTest, NoRequestIsMadeUntilTheRegionHasCapabilities)
     EXPECT_TRUE(tickUntil([&] { return !connection->mAnswers.empty(); }));
 }
 
+// A call can be started before the agent has a region.
+TEST_F(LLVoiceWebRTCTest, AdHocSessionStartedWithoutARegionConnectsOnceThereIsOne)
+{
+    world().setAgentRegion(LLUUID::null);
+    FakePeerConnection* connection = startAdHoc();
+    ASSERT_NE(connection, nullptr);
+    connection->offer();
+    tick(5);
+    EXPECT_TRUE(world().mPosts.empty());
+
+    world().setAgentRegion(REGION_ID);
+    ASSERT_TRUE(tickUntil([&] { return !connection->mAnswers.empty(); }));
+    EXPECT_EQ(world().postsTo(TestWorld::provisionUrl(REGION_ID)).size(), 1u);
+}
+
+TEST_F(LLVoiceWebRTCTest, ParcelSessionStartedWithoutARegionMakesNoRequest)
+{
+    world().setAgentRegion(LLUUID::null);
+    Access::startParcel(*mClient, REGION_ID.asString() + "-12", 12);
+    tick();
+    FakePeerConnection* connection = webrtc().latest();
+    ASSERT_NE(connection, nullptr);
+    connection->offer();
+    tick(5);
+    EXPECT_TRUE(world().mPosts.empty());
+}
+
 TEST_F(LLVoiceWebRTCTest, UnusableProvisioningAnswerDropsTheConnection)
 {
     world().mHttpHandler = [](const std::string&, const LLSD& body) -> std::optional<LLSD>
@@ -1296,6 +1323,23 @@ TEST_F(LLVoiceWebRTCSpatialTest, EstateVoiceConnectsToTheRegionAndItsWebRTCNeigh
     EXPECT_EQ(world().postsTo(TestWorld::provisionUrl(NEIGHBOR_ID)).size(), 1u);
     EXPECT_EQ(world().postsTo(TestWorld::provisionUrl(REGION_ID))[0]->mBody["channel_type"].asString(), "local");
     EXPECT_FALSE(world().postsTo(TestWorld::provisionUrl(REGION_ID))[0]->mBody.has("parcel_local_id"));
+}
+
+TEST_F(LLVoiceWebRTCSpatialTest, EstateSessionStartedWithoutARegionConnectsOnceThereIsOne)
+{
+    world().setAgentRegion(LLUUID::null);
+    Access::setNeighboringRegions(*mClient, {});
+    Access::startEstate(*mClient);
+    tick();
+
+    world().setAgentRegion(REGION_ID);
+    Access::setNeighboringRegions(*mClient, { REGION_ID });
+    tick();
+    FakePeerConnection* connection = webrtc().latest();
+    ASSERT_NE(connection, nullptr);
+    connection->offer();
+    ASSERT_TRUE(tickUntil([&] { return !connection->mAnswers.empty(); }));
+    EXPECT_EQ(world().postsTo(TestWorld::provisionUrl(REGION_ID)).size(), 1u);
 }
 
 TEST_F(LLVoiceWebRTCSpatialTest, OnlyTheAgentsRegionIsPrimary)

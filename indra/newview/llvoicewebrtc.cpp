@@ -2485,7 +2485,7 @@ LLWebRTCVoiceClient::estateSessionState::estateSessionState()
     mHangupOnLastLeave = false;
     mNotifyOnFirstJoin = false;
     mChannelID         = "Estate";
-    LLUUID region_id   = gAgent.getRegion()->getRegionID();
+    LLUUID region_id   = gAgent.getRegion() ? gAgent.getRegion()->getRegionID() : LLUUID::null;
 
     mWebRTCConnections.emplace_back(new LLVoiceWebRTCSpatialConnection(region_id, INVALID_PARCEL_ID, "Estate"));
 }
@@ -2494,7 +2494,7 @@ LLWebRTCVoiceClient::parcelSessionState::parcelSessionState(const std::string &c
 {
     mHangupOnLastLeave = false;
     mNotifyOnFirstJoin = false;
-    LLUUID region_id   = gAgent.getRegion()->getRegionID();
+    LLUUID region_id   = gAgent.getRegion() ? gAgent.getRegion()->getRegionID() : LLUUID::null;
     mChannelID         = channelID;
     mWebRTCConnections.emplace_back(new LLVoiceWebRTCSpatialConnection(region_id, parcel_local_id, channelID));
 }
@@ -2507,7 +2507,7 @@ LLWebRTCVoiceClient::adhocSessionState::adhocSessionState(const std::string &cha
 {
     mHangupOnLastLeave = hangup_on_last_leave;
     mNotifyOnFirstJoin = notify_on_first_join;
-    LLUUID region_id   = gAgent.getRegion()->getRegionID();
+    LLUUID region_id   = gAgent.getRegion() ? gAgent.getRegion()->getRegionID() : LLUUID::null;
     mChannelID         = channelID;
     mWebRTCConnections.emplace_back(new LLVoiceWebRTCAdHocConnection(region_id, channelID, credentials));
 }
@@ -3944,6 +3944,12 @@ void LLVoiceWebRTCAdHocConnection::requestVoiceConnection()
     {
         mOutstandingRequests--;
         return;
+    }
+
+    // The session may have been started before the agent had a region
+    if (mRegionID.isNull() && gAgent.getRegion())
+    {
+        mRegionID = gAgent.getRegion()->getRegionID();
     }
 
     LLViewerRegion *regionp = LLWorld::instance().getRegionFromID(mRegionID);
