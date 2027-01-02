@@ -442,8 +442,6 @@ void LLPreviewTexture::onFileLoadedForSave(bool success,
 
     if( final || !success )
     {
-        delete item_uuid;
-
         if( self )
         {
             self->getWindow()->decBusyCount();
@@ -459,6 +457,8 @@ void LLPreviewTexture::onFileLoadedForSave(bool success,
                 << " Has GL texture: " << (src_vi->hasGLTexture() ? "true" : "false")
                 << " Has saved raw image: " << (src_vi->hasSavedRawImage() ? "true" : "false") << LL_ENDL;
         }
+
+        delete item_uuid;
     }
 
     if( self && final && success )
