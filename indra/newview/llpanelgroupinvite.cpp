@@ -91,7 +91,7 @@ public:
 
     void* mCloseCallbackUserData;
 
-    boost::signals2::connection mAvatarNameCacheConnection;
+    std::map<LLUUID, boost::signals2::connection> mAvatarNameCacheConnections;
 };
 
 
@@ -105,16 +105,15 @@ LLPanelGroupInvite::impl::impl(const LLUUID& group_id):
     mGroupName( NULL ),
     mConfirmedOwnerInvite( false ),
     mCloseCallback( NULL ),
-    mCloseCallbackUserData( NULL ),
-    mAvatarNameCacheConnection()
+    mCloseCallbackUserData( NULL )
 {
 }
 
 LLPanelGroupInvite::impl::~impl()
 {
-    if (mAvatarNameCacheConnection.connected())
+    for (auto& entry : mAvatarNameCacheConnections)
     {
-        mAvatarNameCacheConnection.disconnect();
+        entry.second.disconnect();
     }
 }
 
@@ -406,12 +405,9 @@ void LLPanelGroupInvite::impl::callbackAddUsers(const uuid_vec_t& agent_ids, voi
             impl* selfp = (impl*) user_data;
             if (selfp)
             {
-                if (selfp->mAvatarNameCacheConnection.connected())
-                {
-                    selfp->mAvatarNameCacheConnection.disconnect();
-                }
-                // *TODO : Add a callback per avatar name being fetched.
-                selfp->mAvatarNameCacheConnection = LLAvatarNameCache::get(agent_ids[i],boost::bind(&LLPanelGroupInvite::impl::onAvatarNameCache, _1, _2, user_data));
+                boost::signals2::connection& connection = selfp->mAvatarNameCacheConnections[agent_ids[i]];
+                connection.disconnect();
+                connection = LLAvatarNameCache::get(agent_ids[i],boost::bind(&LLPanelGroupInvite::impl::onAvatarNameCache, _1, _2, user_data));
             }
         }
     }
@@ -426,9 +422,11 @@ void LLPanelGroupInvite::impl::onAvatarNameCache(const LLUUID& agent_id,
 
     if (selfp)
     {
-        if (selfp->mAvatarNameCacheConnection.connected())
+        auto found = selfp->mAvatarNameCacheConnections.find(agent_id);
+        if (found != selfp->mAvatarNameCacheConnections.end())
         {
-            selfp->mAvatarNameCacheConnection.disconnect();
+            found->second.disconnect();
+            selfp->mAvatarNameCacheConnections.erase(found);
         }
         std::vector<std::string> names;
         uuid_vec_t agent_ids;
@@ -513,6 +511,7 @@ void LLPanelGroupInvite::addUsers(uuid_vec_t& agent_ids)
                 //when there is no cached name we should remove resident from agent_ids list to avoid breaking of sequence
                 // removed id will be added in callback
                 agent_ids.erase(agent_ids.begin() + i);
+                --i; // the next id now sits at index i
             }
             else
             {
