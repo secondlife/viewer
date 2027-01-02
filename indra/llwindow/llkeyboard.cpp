@@ -166,6 +166,21 @@ void LLKeyboard::resetKeyDownAndHandle()
     mCurTranslatedKey = KEY_NONE;
 }
 
+void LLKeyboard::reconcileModifierKey(KEY key, bool is_down)
+{
+    if (mKeyLevel[key] && !is_down)
+    {
+        handleTranslatedKeyUp(key, currentMask(false));
+    }
+    else if (!mKeyLevel[key] && is_down)
+    {
+        mKeyLevel[key] = true;
+        mKeyLevelTimer[key].reset();
+        mKeyLevelFrameCount[key] = 0;
+        mKeyRepeated[key] = false;
+    }
+}
+
 // BUG this has to be called when an OS dialog is shown, otherwise modifier key state
 // is wrong because the keyup event is never received by the main window. JC
 void LLKeyboard::resetKeys()
