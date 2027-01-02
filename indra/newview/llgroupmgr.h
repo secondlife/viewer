@@ -329,6 +329,7 @@ private:
     bool                mGroupPropertiesDataComplete;
 
     bool                mPendingRoleMemberRequest;
+    bool                mPendingPowerRecalc;
     F32                 mAccessTime;
 
     // Generate a new ID every time mMembers

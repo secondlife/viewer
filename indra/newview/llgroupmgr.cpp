@@ -231,6 +231,7 @@ LLGroupMgrGroupData::LLGroupMgrGroupData(const LLUUID& id) :
     mRoleMemberDataComplete(false),
     mGroupPropertiesDataComplete(false),
     mPendingRoleMemberRequest(false),
+    mPendingPowerRecalc(false),
     mAccessTime(0.0f),
     mPendingBanRequest(false)
 {
@@ -728,13 +729,27 @@ void LLGroupMgrGroupData::sendRoleChanges()
         LLGroupMgr::getInstance()->sendGroupRoleDataRequest(getID());
     }
 
+    // Either of them removes the role-member pairs, so request those again
+    if (need_role_cleanup || need_role_data)
+    {
+        LLGroupMgr::getInstance()->sendGroupRoleMembersRequest(getID());
+    }
+
     // Clean up change lists
     mRoleChanges.clear();
 
     // Recalculate all the agent powers because role powers have now changed.
     if (need_power_recalc)
     {
-        recalcAllAgentPowers();
+        if (mRoleMemberDataComplete)
+        {
+            recalcAllAgentPowers();
+        }
+        else
+        {
+            // Without the role-member pairs all powers would become 0, so wait for them
+            mPendingPowerRecalc = true;
+        }
     }
 }
 
@@ -1333,6 +1348,12 @@ void LLGroupMgr::processGroupRoleMembersReply(LLMessageSystem* msg, void** data)
 
         group_datap->mRoleMemberDataComplete= true;
         group_datap->mRoleMembersRequestID.setNull();
+
+        if (group_datap->mPendingPowerRecalc)
+        {
+            group_datap->mPendingPowerRecalc = false;
+            group_datap->recalcAllAgentPowers();
+        }
     }
 
     group_datap->mChanged = true;
