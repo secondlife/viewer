@@ -2914,8 +2914,6 @@ void LLViewerWindow::draw()
     stop_glerror();
 
     LLUI::setLineWidth(1.f);
-
-    LLUI::setLineWidth(1.f);
     // Reset any left-over transforms
     gGL.matrixMode(LLRender::MM_MODELVIEW);
 
