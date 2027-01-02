@@ -3682,6 +3682,12 @@ void process_kill_object(LLMessageSystem *mesgsys, void **user_data)
         if (id == LLUUID::null)
         {
             LL_DEBUGS("Messaging") << "Unknown kill for local " << local_id << LL_ENDL;
+            // It may be known from the object cache only and not created yet. Drop the entry, or the object
+            // is created from it later although the region has deleted it
+            if (delete_object && regionp)
+            {
+                regionp->killCacheEntry(local_id);
+            }
             continue;
         }
         else
