@@ -440,6 +440,7 @@ Cron Stardust
 	STORM-1920
 	OPEN-209
 	STORM-2017
+	secondlife/viewer#7048
 Cypren Christenson
 	STORM-417
 Dante Tucker

@@ -44,6 +44,24 @@ LLFetchedGLTFMaterial::LLFetchedGLTFMaterial()
 
 }
 
+LLFetchedGLTFMaterial::LLFetchedGLTFMaterial(const LLFetchedGLTFMaterial& rhs)
+    : LLGLTFMaterial(rhs)
+    , mBaseColorTexture(rhs.mBaseColorTexture)
+    , mNormalTexture(rhs.mNormalTexture)
+    , mMetallicRoughnessTexture(rhs.mMetallicRoughnessTexture)
+    , mEmissiveTexture(rhs.mEmissiveTexture)
+    , mExpectedFlusTime(rhs.mExpectedFlusTime)
+    , mActive(rhs.mActive)
+    , mFetching(rhs.mFetching)
+    , mFetchSuccess(rhs.mFetchSuccess)
+    , materialCompleteCallbacks(rhs.materialCompleteCallbacks)
+{
+    for (S32 i = 0; i < GLTF_TEXTURE_INFO_COUNT; ++i)
+    {
+        mLocalBakeTextures[i] = rhs.mLocalBakeTextures[i];
+    }
+}
+
 LLFetchedGLTFMaterial::~LLFetchedGLTFMaterial()
 {
 

@@ -41,6 +41,9 @@ class LLFetchedGLTFMaterial: public LLGLTFMaterial
     friend class LLTerrainMaterials;
 public:
     LLFetchedGLTFMaterial();
+    // A copy starts with no texture entries: faces register with the material they use, and a render
+    // material copied per face must not carry the set of every face of its source.
+    LLFetchedGLTFMaterial(const LLFetchedGLTFMaterial& rhs);
     virtual ~LLFetchedGLTFMaterial();
 
     LLFetchedGLTFMaterial& operator=(const LLFetchedGLTFMaterial& rhs);
