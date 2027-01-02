@@ -119,7 +119,8 @@ private:
     LLTextBox*          mSaleToText;
     LLAccordionCtrl*    mAccordionCtrl;
 
-    boost::signals2::scoped_connection mAvatarNameCacheConnection;
+    boost::signals2::scoped_connection mRegionOwnerNameCacheConnection;
+    boost::signals2::scoped_connection mSaleToNameCacheConnection;
 };
 
 #endif // LL_LLPANELPLACEPROFILE_H
