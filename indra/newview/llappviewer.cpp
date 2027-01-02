@@ -6177,6 +6177,7 @@ void LLAppViewer::idleNameCache()
 
 
 constexpr F32 CHECK_MESSAGES_DEFAULT_MAX_TIME = 0.020f; // 50 ms = 50 fps (just for messages!)
+constexpr F32 CHECK_MESSAGES_MAX_TIME_LIMIT = 1.f; // the time never grows past this
 static F32 CheckMessagesMaxTime = CHECK_MESSAGES_DEFAULT_MAX_TIME;
 
 static LLTrace::BlockTimerStatHandle FTM_IDLE_NETWORK("Idle Network");
@@ -6213,7 +6214,7 @@ void LLAppViewer::idleNetwork()
                 size_t num_buffered = gMessageSystem->getNumDecodedPending();
                 if (num_buffered > (size_t)total_decoded)
                 {
-                    CheckMessagesMaxTime *= 1.035f;
+                    CheckMessagesMaxTime = llmin(CheckMessagesMaxTime * 1.035f, CHECK_MESSAGES_MAX_TIME_LIMIT);
                 }
                 else if (num_buffered == 0)
                 {
@@ -6231,6 +6232,12 @@ void LLAppViewer::idleNetwork()
             {
                 break;
             }
+        }
+
+        // A burst mostly ends with everything read before the time is up
+        if (gMessageSystem->getNumDecodedPending() == 0)
+        {
+            CheckMessagesMaxTime = CHECK_MESSAGES_DEFAULT_MAX_TIME;
         }
 
         gServicePump->pump();
