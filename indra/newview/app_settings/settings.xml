@@ -4094,6 +4094,17 @@
       <key>Value</key>
       <string />
     </map>
+    <key>JoystickReenableOnConnect</key>
+    <map>
+      <key>Comment</key>
+      <string>Whether to turn the joystick on when a device is found: 1 = JoystickEnabled was switched off only because no device was connected, 0 = don't, -1 = unknown (settings from an older viewer; behave like it did).</string>
+      <key>Persist</key>
+      <integer>1</integer>
+      <key>Type</key>
+      <string>S32</string>
+      <key>Value</key>
+      <integer>-1</integer>
+    </map>
   <key>JoystickDeviceUUID</key>
   <map>
     <key>Comment</key>

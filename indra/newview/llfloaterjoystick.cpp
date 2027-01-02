@@ -81,10 +81,11 @@ BOOL CALLBACK di8_list_devices_callback(LPCDIDEVICEINSTANCE device_instance_ptr,
     {
         // We always include the device if it is from 3DConnexion, otherwise
         // if the GameControl feature is enabled then we perfer to route other devices to it.
-        std::string product_name = ll_convert<std::string>(std::wstring(device_instance_ptr->tszProductName));
-        bool include_device = LLViewerJoystick::is3DConnexionDevice(product_name);
+        // The same check as di8_devices_callback(), which opens the device: e.g. a
+        // Universal Receiver's mouse interface isn't listed, since it won't open.
+        std::optional<std::string> device_name = LLViewerJoystick::get3DConnexionDeviceName(device_instance_ptr);
 
-        if (include_device)
+        if (device_name)
         {
             S32 size = sizeof(GUID);
             LLSD::Binary data; //just an std::vector
@@ -93,7 +94,7 @@ BOOL CALLBACK di8_list_devices_callback(LPCDIDEVICEINSTANCE device_instance_ptr,
 
             LLFloaterJoystick * floater = (LLFloaterJoystick*)pvRef;
             LLSD value = data;
-            floater->addDevice(product_name, value);
+            floater->addDevice(*device_name, value);
         }
     }
     return DIENUM_CONTINUE;
@@ -117,6 +118,24 @@ void LLFloaterJoystick::draw()
 {
     LLViewerJoystick* joystick(LLViewerJoystick::getInstance());
     bool joystick_inited = joystick->isJoystickInitialized();
+    if (mJoystickInitialized != joystick_inited && !mUserChoseDevice)
+    {
+        // A device was plugged in or removed while the floater was open, and
+        // that may have changed these (see LLViewerJoystick::finishDeviceSetup()).
+        // It wasn't the user's doing, so cancel() mustn't undo it.
+        mJoystickEnabled = gSavedSettings.getBOOL("JoystickEnabled");
+        mJoystickReenableOnConnect = static_cast<EJoystickReenableOnConnect>(gSavedSettings.getS32("JoystickReenableOnConnect"));
+    }
+    std::string initialized_setting = gSavedSettings.getString("JoystickInitialized");
+    if (initialized_setting != mJoystickInitializedSetting && !mUserChoseDevice)
+    {
+        // A device was set up for the first time while the floater was open
+        // (hotplug), so finishDeviceSetup() applied its defaults.  Keep them on
+        // cancel(): JoystickInitialized now says they were applied, so they
+        // wouldn't be applied again.
+        mJoystickInitializedSetting = initialized_setting;
+        initDeviceDefaultsFromSettings();
+    }
     if (!mHasDeviceList
         || mJoystickInitialized != joystick_inited
         || (joystick->isDeviceUUIDSet() && joystick->getDeviceUUID().asUUID() != mCurrentDeviceId)
@@ -164,7 +183,7 @@ bool LLFloaterJoystick::postBuild()
     mJoysticksCombo = getChild<LLComboBox>("joystick_combo");
     childSetCommitCallback("joystick_combo",onCommitJoystickEnabled,this);
     mCheckFlycamEnabled = getChild<LLCheckBoxCtrl>("JoystickFlycamEnabled");
-    childSetCommitCallback("JoystickFlycamEnabled",onCommitJoystickEnabled,this);
+    childSetCommitCallback("JoystickFlycamEnabled",onCommitFlycamEnabled,this);
 
     childSetAction("SpaceNavigatorDefaults", onClickRestoreSNDefaults, this);
     childSetAction("cancel_btn", onClickCancel, this);
@@ -184,8 +203,21 @@ LLFloaterJoystick::~LLFloaterJoystick()
 void LLFloaterJoystick::initFromSettings()
 {
     mJoystickEnabled = gSavedSettings.getBOOL("JoystickEnabled");
+    mJoystickReenableOnConnect = static_cast<EJoystickReenableOnConnect>(gSavedSettings.getS32("JoystickReenableOnConnect"));
+    mUserChoseDevice = false;
     mJoystickId = gSavedSettings.getLLSD("JoystickDeviceUUID");
+    mJoystickInitializedSetting = gSavedSettings.getString("JoystickInitialized");
 
+    mAvatarEnabled = gSavedSettings.getBOOL("JoystickAvatarEnabled");
+    mBuildEnabled = gSavedSettings.getBOOL("JoystickBuildEnabled");
+    mFlycamEnabled = gSavedSettings.getBOOL("JoystickFlycamEnabled");
+
+    initDeviceDefaultsFromSettings();
+}
+
+// The values that LLViewerJoystick::setSNDefaults() sets
+void LLFloaterJoystick::initDeviceDefaultsFromSettings()
+{
     mJoystickAxis[0] = gSavedSettings.getS32("JoystickAxis0");
     mJoystickAxis[1] = gSavedSettings.getS32("JoystickAxis1");
     mJoystickAxis[2] = gSavedSettings.getS32("JoystickAxis2");
@@ -197,10 +229,6 @@ void LLFloaterJoystick::initFromSettings()
     m3DCursor = gSavedSettings.getBOOL("Cursor3D");
     mAutoLeveling = gSavedSettings.getBOOL("AutoLeveling");
     mZoomDirect  = gSavedSettings.getBOOL("ZoomDirect");
-
-    mAvatarEnabled = gSavedSettings.getBOOL("JoystickAvatarEnabled");
-    mBuildEnabled = gSavedSettings.getBOOL("JoystickBuildEnabled");
-    mFlycamEnabled = gSavedSettings.getBOOL("JoystickFlycamEnabled");
 
     mAvatarAxisScale[0] = gSavedSettings.getF32("AvatarAxisScale0");
     mAvatarAxisScale[1] = gSavedSettings.getF32("AvatarAxisScale1");
@@ -260,8 +288,25 @@ void LLFloaterJoystick::refresh()
 
 bool LLFloaterJoystick::addDeviceCallback(std::string &name, LLSD& value, void* userdata)
 {
+    // Only list 3Dconnexion devices: ndof won't open anything else
+    // (generic game controllers belong to LLGameControl)
+    if (!LLViewerJoystick::is3DConnexionDeviceData(value))
+    {
+        return false; // keep searching
+    }
     LLFloaterJoystick * floater = (LLFloaterJoystick*)userdata;
-    floater->mJoysticksCombo->add(name, value, ADD_BOTTOM, 1);
+    std::string label = name;
+    if (label.empty())
+    {
+        // macOS: a device whose names neither the viewer nor libndofdev could
+        // read; name it by its USB ids
+        label = LLViewerJoystick::get3DConnexionDeviceName((U16)value["vendor_id"].asInteger(),
+                                                           (U16)value["product_id"].asInteger(), label,
+                                                           (U16)value["usage_page"].asInteger(),
+                                                           (U16)value["usage"].asInteger())
+                    .value_or(label);
+    }
+    floater->mJoysticksCombo->add(label, value, ADD_BOTTOM, 1);
     return false; // keep searching
 }
 
@@ -309,8 +354,8 @@ void LLFloaterJoystick::refreshListOfDevices()
 #endif
         // We always include the device if it is from 3DConnexion, otherwise we only
         // support the device in this context when GameControl feature is disabled.
-        std::string desc = LLViewerJoystick::getInstance()->getDescription();
-        bool include_device = LLViewerJoystick::is3DConnexionDevice(desc);
+        std::string desc = joystick->getDescription();
+        bool include_device = joystick->isLikeSpaceNavigator();
 
         if (include_device)
         {
@@ -355,7 +400,11 @@ void LLFloaterJoystick::refreshListOfDevices()
 void LLFloaterJoystick::cancel()
 {
     gSavedSettings.setBOOL("JoystickEnabled", mJoystickEnabled);
+    gSavedSettings.setS32("JoystickReenableOnConnect", mJoystickReenableOnConnect);
     gSavedSettings.setLLSD("JoystickDeviceUUID", mJoystickId);
+    // Restored with the values below: if they're the ones from before
+    // setSNDefaults() ran, it must run again when the device is next set up.
+    gSavedSettings.setString("JoystickInitialized", mJoystickInitializedSetting);
 
     gSavedSettings.setS32("JoystickAxis0", mJoystickAxis[0]);
     gSavedSettings.setS32("JoystickAxis1", mJoystickAxis[1]);
@@ -425,6 +474,7 @@ void LLFloaterJoystick::cancel()
 void LLFloaterJoystick::onCommitJoystickEnabled(LLUICtrl*, void *joy_panel)
 {
     LLFloaterJoystick* self = (LLFloaterJoystick*)joy_panel;
+    self->mUserChoseDevice = true;
 
     LLSD value = self->mJoysticksCombo->getValue();
     bool joystick_enabled = true;
@@ -446,13 +496,40 @@ void LLFloaterJoystick::onCommitJoystickEnabled(LLUICtrl*, void *joy_panel)
     // Don't force the flycam off here: it's shared with keyboard and game
     // controller input, and disabling this device (or its flycam option) only
     // needs to stop its own input, which moveFlycam() and scanJoystick() check.
+    // The user chose: don't turn the joystick back on behind their back when
+    // a device shows up (see LLViewerJoystick::finishDeviceSetup()).
 
+    gSavedSettings.setS32("JoystickReenableOnConnect", JROC_NO);
     LLViewerJoystick::getInstance()->saveDeviceIdToSettings();
 
     std::string device_string = LLViewerJoystick::getInstance()->getDeviceUUIDString();
     LL_DEBUGS("Joystick") << "Selected " << device_string << " as joystick." << LL_ENDL;
 
     self->refreshListOfDevices();
+}
+
+// The Flycam checkbox (bound to JoystickFlycamEnabled) only affects the flycam:
+// unlike onCommitJoystickEnabled(), it must not touch JoystickEnabled or
+// JoystickReenableOnConnect, so ticking it while the device is unplugged (combo
+// showing "None") doesn't stop the joystick coming back on when it returns.
+void LLFloaterJoystick::onCommitFlycamEnabled(LLUICtrl*, void *joy_panel)
+{
+    LLFloaterJoystick* self = (LLFloaterJoystick*)joy_panel;
+    turnOffFlycamIfDisabled(gSavedSettings.getBOOL("JoystickEnabled"),
+                            self->mCheckFlycamEnabled->get());
+}
+
+void LLFloaterJoystick::turnOffFlycamIfDisabled(bool joystick_enabled, bool flycam_enabled)
+{
+    if (!joystick_enabled || !flycam_enabled)
+    {
+        // Turn off flycam
+        LLViewerJoystick* joystick(LLViewerJoystick::getInstance());
+        if (joystick->getOverrideCamera())
+        {
+            joystick->toggleFlycam();
+        }
+    }
 }
 
 void LLFloaterJoystick::onClickRestoreSNDefaults(void *joy_panel)
