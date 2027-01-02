@@ -8564,6 +8564,19 @@ void LLPipeline::renderDeferredLighting()
             }
             deferred_light_target->flush();
         }
+        else
+        {
+            // When shadows are disabled (RenderShadowDetail == 0) and SSAO is
+            // off, deferredLight is not cleared by the sun shadow pass above.
+            // Without clearing it here, deferredLight retains stale shadow data
+            // from the previous frame, causing projector lights to appear dimmed
+            // or missing when shadows are turned off. Clear to white so that
+            // projector lights render at full intensity additively.
+            deferred_light_target->bindTarget();
+            glClearColor(1, 1, 1, 1);
+            deferred_light_target->clear(GL_COLOR_BUFFER_BIT);
+            deferred_light_target->flush();
+        }
 
         if (RenderDeferredSSAO && !gCubeSnapshot)
         {
