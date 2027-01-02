@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<contents>
+	<rows name="flycam_move_forward">
+		<columns name="lst_action" value="フライカム：前進"/>
+	</rows>
+	<rows name="flycam_move_backward">
+		<columns name="lst_action" value="フライカム：後退"/>
+	</rows>
+	<rows name="flycam_truck_left">
+		<columns name="lst_action" value="フライカム：左へ平行移動"/>
+	</rows>
+	<rows name="flycam_truck_right">
+		<columns name="lst_action" value="フライカム：右へ平行移動"/>
+	</rows>
+	<rows name="flycam_move_up">
+		<columns name="lst_action" value="フライカム：上昇"/>
+	</rows>
+	<rows name="flycam_move_down">
+		<columns name="lst_action" value="フライカム：下降"/>
+	</rows>
+	<rows name="flycam_yaw_left">
+		<columns name="lst_action" value="フライカム：左を向く"/>
+	</rows>
+	<rows name="flycam_yaw_right">
+		<columns name="lst_action" value="フライカム：右を向く"/>
+	</rows>
+	<rows name="flycam_pitch_up">
+		<columns name="lst_action" value="フライカム：上を向く"/>
+	</rows>
+	<rows name="flycam_pitch_down">
+		<columns name="lst_action" value="フライカム：下を向く"/>
+	</rows>
+	<rows name="flycam_unroll">
+		<columns tool_tip="フライカムの傾きを水平に戻します。" name="lst_action" value="フライカム：傾きを戻す"/>
+	</rows>
+	<rows name="toggle_flycam">
+		<columns tool_tip="フライカムのオン／オフを切り替えます。" name="lst_action" value="フライカム切り替え"/>
+	</rows>
+</contents>

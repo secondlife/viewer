@@ -1,0 +1,35 @@
+<panel label="場所" name="panel_dir_places">
+	<string name="searching_text">
+		検索しています…
+	</string>
+	<string name="not_found_text">
+		見つかりませんでした。
+	</string>
+	<text name="find">
+		検索語句を入力：
+	</text>
+	<combo_box name="Category">
+		<combo_item label="全カテゴリ" name="AnyCategory"/>
+		<combo_item label="Linden所在地" name="LindenLocation"/>
+		<combo_item label="芸術と文化" name="Arts&amp;Culture"/>
+		<combo_item label="ビジネス" name="Business"/>
+		<combo_item label="教育的" name="Educational"/>
+		<combo_item label="ゲーム" name="Gaming"/>
+		<combo_item label="たまり場" name="Hangout"/>
+		<combo_item label="新住民歓迎" name="NewcomerFriendly"/>
+		<combo_item label="公園と自然" name="Parks&amp;Nature"/>
+		<combo_item label="住居用" name="Residential"/>
+		<combo_item label="ショッピング" name="Shopping"/>
+		<combo_item label="Adult" name="Adult"/>
+		<combo_item label="その他" name="Other"/>
+	</combo_box>
+	<icon name="rating_icon_general" tool_tip="General"/>
+	<icon name="rating_icon_adult" tool_tip="Adult"/>
+	<button name="Search" label="検索"/>
+	<scroll_list name="results">
+		<column label="名前" name="name"/>
+		<column label="トラフィック" name="dwell"/>
+	</scroll_list>
+	<button tool_tip="前のページに戻ります。" name="prev_btn"/>
+	<button tool_tip="次のページに進みます。" name="next_btn"/>
+</panel>

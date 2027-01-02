@@ -1,43 +1,32 @@
 <?xml version="1.0" encoding="utf-8" standalone="yes"?>
 <panel label="サウンド" name="Preference Media panel">
 	<panel.string name="middle_mouse">
-		中央のボタン
+		マウスボタン中央
 	</panel.string>
 	<panel.string name="button4_mouse">
-		マウスボタン4
+		マウスボタン４
 	</panel.string>
 	<panel.string name="button5_mouse">
-		マウスボタン5
+		マウスボタン５
 	</panel.string>
 	<slider label="全体のボリューム" name="System Volume"/>
-	<button name="mute_audio"/>
-	<check_box name="mute_when_minimized"/>
-	<text name="mute_chb_label">
-		最小化時にミュート
-	</text>
+	<check_box name="mute_when_minimized" label="最小化時にミュート"/>
 	<slider label="ボタン" name="UI Volume"/>
-	<button name="mute_audio"/>
 	<slider label="環境音" name="Wind Volume"/>
-	<button name="mute_audio"/>
 	<slider label="効果音" name="SFX Volume"/>
-	<button name="mute_audio"/>
 	<slider label="ストリーミング音楽" name="Music Volume"/>
-	<button name="mute_audio"/>
 	<check_box label="有効" name="enable_music"/>
 	<slider label="メディア" name="Media Volume"/>
-	<button name="mute_audio"/>
 	<check_box label="有効" name="enable_media"/>
 	<slider label="ボイスチャット" name="Voice Volume"/>
-	<button name="mute_audio"/>
 	<check_box label="有効" name="enable_voice_check"/>
 	<text name="Listen media from">
-		メディアとサウンドの聞き取り位置：
-	</text>
-	<radio_group name="media_ear_location">
-		<radio_item label="カメラの位置" name="0"/>
-		<radio_item label="アバターの位置" name="1"/>
-	</radio_group>
-	<check_box name="media_show_on_others_btn" tool_tip="このチェックを外すと、近くにいる他のアバターに取り付けられたメディアを非表示にします。" label="他のアバターに取り付けられたメディアを再生する"/>
+				メディアとサウンドの聞き取り位置
+			</text>
+	<combo_box name="media_ear_location_combo">
+		<item name="camera_position" label="カメラの位置"/>
+		<item name="avatar_position" label="アバターの位置"/>
+	</combo_box>
 	<text name="media_autoplay_label">
 		メディアの自動再生
 	</text>
@@ -46,16 +35,24 @@
 		<item label="常に再生" name="autoplay_enabled" value="1"/>
 		<item label="その都度確認" name="autoplay_ask" value="2"/>
 	</combo_box>
-	<text name="Listen from">
-		ボイスの聞き取り位置：
-	</text>
-	<radio_group name="ear_location">
-		<radio_item label="カメラの位置" name="0"/>
-		<radio_item label="アバターの位置" name="1"/>
+	<text name="media_firstinteract_label">
+				メディアの開始インタラクト
+			</text>
+	<combo_box name="media_first_interact_combo" tool_tip="読み込み済みのメディアのうち、操作を始める前に最初のクリックでフォーカスを当てる必要がないものを設定します。これにより、フォーカスのためのクリックを省いて、クリックを直接メディアに渡すことができます。各オプションには、それより前のオプションの対象も含まれます。">
+		<item name="media_first_click_none" label="無効"/>
+		<item name="media_first_click_hud" label="装着しているＨＵＤ"/>
+		<item name="media_first_click_own" label="自身のオブジェクト"/>
+		<item name="media_first_click_friend" label="フレンドのオブジェクト"/>
+		<item name="media_first_click_group" label="グループのオブジェクト"/>
+		<item name="media_first_click_land" label="土地所有者のオブジェクト"/>
+		<item name="media_first_interact_any" label="誰かのオブジェクト"/>
+		<item name="media_first_click_all" label="すべてのＭＯＡＰ"/>
+	</combo_box>
+	<check_box name="media_show_on_others_btn" tool_tip="チェックを外すと、近くにある他のアバターに添付されたメディアが非表示になります。" label="他のアバターに装着されたメディアを再生する"/>
+	<check_box name="media_huds_autoplay" tool_tip="チェックを外すと、ＨＵＤは標準のメディア自動再生設定に従います。" label="ＨＵＤに装着されたメディアを自動再生する"/>
+	<text name="bluetooth_lbl">Bluetoothのみ</text>
+	<radio_group name="bluetooth_behavior">
+		<radio_item name="better_voice" label="ボイス優先"/>
+		<radio_item name="better_audio" label="インワールドの音声優先"/>
 	</radio_group>
-	<check_box label="喋るときにアバターの口を動かす" name="enable_lip_sync"/>
-	<check_box label="ボイスチャットをトグルモードにする" name="push_to_talk_toggle_check" tool_tip="トグルモードでは、トリガーキーを押すことでマイクのオン／オフを切り替えます。そうでない場合は、トリガーキーを押している間だけマイクがオンになります。"/>
-	<check_box name="gesture_audio_play_btn" tool_tip="ジェスチャーからのサウンドを聞くにはこれを選択" label="ゼスチャーのサウンドを再生"/>
-	<button label="入出力機器の設定" name="device_settings_btn"/>
-	<panel name="device_settings_panel"/>
 </panel>

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<floater name="floater_combat_settings" title="戦闘設定">
+	<check_box name="allow_damage_check" label="戦闘を有効にする"/>
+	<check_box name="combat_restrict_log" label="戦闘ログを制限する"/>
+	<check_box name="combat_allow_damage_adjust" label="ダメージの調整を許可"/>
+	<check_box name="combat_restore_health" label="死亡時に体力を回復"/>
+	<text name="combat_on_death_text" label="死亡時">
+		死亡時：
+	</text>
+	<combo_box name="combat_on_death">
+		<combo_box.item name="item0" label="ホームにテレポート"/>
+		<combo_box.item name="item1" label="区画のランディング地点"/>
+		<combo_box.item name="item2" label="リージョンのテレハブ"/>
+		<combo_box.item name="item3" label="何もしない"/>
+	</combo_box>
+	<spinner name="combat_dps_spin" label="ダメージ制限（ＤＰＳ）："/>
+	<spinner name="combat_damage_limit" label="ダメージの上限："/>
+	<spinner name="combat_hps_spin" label="体力の回復速度（ＨＰＳ）："/>
+	<spinner name="combat_invuln_spin" label="無敵時間（秒）："/>
+	<button name="ok_btn" label="ＯＫ"/>
+	<button name="cancel_btn" label="キャンセル"/>
+</floater>

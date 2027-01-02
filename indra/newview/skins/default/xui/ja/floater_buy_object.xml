@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8" standalone="yes"?>
-<floater name="contents" title="オブジェクトのコピーを購入">
+<floater title="オブジェクトの複製を購入" name="contents">
 	<floater.string name="title_buy_text">
 		購入
 	</floater.string>
@@ -7,7 +7,7 @@
 		以下を購入：
 	</floater.string>
 	<floater.string name="no_copy_text">
-		（コピー不可）
+		（複製不可）
 	</floater.string>
 	<floater.string name="no_modify_text">
 		（修正不可）
@@ -15,11 +15,14 @@
 	<floater.string name="no_transfer_text">
 		（再販・譲渡不可）
 	</floater.string>
+	<floater.string name="mupliple_selected">
+		複数の選択
+	</floater.string>
 	<text name="contents_text">
 		中身：
 	</text>
 	<text name="buy_text">
-		次の売り手から L$ [AMOUNT]で購入：
+		以下の販売者からL$ [AMOUNT]で購入：
 	</text>
 	<text name="buy_name_text">
 		[NAME]？

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8" standalone="yes"?>
-<floater label="場所" name="gestures" title="ジェスチャー">
+<floater label="ジェスチャー" title="ジェスチャー" name="gestures">
 	<floater.string name="loading">
 		読み込んでいます…。
 	</floater.string>
@@ -12,16 +12,15 @@
 	<scroll_list name="gesture_list">
 		<scroll_list.columns label="名前" name="name"/>
 		<scroll_list.columns label="チャット" name="trigger"/>
-		<scroll_list.columns label="" name="key"/>
 		<scroll_list.columns label="キー" name="shortcut"/>
 	</scroll_list>
-	<panel label="bottom_panel" name="bottom_panel">
-		<menu_button name="gear_btn" tool_tip="詳細オプション"/>
-		<button name="new_gesture_btn" tool_tip="新しいジェスチャーを作成"/>
-		<button name="activate_btn" tool_tip="選択したジェスチャーの有効化／無効化"/>
-		<button name="del_btn" tool_tip="このジェスチャーを削除"/>
+	<panel name="bottom_panel" label="ボトムパネル">
+		<menu_button tool_tip="詳細オプションを表示します。" name="gear_btn"/>
+		<button tool_tip="新しいジェスチャーを作成します。" name="new_gesture_btn"/>
+		<button tool_tip="選択したジェスチャーの有効化／無効化します。" name="activate_btn"/>
+		<button tool_tip="このジェスチャを削除します。" name="del_btn"/>
 	</panel>
-	<button label="編集" name="edit_btn" tool_tip="選択したジェスチャーの編集ウィンドウを開く。"/>
-	<button label="再生" name="play_btn" tool_tip="インワールドで選択したジェスチャーを実行する。"/>
+	<button label="編集" tool_tip="選択したジェスチャーの編集ウィンドウを開きます。" name="edit_btn"/>
+	<button label="再生" tool_tip="インワールドで選択したジェスチャーを実行します。" name="play_btn"/>
 	<button label="停止" name="stop_btn"/>
 </floater>

@@ -9,29 +9,43 @@
 	<panel.string name="ItemcountUnknown">
 		[ITEM_COUNT]個のアイテムと[CATEGORY_COUNT]個のフォルダーを取得しました。[FILTER]
 	</panel.string>
-    <panel.string name="inventory_title">インベントリ</panel.string>
+	<panel.string name="inventory_title">インベントリ</panel.string>
+	<panel.string name="default_mode_btn">
+		マルチフォルダモード
+	</panel.string>
+	<panel.string name="single_folder_mode_btn">
+		シングルフォルダモード
+	</panel.string>
 	<text name="ItemcountText">
 		アイテム：
 	</text>
-    <layout_stack name="top_stack">
-        <layout_panel name="filter_layout_panel">
-            <combo_box name="search_type">
-                <item label="名前" name="Name" value="search_by_name"/>
-                <item label="制作者" name="Creator" value="search_by_creator"/>
-                <item label="説明" name="Description" value="search_by_description"/>
-                <item label="UUID" name="UUID" value="search_by_UUID"/>
-            </combo_box>
-            <menu_button tool_tip="検索表示オプションを表示" name="options_visibility_btn"/>
-            <filter_editor label="検索用語を入力する" name="inventory search editor"/>
-            <menu_button name="options_gear_btn" tool_tip="オプションを表示します。"/>
-            <button name="add_btn" tool_tip="新しいアイテムを追加します。"/>
-        </layout_panel>
-    </layout_stack>
-    <panel name="default_inventory_panel">
-        <tab_container name="inventory filter tabs">
-            <inventory_panel label="インベントリ" name="All Items"/>
-            <recent_inventory_panel label="最新" name="Recent Items"/>
-            <inventory_panel label="着用中" name="Worn Items"/>
-        </tab_container>
-    </panel>
+	<layout_stack name="top_stack">
+		<layout_panel name="nav_buttons">
+			<button tool_tip="戻ります。" name="back_btn"/>
+			<button tool_tip="進みます。" name="forward_btn"/>
+			<button tool_tip="上の階層に移動します。" name="up_btn"/>
+		</layout_panel>
+		<layout_panel name="filter_layout_panel">
+			<combo_box name="search_type" tool_tip="検索条件を選択します。">
+				<item label="名前" name="Name" value="search_by_name"/>
+				<item label="制作者" name="Creator" value="search_by_creator"/>
+				<item label="説明" name="Description" value="search_by_description"/>
+				<item label="ＵＵＩＤで" name="UUID" value="search_by_UUID"/>
+			</combo_box>
+			<menu_button tool_tip="検索表示オプションを表示" name="options_visibility_btn"/>
+			<filter_editor label="検索語句" name="inventory search editor"/>
+			<menu_button name="options_gear_btn" tool_tip="オプションを表示します。"/>
+			<menu_button tool_tip="表示／並べ替えオプションメニューを表示します。" name="view_btn"/>
+			<button name="add_btn" tool_tip="新しいアイテムを追加します。"/>
+			<button tool_tip="表示モードを切り替えます。" name="view_mode_btn"/>
+		</layout_panel>
+	</layout_stack>
+	<panel name="default_inventory_panel">
+		<tab_container name="inventory filter tabs">
+			<inventory_panel label="インベントリ" name="All Items"/>
+			<recent_inventory_panel label="新着アイテム" name="Recent Items"/>
+			<worn_inventory_panel label="着用中" name="Worn Items"/>
+			<favorites_inventory_panel label="お気に入り" name="Favorites"/>
+		</tab_container>
+	</panel>
 </panel>

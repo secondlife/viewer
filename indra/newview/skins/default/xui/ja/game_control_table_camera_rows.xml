@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<contents>
+	<rows name="camera_actions">
+		<columns label="カメラの動き" name="action"/>
+	</rows>
+	<rows name="advance" value="前後">
+		<columns tool_tip="カメラを前後に移動します。" name="action" value="前進／後退"/>
+	</rows>
+	<rows name="pan" value="パン">
+		<columns tool_tip="カメラを左右にパンします。" name="action" value="左右にパン"/>
+	</rows>
+	<rows name="rise" value="上下">
+		<columns tool_tip="カメラを上下に移動します。" name="action" value="上昇／下降"/>
+	</rows>
+	<rows name="pitch" value="ピッチ">
+		<columns tool_tip="カメラの上下の角度を調整します。" name="action" value="上下の角度"/>
+	</rows>
+	<rows name="yaw" value="ヨー">
+		<columns tool_tip="カメラを左右に回転します。" name="action" value="左右に回転"/>
+	</rows>
+	<rows name="zoom" value="ズーム">
+		<columns tool_tip="カメラをズームイン／ズームアウトします。" name="action" value="ズームイン／アウト"/>
+	</rows>
+</contents>

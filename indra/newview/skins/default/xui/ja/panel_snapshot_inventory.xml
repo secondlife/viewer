@@ -1,22 +1,25 @@
 <?xml version="1.0" encoding="utf-8" standalone="yes"?>
 <panel name="panel_snapshot_inventory">
-	<icon name="title_icon"/>
 	<text name="title">
 		インベントリに保存
 	</text>
-	<view_border name="hr"/>
 	<combo_box label="解像度" name="texture_size_combo">
-		<combo_box.item label="現在のウィンドウ" name="CurrentWindow"/>
 		<combo_box.item label="小（128✕128）" name="Small(128x128)"/>
 		<combo_box.item label="中（256✕256）" name="Medium(256x256)"/>
 		<combo_box.item label="大（512✕512）" name="Large(512x512)"/>
+		<combo_box.item label="ワイド（1024x512）" name="Wide(1024x512)"/>
+		<combo_box.item name="Huge(1024x1024)" label="特大（1024✕1024）"/>
+		<combo_box.item label="フルワイド（2048x1024）" name="Full(2048x1024)"/>
+		<combo_box.item name="Full(2048x2048)" label="フル（2048✕2048）"/>
+		<combo_box.item label="現在のウィンドウ" name="CurrentWindow"/>
 		<combo_box.item label="カスタム" name="Custom"/>
 	</combo_box>
 	<spinner label="横幅✕高さ" name="inventory_snapshot_width"/>
-	<spinner label="" name="inventory_snapshot_height"/>
 	<check_box label="縦横比の固定" name="inventory_keep_aspect_check"/>
 	<text name="hint_lbl">
-		画像をインベントリに保存するには L$[UPLOAD_COST] の費用がかかります。画像をテクスチャとして保存するには平方形式の 1 つを選択してください。
+		画像をテクスチャとして保存する場合は、いずれかの正方形を選択してください。
+
+アップロード費用：L$ [UPLOAD_COST]
 	</text>
 	<button label="キャンセル" name="cancel_btn"/>
 	<button label="保存" name="save_btn"/>

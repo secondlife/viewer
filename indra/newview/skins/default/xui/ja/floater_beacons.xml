@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8" standalone="yes"?>
-<floater name="beacons" title="ビーコン（標識）">
+<floater title="ビーコン" name="beacons">
 	<panel name="beacons_panel">
 		<text name="label_show">
 			表示：
 		</text>
-		<check_box label="ビーコン（標識）" name="beacons"/>
+		<check_box label="ビーコン" name="beacons"/>
 		<check_box label="ハイライト" name="highlights"/>
-		<text name="beacon_width_label" tool_tip="ビーコンの幅">
+		<text tool_tip="ビーコンの幅を設定します。" name="beacon_width_label">
 			幅：
 		</text>
 		<text name="label_objects">
@@ -18,8 +18,8 @@
 		<check_box label="音源" name="sounds"/>
 		<check_box label="パーティクル源" name="particles"/>
 		<check_box label="メディア源" name="moapbeacon"/>
-		<text name="label_objects">
-			以下の向きを示す：
+		<text name="label_direction">
+			以下の方角を表示：
 		</text>
 		<check_box label="太陽" name="sun"/>
 		<check_box label="月" name="moon"/>

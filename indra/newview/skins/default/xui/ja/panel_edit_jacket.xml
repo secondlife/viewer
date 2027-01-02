@@ -1,15 +1,13 @@
 <?xml version="1.0" encoding="utf-8" standalone="yes"?>
 <panel name="edit_jacket_panel">
 	<panel name="avatar_jacket_color_panel">
-		<texture_picker label="上部テクスチャ" name="Upper Fabric" tool_tip="クリックして画像を選択します。"/>
-		<texture_picker label="下部テクスチャ" name="Lower Fabric" tool_tip="クリックして画像を選択します。"/>
-		<color_swatch label="色／明暗" name="Color/Tint" tool_tip="クリックしてカラーピッカーを開きます。"/>
+		<texture_picker label="上部テクスチャ" tool_tip="クリックで画像を選択します。" name="Upper Fabric"/>
+		<texture_picker label="下部テクスチャ" tool_tip="クリックで画像を選択します。" name="Lower Fabric"/>
+		<color_swatch label="色／色彩" tool_tip="クリックでカラーピッカーを開きます。" name="Color/Tint"/>
 	</panel>
 	<panel name="accordion_panel">
 		<accordion name="wearable_accordion">
-			<accordion_tab name="jacket_main_tab" title="ジャケット">
-				<scrolling_panel_list name="jacket_main_param_list"/>
-			</accordion_tab>
+			<accordion_tab title="ジャケット" name="jacket_main_tab"/>
 		</accordion>
 	</panel>
 </panel>

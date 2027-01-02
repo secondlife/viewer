@@ -19,14 +19,14 @@
 		形式：
 	</text>
 	<combo_box label="ファイル形式" name="local_format_combo">
-		<combo_box.item label="PNG（可逆圧縮）" name="PNG"/>
-		<combo_box.item label="JPEG" name="JPEG"/>
-		<combo_box.item label="BMP（可逆圧縮）" name="BMP"/>
+		<combo_box.item label="ＰＮＧ（可逆圧縮）" name="PNG"/>
+		<combo_box.item label="ＪＰＥＧ" name="JPEG"/>
+		<combo_box.item label="ＢＭＰ（可逆圧縮）" name="BMP"/>
 	</combo_box>
 	<slider label="品質：" name="image_quality_slider"/>
 	<button label="キャンセル" name="cancel_btn"/>
-	<flyout_button label="保存" name="save_btn" tool_tip="画像をファイルとして保存">
+	<flyout_button label="保存" tool_tip="画像をファイルとして保存" name="save_btn">
 		<flyout_button.item label="保存" name="save_item"/>
-		<flyout_button.item label="名前をつけて保存…" name="saveas_item"/>
+		<flyout_button.item label="別名で保存…" name="saveas_item"/>
 	</flyout_button>
 </panel>

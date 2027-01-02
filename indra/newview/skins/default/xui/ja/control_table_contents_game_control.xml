@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<contents>
+	<rows name="game_control_buttons">
+		<columns label="ゲームコントロールのボタン" name="lst_action"/>
+	</rows>
+</contents>

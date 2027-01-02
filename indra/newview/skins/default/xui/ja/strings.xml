@@ -1,31 +1,19 @@
 <?xml version="1.0" encoding="utf-8" standalone="yes"?>
 <strings>
-	<string name="SECOND_LIFE">
-		Second Life
-	</string>
-	<string name="APP_NAME">
-		Second Life
-	</string>
-	<string name="CAPITALIZED_APP_NAME">
-		SECOND LIFE
-	</string>
 	<string name="SECOND_LIFE_GRID">
 		Second Lifeグリッド
 	</string>
 	<string name="SUPPORT_SITE">
 		Second Lifeサポートポータル
 	</string>
-	<string name="StartupDetectingHardware">
-		ハードウェアの検出中です…
-	</string>
 	<string name="StartupLoading">
-		[APP_NAME]をインストール中です…
+		[APP_NAME]を読み込んでいます…
 	</string>
 	<string name="StartupClearingCache">
-		キャッシュをクリア中です…
+		キャッシュを消去しています…
 	</string>
 	<string name="StartupInitializingTextureCache">
-		テクスチャキャッシュを初期化中です…
+		テクスチャキャッシュを初期化しています…
 	</string>
 	<string name="StartupRequireDriverUpdate">
 		グラフィックを初期化できませんでした。グラフィックドライバを更新してください。
@@ -40,15 +28,15 @@
 	<string name="AboutPosition">
 		あなたは、現在[REGION]の[POSITION_LOCAL_0,number,1]，[POSITION_LOCAL_1,number,1]，[POSITION_LOCAL_2,number,1]にいます。
 位置は、&lt;nolink&gt;[HOSTNAME]&lt;/nolink&gt;です。
-SLURL：&lt;nolink&gt;[SLURL]&lt;/nolink&gt;
+ＳＬＵＲＬ：&lt;nolink&gt;[SLURL]&lt;/nolink&gt;
 （グローバル座標は、[POSITION_0,number,1]，[POSITION_1,number,1]，[POSITION_2,number,1]です。）
 [SERVER_VERSION]
 [SERVER_RELEASE_NOTES_URL]
 	</string>
 	<string name="AboutSystem">
-		CPU：[CPU]
+		ＣＰＵ：[CPU]
 メモリ：[MEMORY_MB]㎆
-OSのバージョン：[OS_VERSION]
+ＯＳのバージョン：[OS_VERSION]
 グラフィックカード製造元：[GRAPHICS_CARD_VENDOR]
 グラフィックカード:[GRAPHICS_CARD]
 	</string>
@@ -61,19 +49,19 @@ OSのバージョン：[OS_VERSION]
 	<string name="AboutSettings">
 		ウィンドウサイズ:[WINDOW_WIDTH]x[WINDOW_HEIGHT]
 フォントサイズ調整：[FONT_SIZE_ADJUSTMENT]pt
-UIスケーリング：[UI_SCALE]
+ＵＩスケーリング：[UI_SCALE]
 描画距離：[DRAW_DISTANCE]m
 帯域幅：[NET_BANDWITH]kbit/s
-LOD係数：[LOD_FACTOR]
+ＬｏＤ係数：[LOD_FACTOR]
 描画の質：[RENDER_QUALITY]
 テクスチャメモリ：[TEXTURE_MEMORY]㎆
 ディスクキャッシュ：[DISK_CACHE_INFO]
 	</string>
 	<string name="AboutOSXHiDPI">
-		高DPI表示モード：[HIDPI]
+		高ＤＰＩ表示モード：[HIDPI]
 	</string>
 	<string name="AboutLibs">
-		J2Cデコーダバージョン：[J2C_VERSION]
+		Ｊ２Ｃデコーダバージョン：[J2C_VERSION]
 オーディオドライババージョン：[AUDIO_DRIVER_VERSION]
 LibCEFバージョン：[LIBCEF_VERSION]
 LibVLCバージョン：[LIBVLC_VERSION]
@@ -85,8 +73,11 @@ LibVLCバージョン：[LIBVLC_VERSION]
 	<string name="AboutTime">
 		[year, datetime, slt]年[month, datetime, slt]月[day, datetime, slt]日 [hour, datetime, slt]:[min,datetime, slt]:[second,datetime,slt]
 	</string>
+	<string name="LocalTime">
+		[year, datetime, local]年[month, datetime, local]月[day, datetime, local]日　[hour, datetime, local]：[min, datetime, local]：[second,datetime, local]
+	</string>
 	<string name="ErrorFetchingServerReleaseNotesURL">
-		サーバーのリリースノートのURL取得時にエラーが発生しました。
+		サーバーのリリースノートのＵＲＬ取得時にエラーが発生しました。
 	</string>
 	<string name="BuildConfiguration">
 		ビルド構成
@@ -101,10 +92,10 @@ LibVLCバージョン：[LIBVLC_VERSION]
 		明るさ全開（レガシー）
 	</string>
 	<string name="LoginInProgress">
-		ログイン中です。[APP_NAME]の表示がフリーズする場合があります。しばらくお待ちください。
+		ログインしています。[APP_NAME]の表示がフリーズする場合があります。しばらくお待ちください。
 	</string>
 	<string name="LoginInProgressNoFrozen">
-		ログイン中です…
+		ログインしています…
 	</string>
 	<string name="LoginAuthenticating">
 		認証しています…
@@ -113,7 +104,7 @@ LibVLCバージョン：[LIBVLC_VERSION]
 		アカウントのメンテナンスを実行しています…
 	</string>
 	<string name="LoginAttempt">
-		前回のログインに失敗しました。ログイン中です（[NUMBER]回目）
+		前回のログインに失敗しました。ログインしています（[NUMBER]回目）
 	</string>
 	<string name="LoginPrecaching">
 		ワールドを読み込んでいます…
@@ -125,7 +116,7 @@ LibVLCバージョン：[LIBVLC_VERSION]
 		マルチメディアを初期化しています…
 	</string>
 	<string name="LoginInitializingFonts">
-		フォントを読み込んでいます…
+		すべての読みやすいフォントを読み込んでいます…
 	</string>
 	<string name="LoginVerifyingCache">
 		キャッシュファイルを検証しています（所要時間は60～90秒）…
@@ -137,7 +128,7 @@ LibVLCバージョン：[LIBVLC_VERSION]
 		ワールドを初期化しています…
 	</string>
 	<string name="LoginDecodingImages">
-		画像をデコードしています…
+		画像をハンドクラフトしています…
 	</string>
 	<string name="LoginInitializingQuicktime">
 		QuickTimeを初期化しています…
@@ -149,31 +140,31 @@ LibVLCバージョン：[LIBVLC_VERSION]
 		QuickTimeが正常に初期化されました。
 	</string>
 	<string name="LoginRequestSeedCapGrant">
-		リージョン（地域）の機能をリクエストしています…
+		リージョンの機能をリクエストしています…
 	</string>
 	<string name="LoginRetrySeedCapGrant">
-		リージョン（地域）の機能をリクエストしています…（試行[NUMBER]回目）
+		リージョンの機能をリクエストしています…（試行[NUMBER]回目）
 	</string>
 	<string name="LoginWaitingForRegionHandshake">
-		リージョン（地域）のハンドシェイクを待っています…
+		リージョンのハンドシェイクを待っています…
 	</string>
 	<string name="LoginConnectingToRegion">
-		リージョン（地域）に接続しています…
+		リージョンに接続しています…
 	</string>
 	<string name="LoginDownloadingClothing">
-		服装をダウンロードしています…
+		衣装をダウンロードしています…
 	</string>
 	<string name="InvalidCertificate">
 		証明書が無効であるか、壊れています。グリッド管理者にご連絡ください。
 	</string>
 	<string name="CertInvalidHostname">
-		無効なホストネームがサーバーにアクセスしようとしています。SLURLかグリッドのホストネームをご確認ください。
+		無効なホストネームがサーバーにアクセスしようとしています。SLUrlかグリッドのホストネームをご確認ください。
 	</string>
 	<string name="CertExpired">
 		グリッドが返した証明書は、有効期限が過ぎていると考えられます。お使いのシステムクロックを確認するか、グリッドの管理者にお問い合わせください。
 	</string>
 	<string name="CertKeyUsage">
-		SSL証明書のエラーが発生しました。グリッド管理者にご連絡ください。
+		ＳＳＬ証明書のエラーが発生しました。グリッド管理者にご連絡ください。
 	</string>
 	<string name="CertBasicConstraints">
 		サーバーの証明書チェーンに証明書が多すぎます。グリッド管理者にご連絡ください。
@@ -199,20 +190,22 @@ LibVLCバージョン：[LIBVLC_VERSION]
 	<string name="create_account_url">
 		https://join.secondlife.com/?lang=ja&amp;sourceid=[sourceid]
 	</string>
-	<string name="AgniGridLabel">
-		Second Lifeメイングリッド (Agni)
-	</string>
-	<string name="AditiGridLabel">
-		Second Lifeベータテストグリッド (Aditi)
-	</string>
+	<string name="AgniGridLabel">Second Lifeメイングリッド（Agni）</string>
+	<string name="AditiGridLabel">Second Lifeベータテストグリッド（Aditi）</string>
+	<string name="AgniGridLabelShort">Agni（本番）</string>
+	<string name="AditiGridLabelShort">Aditi（ベータ）</string>
 	<string name="ViewerDownloadURL">
 		https://secondlife.com/support/downloads/?lang=ja
 	</string>
 	<string name="LoginFailedViewerNotPermitted">
 		お使いの古いビューアでは、Second Lifeにアクセスできません。以下のページから新しいビューアをダウンロードしてください： https://secondlife.com/support/downloads/?lang=ja
 
-詳細については、FAQ を参照してください：
+詳細については、ＦＡＱ を参照してください：
 https://secondlife.com/viewer-access-faq
+	</string>
+	<string name="LoginFailed">
+		システムの問題により、ログイン処理が完了しませんでした。数分後にもう一度試してください。
+これがエラーであると思われる場合は、サポートにお問い合わせください。
 	</string>
 	<string name="LoginIntermediateOptionalUpdateAvailable">
 		ビューアの更新（オプション）があります：[VERSION]
@@ -226,7 +219,7 @@ https://secondlife.com/viewer-access-faq
 	<string name="LoginFailedAuthenticationFailed">
 		申し訳ありませんが、ログインできませんでした。
 以下の情報が正しく入力されたことを確認してください：
-・ユーザー名（bobsmith12 または steller.sunshine など）
+・ユーザ名（bobsmith12またはsteller.sunshineなど）
 ・パスワード
 ・２段階認証（使用している場合）
 また、Caps Lockが入っていないこともご確認ください。
@@ -237,7 +230,7 @@ https://secondlife.com/viewer-access-faq
 ご迷惑をおかけして申し訳ございません。
 	</string>
 	<string name="LoginFailedPasswordReset">
-		弊社はシステムを若干変更しました。お手数ですが、パスワードのリセットをお願いします。アカウントページ（ https://secondlife.com/my/account/request.php?lang=ja-JP ）に移動し、
+		弊社はシステムを若干変更しました。お手数ですが、パスワードのリセットをお願いします。 アカウントページ（https://secondlife.com/my/account/request.php?lang=ja-JP ）に移動し、
 秘密の質問に答えて、パスワードをリセットしてください。
 ご迷惑をおかけして申し訳ございません。
 	</string>
@@ -247,8 +240,8 @@ https://secondlife.com/viewer-access-faq
 最新の状況については www.secondlife.com/status でお確かめください。
 	</string>
 	<string name="LoginFailedPremiumOnly">
-		既にログインしているユーザーに最上のインワールド体験を提供するため、Second Lifeへのログインは一時的に制限されています。
-申し訳ございませんが、有料アカウントのユーザーを優先するため、現在のところ無料アカウントのユーザーには Second Lifeへのアクセスをご遠慮いただいています。
+		既にログインしているユーザに最上のインワールド体験を提供するため、Second Lifeへのログインは一時的に制限されています。
+申し訳ございませんが、有料アカウントのユーザを優先するため、現在のところ無料アカウントのユーザには Second Lifeへのアクセスをご遠慮いただいています。
 	</string>
 	<string name="LoginFailedComputerProhibited">
 		お使いのパソコンからは、Second Lifeにアクセスできません。
@@ -288,26 +281,30 @@ support@secondlife.com にお問い合わせください。
 		シミュレーターに接続できませんでした。
 	</string>
 	<string name="LoginFailedRestrictedHours">
-		あなたのSecond Lifeアカウントにアクセスできるのは、
+		あなたのアカウントにアクセスできるのは、
 太平洋時間の[START]～[END]の間に限られます。
 有効な時間帯に再度お試しください。
-システムのエラーだと思われる場合は、support@secondlife.com にお問い合わせください。
+エラーと思われる場合は、support@secondlife.comにお問い合わせください。
 	</string>
 	<string name="LoginFailedIncorrectParameters">
 		パラメーターが正しくありません。
-システムのエラーだと思われる場合は、support@secondlife.com にお問い合わせください。
+エラーと思われる場合は、support@secondlife.comにお問い合わせください。
 	</string>
 	<string name="LoginFailedFirstNameNotAlphanumeric">
 		ファーストネームのパラメーターは英数字です。
-システムのエラーだと思われる場合は、support@secondlife.com にお問い合わせください。
+エラーと思われる場合は、support@secondlife.comにお問い合わせください。
 	</string>
 	<string name="LoginFailedLastNameNotAlphanumeric">
 		ラストネームのパラメーターは英数字です。
-システムのエラーだと思われる場合は、support@secondlife.com にお問い合わせください。
+エラーと思われる場合は、support@secondlife.comにお問い合わせください。
 	</string>
 	<string name="LogoutFailedRegionGoingOffline">
-		リージョンは、オフライン中です。
+		リージョンは、現在オフラインです。
 しばらくしてから再度お試しください。
+	</string>
+	<string name="LogoutFailedAgentNotInRegion">
+		エージェントはリージョンにいません。
+しばらくしてからもう一度ログインし直してください。
 	</string>
 	<string name="LogoutFailedPendingLogin">
 		このリージョンでは、別のセッションでログインされていました。
@@ -326,24 +323,30 @@ support@secondlife.com にお問い合わせください。
 しばらくしてから再度お試しください。
 	</string>
 	<string name="LogoutFailedLogoutBegun">
-		このリージョンで、ログアウトプロセスが開始されました。
+		このリージョンでは、ログアウトプロセスが開始されています。
 しばらくしてから再度お試しください。
 	</string>
 	<string name="LoginFailedLoggingOutSession">
 		あなたの前のセッションはシステムによってログアウトされています。
 しばらくしてから再度お試しください。
 	</string>
+	<string name="LoginFailedAuthenticationMFARequired">
+		ログインするには多段階認証アプリから新しいトークンを入力する必要があります。
+それでもこのエラーが発生する場合は、support@secondlife.comにお問い合わせください。
+	</string>
 	<string name="AgentLostConnection">
-		このリージョンに不都合が発生している可能性があります。ご使用のインターネット接続をご確認ください。
+		これは恥ずべきことだ。このリージョンではトラブルが発生している可能性があります。インターネットへの接続を確認してください。
 	</string>
 	<string name="SavingSettings">
-		設定を保存中です…
+		設定を保存しています…
 	</string>
 	<string name="LoggingOut">
-		ログアウト中です…
+		ログアウトしています…
 	</string>
+	<string name="CompressingInventoryCache">インベントリのキャッシュを圧縮しています…</string>
+	<string name="ShutdownCleanup">リソースを解放しています…</string>
 	<string name="ShuttingDown">
-		シャットダウン中です…
+		シャットダウンしています…
 	</string>
 	<string name="YouHaveBeenDisconnected">
 		あなたがいたリージョンへの接続が切れました。
@@ -352,13 +355,13 @@ support@secondlife.com にお問い合わせください。
 		無効なリージョンにテレポートされました。
 	</string>
 	<string name="TestingDisconnect">
-		ビューアの接続を切るテスト中
+		ビューアの接続を切るテストをしています。
 	</string>
 	<string name="BlackAndWhite">
 		白黒
 	</string>
 	<string name="Colors1970">
-		1970年代のカラー
+		１９７０年代のカラー
 	</string>
 	<string name="Intense">
 		強調
@@ -387,8 +390,9 @@ support@secondlife.com にお問い合わせください。
 	<string name="Toycamera">
 		トイカメラ
 	</string>
+	<string name="ReorderClothingTooltip">ドラッグするか矢印を使ってレイヤーを並べ替えます</string>
 	<string name="TooltipPerson">
-		人
+		人物
 	</string>
 	<string name="TooltipNoName">
 		（名前なし）
@@ -406,13 +410,13 @@ support@secondlife.com にお問い合わせください。
 		売り出し中：L$[AMOUNT]
 	</string>
 	<string name="TooltipFlagGroupBuild">
-		グループ作成
+		グループのビルド
 	</string>
 	<string name="TooltipFlagNoBuild">
-		作成禁止
+		ビルド禁止
 	</string>
 	<string name="TooltipFlagNoEdit">
-		グループ作成
+		編集禁止
 	</string>
 	<string name="TooltipFlagNotSafe">
 		危険
@@ -433,26 +437,26 @@ support@secondlife.com にお問い合わせください。
 		アイテムは１つだけここにドラッグできます。
 	</string>
 	<string name="TooltipTooManyWearables">
-		[AMOUNT]個以上のアイテムを含むフォルダを装着できません。「詳細設定」＞「デバッグ設定を表示」＞「WearFolderLimit」でこの制限を変更できます。
+		[AMOUNT]個以上のアイテムを含むフォルダを装着できません。「高度な操作」＞「デバッグ設定を表示」＞「WearFolderLimit」でこの制限を変更できます。
 	</string>
 	<string name="TooltipPrice" value="L$ [AMOUNT]："/>
 	<string name="TooltipSLIcon">
 		これは、SecondLife.com または LindenLab.com の公式ドメイン上のページにリンクします。
 	</string>
 	<string name="TooltipOutboxDragToWorld">
-		マーケットプレイスのリストフォルダから、直接アイテムをRezすることはできません
+		マーケットプレイスの出品リストフォルダから、直接アイテムをRezすることはできません。
 	</string>
 	<string name="TooltipOutboxWorn">
-		着用しているアイテムをマーケットプレイスのリストフォルダに置くことはできません。
+		着用しているアイテムをマーケットプレイスの出品リストフォルダに置くことはできません。
 	</string>
 	<string name="TooltipOutboxFolderLevels">
 		フォルダの階層の深さが、[AMOUNT]階層を超えています。必要に応じてアイテムをボックスに入れるなどをして、フォルダの階層数を減らしてください。
 	</string>
 	<string name="TooltipOutboxTooManyFolders">
-		サブフォルダの数が、[AMOUNT]個を超えています。必要に応じてアイテムをボックスに入れ、リストのフォルダ階層を減らしてください。
+		サブフォルダの数が、[AMOUNT]個を超えています。必要に応じてアイテムをボックスに入れ、出品リストのフォルダ階層を減らしてください。
 	</string>
 	<string name="TooltipOutboxTooManyObjects">
-		アイテムの数が、[AMOUNT]個を超えています。１つのリスト内で[AMOUNT]個を超えるアイテムを販売するためには、いくつかのアイテムをボックスに入れる必要があります。
+		アイテムの数が、[AMOUNT]個を超えています。１つの出品リスト内で[AMOUNT]個を超えるアイテムを販売するためには、いくつかのアイテムをボックスに入れる必要があります。
 	</string>
 	<string name="TooltipOutboxTooManyStockItems">
 		在庫アイテム数が[AMOUNT]個を超えています。
@@ -473,13 +477,22 @@ support@secondlife.com にお問い合わせください。
 		コーリングカードは、マーケットプレイスに置くことはできません。
 	</string>
 	<string name="TooltipOutboxDragActive">
-		表示されているリストを移動できません。
+		表示されている出品リストを移動できません。
 	</string>
 	<string name="TooltipOutboxCannotMoveRoot">
-		ルートフォルダをリストに表示するマーケットプレイスを移動できません。
+		マーケットプレイスの出品リストのルートフォルダは移動できません。
 	</string>
 	<string name="TooltipOutboxMixedStock">
 		在庫フォルダ内のアイテムは、すべて同じ種類と権限でなければなりません。
+	</string>
+	<string name="TooltipCantCreateOutfit">
+		１つ以上のアイテムが 「アウトフィット」内で使用できません。
+	</string>
+	<string name="TooltipCantMoveOutfitIntoOutfit">
+		アウトフィットを別のアウトフィットに移動することはできません。
+	</string>
+	<string name="TooltipOutfitNotInInventory">
+		「アウトフィット」に入れることができるのは、自分のインベントリにあるアイテムや衣装のみです。
 	</string>
 	<string name="TooltipDragOntoOwnChild">
 		フォルダをその子フォルダに移動することはできません。
@@ -497,7 +510,7 @@ support@secondlife.com にお問い合わせください。
 		クリックしてこの住人のプロフィールを閲覧します。
 	</string>
 	<string name="TooltipAgentInspect">
-		この住人の詳細を参照
+		この住人の詳細を参照します。
 	</string>
 	<string name="TooltipAgentMute">
 		クリックしてこの住人に対して無視設定をします。
@@ -506,7 +519,7 @@ support@secondlife.com にお問い合わせください。
 		クリックしてこの住人に対する無視設定を解除します。
 	</string>
 	<string name="TooltipAgentIM">
-		クリックしてこの住人に IM を送ります。
+		クリックしてこの住人にＩＭを送ります。
 	</string>
 	<string name="TooltipAgentPay">
 		クリックしてこの住人に支払います。
@@ -521,7 +534,7 @@ support@secondlife.com にお問い合わせください。
 		クリックしてこのグループの説明文を閲覧します。
 	</string>
 	<string name="TooltipEventUrl">
-		クリックしてこのグループの説明文を閲覧します。
+		クリックしてこのイベントの説明文を閲覧します。
 	</string>
 	<string name="TooltipClassifiedUrl">
 		クリックしてこのクラシファイド広告を見ます。
@@ -539,17 +552,17 @@ support@secondlife.com にお問い合わせください。
 		クリックしてこの場所をマップに表示します。
 	</string>
 	<string name="TooltipSLAPP">
-		クリックして secondlife:// コマンドを出します。
+		クリックしてsecondlife://コマンドを出します。
 	</string>
-	<string name="CurrentURL" value="現在のURL：[CurrentURL]"/>
+	<string name="CurrentURL" value="現在のＵＲＬ：[CurrentURL]"/>
 	<string name="TooltipEmail">
-		クリックして電子メールを作成します。
+		クリックしてＥメールを作成します。
 	</string>
 	<string name="SLurlLabelTeleport">
 		テレポート
 	</string>
 	<string name="SLurlLabelShowOnMap">
-		マップに表示
+		マップ上に表示
 	</string>
 	<string name="SLappAgentMute">
 		無視
@@ -558,10 +571,10 @@ support@secondlife.com にお問い合わせください。
 		ミュート解除
 	</string>
 	<string name="SLappAgentIM">
-		IM
+		ＩＭ
 	</string>
 	<string name="SLappAgentPay">
-		支払い
+		支払う
 	</string>
 	<string name="SLappAgentOfferTeleport">
 		次の場所へのテレポートのオファーを送ります：
@@ -582,10 +595,10 @@ support@secondlife.com にお問い合わせください。
 		閉じる
 	</string>
 	<string name="BUTTON_RESTORE">
-		復帰
+		復元
 	</string>
 	<string name="BUTTON_MINIMIZE">
-		元に戻す（縮小）
+		最小化
 	</string>
 	<string name="BUTTON_TEAR_OFF">
 		別ウィンドウで開く
@@ -597,27 +610,30 @@ support@secondlife.com にお問い合わせください。
 		ヘルプを表示
 	</string>
 	<string name="TooltipNotecardNotAllowedTypeDrop">
-		このタイプのアイテムは、このリージョン（地域）のノートカードに添付することができません。
+		このタイプのアイテムは、このリージョンのノートカードに添付することができません。
 	</string>
 	<string name="TooltipNotecardOwnerRestrictedDrop">
-		制限のない「次の所有者」の
-許可のみノートカードに
+		「次の所有者」に制限のない
+権限のノートカードのみが
 添付できます。
 	</string>
+	<string name="TooltipTextureRestrictedDrop">
+		無制限の複製および
+譲渡権限を持つテクスチャのみが
+許可されます。
+	</string>
 	<string name="Searching">
-		検索中…
+		検索しています…
 	</string>
 	<string name="NoneFound">
 		見つかりませんでした。
 	</string>
+	<string name="ServerUnavailable">サービスを利用できません。</string>
 	<string name="RetrievingData">
-		取得中…
+		取得しています…
 	</string>
 	<string name="ReleaseNotes">
 		リリースノート
-	</string>
-	<string name="RELEASE_NOTES_BASE_URL" translate="false">
-		https://releasenotes.secondlife.com/viewer/
 	</string>
 	<string name="LoadingData">
 		読み込んでいます…
@@ -650,13 +666,13 @@ support@secondlife.com にお問い合わせください。
 		終了
 	</string>
 	<string name="AssetErrorCannotOpenFile">
-		ファイルを開けません
+		ファイルが開けません
 	</string>
 	<string name="AssetErrorFileNotFound">
 		ファイルが見つかりません
 	</string>
 	<string name="AssetErrorTCPTimeout">
-		ファイルの転送タイムアウト
+		ファイル転送がタイムアウトしました
 	</string>
 	<string name="AssetErrorCircuitGone">
 		サーキットエラー
@@ -708,7 +724,7 @@ support@secondlife.com にお問い合わせください。
 		レガシースクリプト
 	</string>
 	<string name="clothing">
-		服装
+		衣装
 	</string>
 	<string name="object">
 		オブジェクト
@@ -723,10 +739,10 @@ support@secondlife.com にお問い合わせください。
 		ルート
 	</string>
 	<string name="lsl2 script">
-		LSL2スクリプト
+		ＬＳＬ２スクリプト
 	</string>
 	<string name="lsl bytecode">
-		LSLバイトコード
+		ＬＳＬバイトコード
 	</string>
 	<string name="tga texture">
 		tgaテクスチャ
@@ -768,19 +784,22 @@ support@secondlife.com にお問い合わせください。
 		フォルダのリンク
 	</string>
 	<string name="settings blob">
-		設定
+		自然環境の設定
+	</string>
+	<string name="render material">
+		マテリアル
 	</string>
 	<string name="mesh">
 		メッシュ
 	</string>
 	<string name="AvatarEditingAppearance">
-		（容姿の編集中）
+		（外観を編集中）
 	</string>
 	<string name="AvatarAway">
 		一時退席中
 	</string>
 	<string name="AvatarDoNotDisturb">
-		着信拒否
+		取り込み中
 	</string>
 	<string name="AvatarMuted">
 		ブロック中
@@ -822,28 +841,28 @@ support@secondlife.com にお問い合わせください。
 		泣く
 	</string>
 	<string name="anim_dance1">
-		ダンス1
+		ダンス１
 	</string>
 	<string name="anim_dance2">
-		ダンス2
+		ダンス２
 	</string>
 	<string name="anim_dance3">
-		ダンス3
+		ダンス３
 	</string>
 	<string name="anim_dance4">
-		ダンス4
+		ダンス４
 	</string>
 	<string name="anim_dance5">
-		ダンス5
+		ダンス５
 	</string>
 	<string name="anim_dance6">
-		ダンス6
+		ダンス６
 	</string>
 	<string name="anim_dance7">
-		ダンス7
+		ダンス７
 	</string>
 	<string name="anim_dance8">
-		ダンス8
+		ダンス８
 	</string>
 	<string name="anim_express_disdain">
 		侮蔑
@@ -1011,52 +1030,58 @@ support@secondlife.com にお問い合わせください。
 		オフライン
 	</string>
 	<string name="worldmap_item_tooltip_format">
-		[AREA]㎡ L$ [PRICE]（[SQMPRICE] L$／㎡）
+		[AREA]㎡　L$ [PRICE]（[SQMPRICE] L$／㎡）
 	</string>
 	<string name="worldmap_results_none_found">
 		何も見つかりませんでした。
 	</string>
 	<string name="Ok">
-		OK
+		ＯＫ
 	</string>
 	<string name="Premature end of file">
 		不完全なファイル
 	</string>
 	<string name="ST_NO_JOINT">
-		ROOT または JOINT が見つかりません
+		ROOTまたはJOINTが見つかりません
 	</string>
 	<string name="NearbyChatTitle">
-		近隣チャット
+		近くのチャット
 	</string>
 	<string name="NearbyChatLabel">
-		（近隣のチャット）
+		（近くのチャット）
 	</string>
 	<string name="whisper">
 		のささやき：
 	</string>
 	<string name="shout">
-		の叫び：
+		のシャウト：
 	</string>
 	<string name="ringing">
-		インワールドボイスチャットに接続中…
+		インワールドボイスチャットに接続しています…
 	</string>
 	<string name="connected">
 		接続しました
 	</string>
 	<string name="unavailable">
-		現在地では、ボイスを利用できません。
+		現在の場所では、ボイスを利用できません。
 	</string>
 	<string name="hang_up">
-		インワールドボイスチャットの通話が切断されました。
+		インワールドボイスチャットの通信が切断されました。
 	</string>
 	<string name="reconnect_nearby">
-		「近隣ボイスチャット」に再接続されます。
+		「近くのボイスチャット」に再接続されます。
 	</string>
 	<string name="ScriptQuestionCautionChatGranted">
-		リージョン（地域）「[REGIONNAME]」の「[REGIONPOS]」という場所にある、「[OWNERNAME]」が所有する「[OBJECTNAME]」というオブジェクトは、以下の権限を許可しました：[PERMISSIONS]
+		リージョン「[REGIONNAME]」の「[REGIONPOS]」という場所にある、「[OWNERNAME]」が所有する「[OBJECTNAME]」というオブジェクトは、以下の権限を許可しました：[PERMISSIONS]
 	</string>
 	<string name="ScriptQuestionCautionChatDenied">
-		リージョン（地域）「[REGIONNAME]」の「[REGIONPOS]」という場所にある、「[OWNERNAME]」が所有する「[OBJECTNAME]」というオブジェクトは、以下の権限を拒否しました：[PERMISSIONS]
+		リージョン「[REGIONNAME]」の「[REGIONPOS]」という場所にある、「[OWNERNAME]」が所有する「[OBJECTNAME]」というオブジェクトは、以下の権限を拒否しました：[PERMISSIONS]
+	</string>
+	<string name="ScriptTakeMoneyCaution">
+		オブジェクト「&lt;nolink&gt;[OBJECTNAME]&lt;/nolink&gt;」は、あなたのリンデンドルアカウントへの完全なアクセスを要求しています。アクセスを許可すると、いつでもアカウントから資金を引き出したり、アカウントを完全に空にしたりすることができ、追加の警告なしに継続的に資金を引き出すことが可能になります。
+	</string>
+	<string name="PrivilegedLandAccessCaution">
+		オブジェクト「&lt;nolink&gt;[OBJECTNAME]&lt;/nolink&gt;」は、あなたの土地への特権的なアクセスを要求しています。アクセスを許可すると、追加の警告なしにあなたの土地を売却される可能性があります。
 	</string>
 	<string name="AdditionalPermissionsRequestHeader">
 		あなたのアカウントへのアクセスを許可すると、このオブジェクトには次の操作も許可されます：
@@ -1097,20 +1122,27 @@ support@secondlife.com にお問い合わせください。
 	<string name="TeleportYourAgent">
 		あなたをテレポート
 	</string>
+	<string name="ManageEstateSilently">
+		不動産のサイレント管理
+	</string>
+	<string name="ChangeYourDefaultAnimations">
+		デフォルトのアニメーション変更
+	</string>
 	<string name="ForceSitAvatar">
 		アバターを強制的に座らせる
 	</string>
 	<string name="ChangeEnvSettings">
 		自然環境の設定を変更する
 	</string>
+	<string name="PrivilegedLandAccess">
+		代理で土地を売却する
+	</string>
+	<string name="UseGameControlInputs">ゲームパッドの入力を使用します。</string>
 	<string name="NotConnected">
 		接続されていません
 	</string>
 	<string name="AgentNameSubst">
 		（あなた）
-	</string>
-	<string name="JoinAnExperience">
-		体験に参加
 	</string>
 	<string name="SilentlyManageEstateAccess">
 		土地のアクセスリストを管理するときにアラートを表示しない
@@ -1127,9 +1159,6 @@ support@secondlife.com にお問い合わせください。
 	<string name="SIM_ACCESS_PG">
 		General
 	</string>
-	<string name="SIM_ACCESS_MATURE">
-		Moderate
-	</string>
 	<string name="SIM_ACCESS_ADULT">
 		Adult
 	</string>
@@ -1143,16 +1172,16 @@ support@secondlife.com にお問い合わせください。
 		（不明）
 	</string>
 	<string name="Estate / Full Region">
-		不動産 / フルリージョン
+		不動産／フルリージョン
 	</string>
 	<string name="Estate / Homestead">
-		不動産 / ホームステッド
+		不動産／入植地
 	</string>
 	<string name="Mainland / Homestead">
-		メインランド / ホームステッド
+		メインランド／入植地
 	</string>
 	<string name="Mainland / Full Region">
-		メインランド / フルリージョン
+		メインランド／フルリージョン
 	</string>
 	<string name="all_files">
 		全てのファイル
@@ -1179,22 +1208,22 @@ support@secondlife.com にお問い合わせください。
 		ビットマップ画像
 	</string>
 	<string name="png_image_files">
-		PNG画像
+		ＰＮＧ画像
 	</string>
 	<string name="save_texture_image_files">
-		TargaまたはPNG画像
+		TargaまたはＰＮＧ画像
 	</string>
 	<string name="avi_movie_file">
-		AVIムービーファイル
+		ＡＶＩムービーファイル
 	</string>
 	<string name="xaf_animation_file">
 		XAFアニメーションファイル
 	</string>
 	<string name="xml_file">
-		XMLファイル
+		ＸＭＬファイル
 	</string>
 	<string name="raw_file">
-		RAWファイル
+		ＲＡＷファイル
 	</string>
 	<string name="compressed_image_files">
 		圧縮画像
@@ -1211,1627 +1240,48 @@ support@secondlife.com にお問い合わせください。
 	<string name="dictionary_files">
 		辞書
 	</string>
-	<string name="LSLTipSleepTime" translate="false">
-		Sleeps script for [SLEEP_TIME] seconds.
+	<string name="Validator_InvalidNumericString">
+		無効な数字の文字列です：『[STR]』
 	</string>
-	<string name="LSLTipText_llSin" translate="false">
-		float llSin(float theta)
-Returns the sine of theta (theta in radians)
+	<string name="Validator_ShouldNotBeMinus">
+		無効な先頭文字です：「[CH]」（マイナスでは使用できません）
 	</string>
-	<string name="LSLTipText_llCos" translate="false">
-		float llCos(float theta)
-Returns the cosine of theta (theta in radians)
+	<string name="Validator_ShouldNotBeMinusOrZero">
+		無効な先頭文字です：「[CH]」（マイナスまたはゼロは使用できません）
 	</string>
-	<string name="LSLTipText_llTan" translate="false">
-		float llTan(float theta)
-Returns the tangent of theta (theta in radians)
+	<string name="Validator_ShouldBeDigit">
+		無効な文字[NR]です：「[CH]」（数字のみにする必要があります）
 	</string>
-	<string name="LSLTipText_llAtan2" translate="false">
-		float llAtan2(float y, float x)
-Returns the arctangent2 of y, x
+	<string name="Validator_ShouldBeDigitOrDot">
+		無効な文字[NR]です：「[CH]」（数字または小数点のみを指定してください）
 	</string>
-	<string name="LSLTipText_llSqrt" translate="false">
-		float llSqrt(float val)
-Returns the square root of val, or returns 0 and triggers a Math Error for imaginary results
+	<string name="Validator_ShouldBeDigitOrAlpha">
+		無効な文字[NR]です：「[CH]」（数字または英数字のアスキー文字のみを使用してください）
 	</string>
-	<string name="LSLTipText_llPow" translate="false">
-		float llPow(float base, float exponent)
-Returns the base raised to the power exponent, or returns 0 and triggers Math Error for imaginary results
+	<string name="Validator_ShouldBeDigitOrAlphaOrSpace">
+		無効な文字[NR]です：「[CH]」（数字、英数字のアスキー文字、またはスペースのみを使用してください）
 	</string>
-	<string name="LSLTipText_llAbs" translate="false">
-		integer llAbs(integer val)
-Returns the positive version of val
+	<string name="Validator_ShouldBeDigitOrAlphaOrPunct">
+		無効な文字[NR]です：「[CH]」（数字、英数字のアスキー文字、または句読点のみを使用してください）
 	</string>
-	<string name="LSLTipText_llFabs" translate="false">
-		float llFabs(float val)
-Returns the positive version of val
+	<string name="Validator_ShouldBeDigitOrAlphaOrPunctNotSpace">
+		無効な文字[NR]です：「[CH]」（数字、英数字のアスキー文字、またはスペースを含まない句読点のみを使用してください）
 	</string>
-	<string name="LSLTipText_llFrand" translate="false">
-		float llFrand(float mag)
-Returns a pseudo random number in the range [0,mag) or (mag,0]
+	<string name="Validator_ShouldBeDigitNotSpace">
+		無効な文字[NR]です：「[CH]」（スペースを含まない数字のみにする必要があります）
 	</string>
-	<string name="LSLTipText_llFloor" translate="false">
-		integer llFloor(float val)
-Returns largest integer value &lt;= val
+	<string name="Validator_ShouldBeASCII">
+		無効な文字[NR]です：「[CH]」（アスキー文字のみを使用してください）
 	</string>
-	<string name="LSLTipText_llCeil" translate="false">
-		integer llCeil(float val)
-Returns smallest integer value &gt;= val
-	</string>
-	<string name="LSLTipText_llRound" translate="false">
-		integer llRound(float val)
-Returns val rounded to the nearest integer
-	</string>
-	<string name="LSLTipText_llVecMag" translate="false">
-		float llVecMag(vector v)
-Returns the magnitude of v
-	</string>
-	<string name="LSLTipText_llVecNorm" translate="false">
-		vector llVecNorm(vector v)
-Returns the v normalized
-	</string>
-	<string name="LSLTipText_llVecDist" translate="false">
-		float llVecDist(vector v1, vector v2)
-Returns the 3D distance between v1 and v2
-	</string>
-	<string name="LSLTipText_llRot2Euler" translate="false">
-		vector llRot2Euler(rotation q)
-Returns the Euler representation (roll, pitch, yaw) of q
-	</string>
-	<string name="LSLTipText_llEuler2Rot" translate="false">
-		rotation llEuler2Rot(vector v)
-Returns the rotation representation of Euler Angles v
-	</string>
-	<string name="LSLTipText_llAxes2Rot" translate="false">
-		rotation llAxes2Rot(vector fwd, vector left, vector up)
-Returns the rotation defined by the coordinate axes
-	</string>
-	<string name="LSLTipText_llRot2Fwd" translate="false">
-		vector llRot2Fwd(rotation q)
-Returns the forward vector defined by q
-	</string>
-	<string name="LSLTipText_llRot2Left" translate="false">
-		vector llRot2Left(rotation q)
-Returns the left vector defined by q
-	</string>
-	<string name="LSLTipText_llRot2Up" translate="false">
-		vector llRot2Up(rotation q)
-Returns the up vector defined by q
-	</string>
-	<string name="LSLTipText_llRotBetween" translate="false">
-		rotation llRotBetween(vector v1, vector v2)
-Returns the rotation to rotate v1 to v2
-	</string>
-	<string name="LSLTipText_llWhisper" translate="false">
-		llWhisper(integer channel, string msg)
-Whispers the text of msg on channel
-	</string>
-	<string name="LSLTipText_llSay" translate="false">
-		llSay(integer channel, string msg)
-Says the text of msg on channel
-	</string>
-	<string name="LSLTipText_llShout" translate="false">
-		llShout(integer channel, string msg)
-Shouts the text of msg on channel
-	</string>
-	<string name="LSLTipText_llListen" translate="false">
-		integer llListen(integer channel, string name, key id, string msg)
-Sets a callback for msg on channel from name and id (name, id, and/or msg can be empty) and returns an identifier that can be used to deactivate or remove the listen
-	</string>
-	<string name="LSLTipText_llListenControl" translate="false">
-		llListenControl(integer number, integer active)
-Makes a listen event callback active or inactive
-	</string>
-	<string name="LSLTipText_llListenRemove" translate="false">
-		llListenRemove(integer number)
-Removes listen event callback number
-	</string>
-	<string name="LSLTipText_llSensor" translate="false">
-		llSensor(string name, key id, integer type, float range, float arc)
-Performs a single scan for name and id with type (AGENT, ACTIVE, PASSIVE, and/or SCRIPTED) within range meters and arc radians of forward vector (name, id, and/or keytype can be empty or 0)
-	</string>
-	<string name="LSLTipText_llSensorRepeat" translate="false">
-		llSensorRepeat(string name, key id, integer type, float range, float arc, float rate)
-Sets a callback for name and id with type (AGENT, ACTIVE, PASSIVE, and/or SCRIPTED) within range meters and arc radians of forward vector (name, id, and/or keytype can be empty or 0) and repeats every rate seconds
-	</string>
-	<string name="LSLTipText_llSensorRemove" translate="false">
-		llSensorRemove()
-Removes the sensor setup by llSensorRepeat
-	</string>
-	<string name="LSLTipText_llDetectedName" translate="false">
-		string llDetectedName(integer number)
-Returns the name of detected object number (returns empty string if number is not a valid sensed object)
-	</string>
-	<string name="LSLTipText_llDetectedKey" translate="false">
-		key llDetectedKey(integer number)
-Returns the key of detected object number (returns empty key if number is not a valid sensed object)
-	</string>
-	<string name="LSLTipText_llDetectedOwner" translate="false">
-		key llDetectedOwner(integer number)
-Returns the key of detected object's owner (returns empty key if number is not a valid sensed object)
-	</string>
-	<string name="LSLTipText_llDetectedType" translate="false">
-		integer llDetectedType(integer number)
-Returns the type (AGENT, ACTIVE, PASSIVE, SCRIPTED) of detected object (returns 0 if number is not a valid sensed object)
-	</string>
-	<string name="LSLTipText_llDetectedPos" translate="false">
-		vector llDetectedPos(integer number)
-Returns the position of detected object number (returns &lt;0,0,0&gt; if number is not a valid sensed object)
-	</string>
-	<string name="LSLTipText_llDetectedVel" translate="false">
-		vector llDetectedVel(integer number)
-Returns the velocity of detected object number (returns &lt;0,0,0&gt; if number is not a valid sensed object)
-	</string>
-	<string name="LSLTipText_llDetectedGrab" translate="false">
-		vector llDetectedGrab(integer number)
-Returns the grab offset of the user touching object (returns &lt;0,0,0&gt; if number is not a valid sensed object)
-	</string>
-	<string name="LSLTipText_llDetectedRot" translate="false">
-		rotation llDetectedRot(integer number)
-Returns the rotation of detected object number (returns &lt;0,0,0,1&gt; if number is not a valid sensed object)
-	</string>
-	<string name="LSLTipText_llDetectedGroup" translate="false">
-		integer llDetectedGroup(integer number)
-Returns TRUE if detected object is part of same group as owner
-	</string>
-	<string name="LSLTipText_llDetectedLinkNumber" translate="false">
-		integer llDetectedLinkNumber(integer number)
-Returns the link position of the triggered event for touches and collisions only
-	</string>
-	<string name="LSLTipText_llDie" translate="false">
-		llDie()
-Deletes the object
-	</string>
-	<string name="LSLTipText_llGround" translate="false">
-		float llGround(vector offset)
-Returns the ground height below the object position + offset
-	</string>
-	<string name="LSLTipText_llCloud" translate="false">
-		float llCloud(vector offset)
-Returns the cloud density at the object position + offset
-	</string>
-	<string name="LSLTipText_llWind" translate="false">
-		vector llWind(vector offset)
-Returns the wind velocity at the object position + offset
-	</string>
-	<string name="LSLTipText_llSetStatus" translate="false">
-		llSetStatus(integer status, integer value)
-Sets status (STATUS_PHYSICS, STATUS_PHANTOM, STATUS_BLOCK_GRAB, STATUS_BLOCK_GRAB_OBJECT, STATUS_ROTATE_X, STATUS_ROTATE_Y, and/or STATUS_ROTATE_Z) to value
-	</string>
-	<string name="LSLTipText_llGetStatus" translate="false">
-		integer llGetStatus(integer status)
-Returns the boolean value of status (STATUS_PHYSICS, STATUS_PHANTOM, STATUS_BLOCK_GRAB, STATUS_BLOCK_GRAB_OBJECT, STATUS_ROTATE_X, STATUS_ROTATE_Y, or STATUS_ROTATE_Z)
-	</string>
-	<string name="LSLTipText_llSetScale" translate="false">
-		llSetScale(vector scale)
-Sets the scale of the prim
-	</string>
-	<string name="LSLTipText_llGetScale" translate="false">
-		vector llGetScale()
-Returns the scale of the prim
-	</string>
-	<string name="LSLTipText_llSetColor" translate="false">
-		llSetColor(vector color, integer face)
-Sets the color on face of the prim
-	</string>
-	<string name="LSLTipText_llGetAlpha" translate="false">
-		float llGetAlpha(integer face)
-Returns the alpha of face
-	</string>
-	<string name="LSLTipText_llSetAlpha" translate="false">
-		llSetAlpha(float alpha, integer face)
-Sets the alpha on face
-	</string>
-	<string name="LSLTipText_llGetColor" translate="false">
-		vector llGetColor(integer face)
-Returns the color on face
-	</string>
-	<string name="LSLTipText_llSetTexture" translate="false">
-		llSetTexture(string texture, integer face)
-Sets the texture of face or ALL_SIDES
-	</string>
-	<string name="LSLTipText_llScaleTexture" translate="false">
-		llScaleTexture(float u, float v, integer face)
-Sets the texture u &amp; v scales for the chosen face or ALL_SIDES
-	</string>
-	<string name="LSLTipText_llOffsetTexture" translate="false">
-		llOffsetTexture(float u, float v, integer face)
-Sets the texture u  &amp; v offsets for the chosen face or ALL_SIDES
-	</string>
-	<string name="LSLTipText_llRotateTexture" translate="false">
-		llRotateTexture(float rotation, integer face)
-Sets the texture rotation for the chosen face
-	</string>
-	<string name="LSLTipText_llGetTexture" translate="false">
-		string llGetTexture(integer face)
-Returns a string that is the texture on face (the inventory name if it is a texture in the prim's inventory, otherwise the key)
-	</string>
-	<string name="LSLTipText_llSetPos" translate="false">
-		llSetPos(vector pos)
-Moves the object or prim towards pos without using physics (if the script isn't physical)
-	</string>
-	<string name="LSLTipText_llGetPos" translate="false">
-		vector llGetPos()
-Returns the position of the task in region coordinates
-	</string>
-	<string name="LSLTipText_llGetLocalPos" translate="false">
-		vector llGetLocalPos()
-Returns the position relative to the root
-	</string>
-	<string name="LSLTipText_llSetRot" translate="false">
-		llSetRot(rotation rot)
-Sets the rotation
-	</string>
-	<string name="LSLTipText_llGetRot" translate="false">
-		rotation llGetRot()
-Returns the rotation relative to the region's axes
-	</string>
-	<string name="LSLTipText_llGetLocalRot" translate="false">
-		rotation llGetLocalRot()
-Returns the rotation local to the root
-	</string>
-	<string name="LSLTipText_llSetForce" translate="false">
-		llSetForce(vector force, integer local)
-Applies force to the object (if the script is physical), in local coords if local == TRUE
-	</string>
-	<string name="LSLTipText_llGetForce" translate="false">
-		vector llGetForce()
-Returns the force (if the script is physical)
-	</string>
-	<string name="LSLTipText_llTarget" translate="false">
-		integer llTarget(vector position, float range)
-Sets positions within range of position as a target and return an ID for the target
-	</string>
-	<string name="LSLTipText_llTargetRemove" translate="false">
-		llTargetRemove(integer number)
-Removes positional target number registered with llTarget
-	</string>
-	<string name="LSLTipText_llRotTarget" translate="false">
-		integer llRotTarget(rotation rot, float error)
-Set rotations with error of rot as a rotational target and return an ID for the rotational target
-	</string>
-	<string name="LSLTipText_llRotTargetRemove" translate="false">
-		llRotTargetRemove(integer number)
-Removes rotational target number registered with llRotTarget
-	</string>
-	<string name="LSLTipText_llMoveToTarget" translate="false">
-		llMoveToTarget(vector target, float tau)
-Critically damps to target in tau seconds (if the script is physical)
-	</string>
-	<string name="LSLTipText_llStopMoveToTarget" translate="false">
-		llStopMoveToTarget()
-Stops critically damped motion
-	</string>
-	<string name="LSLTipText_llApplyImpulse" translate="false">
-		llApplyImpulse(vector force, integer local)
-Applies impulse to object (if the script is physical), in local coords if local == TRUE
-	</string>
-	<string name="LSLTipText_llApplyRotationalImpulse" translate="false">
-		llApplyRotationalImpulse(vector force, integer local)
-Applies rotational impulse to object (if the script is physical), in local coords if local == TRUE
-	</string>
-	<string name="LSLTipText_llSetTorque" translate="false">
-		llSetTorque(vector torque, integer local)
-Sets the torque of object (if the script is physical), in local coords if local == TRUE
-	</string>
-	<string name="LSLTipText_llGetTorque" translate="false">
-		vector llGetTorque()
-Returns the torque (if the script is physical)
-	</string>
-	<string name="LSLTipText_llSetForceAndTorque" translate="false">
-		llSetForceAndTorque(vector force, vector torque, integer local)
-Sets the force and torque of object (if the script is physical), in local coords if local == TRUE
-	</string>
-	<string name="LSLTipText_llGetVel" translate="false">
-		vector llGetVel()
-Returns the velocity of the object
-	</string>
-	<string name="LSLTipText_llGetAccel" translate="false">
-		vector llGetAccel()
-Returns the acceleration of the object relative to the region's axes
-	</string>
-	<string name="LSLTipText_llGetOmega" translate="false">
-		vector llGetOmega()
-Returns the rotation velocity in radians per second
-	</string>
-	<string name="LSLTipText_llGetTimeOfDay" translate="false">
-		float llGetTimeOfDay()
-Returns the time in seconds since [SECOND_LIFE] server midnight or since region up-time, whichever is smaller
-	</string>
-	<string name="LSLTipText_llGetWallclock" translate="false">
-		float llGetWallclock()
-Returns the time in seconds since midnight California Pacific time (PST/PDT)
-	</string>
-	<string name="LSLTipText_llGetTime" translate="false">
-		float llGetTime()
-Returns the time in seconds since the last region reset, script reset, or call to either llResetTime or llGetAndResetTime
-	</string>
-	<string name="LSLTipText_llResetTime" translate="false">
-		llResetTime()
-Sets the script timer to zero
-	</string>
-	<string name="LSLTipText_llGetAndResetTime" translate="false">
-		float llGetAndResetTime()
-Returns the script time in seconds and then resets the script timer to zero
-	</string>
-	<string name="LSLTipText_llSound" translate="false">
-		llSound(string sound, float volume, integer queue, integer loop)
-Plays sound at volume and whether it should loop or not.
-	</string>
-	<string name="LSLTipText_llPlaySound" translate="false">
-		llPlaySound(string sound, float volume)
-Plays attached sound once at volume (0.0 - 1.0)
-	</string>
-	<string name="LSLTipText_llLoopSound" translate="false">
-		llLoopSound(string sound, float volume)
-Plays attached sound looping indefinitely at volume (0.0 - 1.0)
-	</string>
-	<string name="LSLTipText_llLoopSoundMaster" translate="false">
-		llLoopSoundMaster(string sound, float volume)
-Plays attached sound looping at volume (0.0 - 1.0), declares it a sync master
-	</string>
-	<string name="LSLTipText_llLoopSoundSlave" translate="false">
-		llLoopSoundSlave(string sound, float volume)
-Plays attached sound looping at volume (0.0 - 1.0), synced to most audible sync master
-	</string>
-	<string name="LSLTipText_llPlaySoundSlave" translate="false">
-		llPlaySoundSlave(string sound, float volume)
-Plays attached sound once at volume (0.0 - 1.0), synced to next loop of most audible sync master
-	</string>
-	<string name="LSLTipText_llTriggerSound" translate="false">
-		llTriggerSound(string sound, float volume)
-Plays sound at volume (0.0 - 1.0), centered at but not attached to object
-	</string>
-	<string name="LSLTipText_llStopSound" translate="false">
-		llStopSound()
-Stops currently attached sound
-	</string>
-	<string name="LSLTipText_llPreloadSound" translate="false">
-		llPreloadSound(string sound)
-Preloads a sound on viewers within range
-	</string>
-	<string name="LSLTipText_llGetSubString" translate="false">
-		string llGetSubString(string src, integer start, integer end)
-Returns the indicated substring
-	</string>
-	<string name="LSLTipText_llDeleteSubString" translate="false">
-		string llDeleteSubString(string src, integer start, integer end)
-Removes the indicated substring and returns the result
-	</string>
-	<string name="LSLTipText_llInsertString" translate="false">
-		string llInsertString(string dst, integer position, string src)
-Returns a destination string dst with the string src inserted starting at position pos
-	</string>
-	<string name="LSLTipText_llToUpper" translate="false">
-		string llToUpper(string src)
-Returns a string that is src with all upper-case characters
-	</string>
-	<string name="LSLTipText_llToLower" translate="false">
-		string llToLower(string src)
-Returns a string that is src with all lower-case characters
-	</string>
-	<string name="LSLTipText_llGiveMoney" translate="false">
-		llGiveMoney(key destination, integer amount)
-Transfers amount of L$ from script owner to destination
-	</string>
-	<string name="LSLTipText_llMakeExplosion" translate="false">
-		llMakeExplosion(integer particles, float scale, float vel, float lifetime, float arc, string texture, vector offset)
-Makes a round explosion of particles
-	</string>
-	<string name="LSLTipText_llMakeFountain" translate="false">
-		llMakeFountain(integer particles, float scale, float vel, float lifetime, float arc, integer bounce, string texture, vector offset, float bounce_offset)
-Makes a fountain of particles
-	</string>
-	<string name="LSLTipText_llMakeSmoke" translate="false">
-		llMakeSmoke(integer particles, float scale, float vel, float lifetime, float arc, string texture, vector offset)
-Makes smoke like particles
-	</string>
-	<string name="LSLTipText_llMakeFire" translate="false">
-		llMakeFire(integer particles, float scale, float vel, float lifetime, float arc, string texture, vector offset)
-Makes fire like particles
-	</string>
-	<string name="LSLTipText_llRezObject" translate="false">
-		llRezObject(string inventory, vector pos, vector vel, rotation rot, integer param)
-Instantiates owner's inventory object at pos with velocity vel and rotation rot with start parameter param
-	</string>
-	<string name="LSLTipText_llLookAt" translate="false">
-		llLookAt(vector target, float strength, float damping)
-Causes object to point its up axis (positive z) towards target, while keeping its forward axis (positive x) below the horizon
-	</string>
-	<string name="LSLTipText_llStopLookAt" translate="false">
-		llStopLookAt()
-Stops causing object to point at a target
-	</string>
-	<string name="LSLTipText_llSetTimerEvent" translate="false">
-		llSetTimerEvent(float sec)
-Causes the timer event to be triggered a maximum of once every sec seconds
-	</string>
-	<string name="LSLTipText_llSleep" translate="false">
-		llSleep(float sec)
-Puts the script to sleep for sec seconds
-	</string>
-	<string name="LSLTipText_llGetMass" translate="false">
-		float llGetMass()
-Returns the mass of object that the script is attached to
-	</string>
-	<string name="LSLTipText_llCollisionFilter" translate="false">
-		llCollisionFilter(string name, key id, integer accept)
-Sets the collision filter, exclusively or inclusively. If accept == TRUE, only accept collisions with objects name and id (either is optional), otherwise with objects not name or id
-	</string>
-	<string name="LSLTipText_llTakeControls" translate="false">
-		llTakeControls(integer controls, integer accept, integer pass_on)
-Allows for intercepting keyboard and mouse clicks from the agent the script has permissions for
-	</string>
-	<string name="LSLTipText_llReleaseControls" translate="false">
-		llReleaseControls()
-Stops taking inputs that were taken with llTakeControls
-	</string>
-	<string name="LSLTipText_llAttachToAvatar" translate="false">
-		llAttachToAvatar(integer attach_point)
-Attaches the object to the avatar who has granted permission to the script
-	</string>
-	<string name="LSLTipText_llDetachFromAvatar" translate="false">
-		llDetachFromAvatar()
-Detaches object from avatar
-	</string>
-	<string name="LSLTipText_llTakeCamera" translate="false">
-		llTakeCamera(key avatar)
-Moves avatar's viewpoint to task
-	</string>
-	<string name="LSLTipText_llReleaseCamera" translate="false">
-		llReleaseCamera(key avatar)
-Returns camera to agent avatar
-	</string>
-	<string name="LSLTipText_llGetOwner" translate="false">
-		key llGetOwner()
-Returns the object owner's UUID
-	</string>
-	<string name="LSLTipText_llInstantMessage" translate="false">
-		llInstantMessage(key user, string message)
-Sends the specified string as an Instant Message to the user
-	</string>
-	<string name="LSLTipText_llEmail" translate="false">
-		llEmail(string address, string subject, string message)
-Sends an email to address with the subject and message
-	</string>
-	<string name="LSLTipText_llGetNextEmail" translate="false">
-		llGetNextEmail(string address, string subject)
-Gets the next waiting email that comes from address, with specified subject
-	</string>
-	<string name="LSLTipText_llGetKey" translate="false">
-		key llGetKey()
-Returns the key of the prim the script is attached to
-	</string>
-	<string name="LSLTipText_llSetBuoyancy" translate="false">
-		llSetBuoyancy(float buoyancy)
-Sets the buoyancy of the task or object (0 is disabled, &lt; 1.0 sinks, 1.0 floats, &gt; 1.0 rises)
-	</string>
-	<string name="LSLTipText_llSetHoverHeight" translate="false">
-		llSetHoverHeight(float height, integer water, float tau)
-Critically damps to a height above the ground (or water) in tau seconds
-	</string>
-	<string name="LSLTipText_llStopHover" translate="false">
-		llStopHover()
-Stops hovering to a height
-	</string>
-	<string name="LSLTipText_llMinEventDelay" translate="false">
-		llMinEventDelay(float delay)
-Sets the minimum time between events being handled
-	</string>
-	<string name="LSLTipText_llSoundPreload" translate="false">
-		llSoundPreload(string sound)
-Preloads a sound on viewers within range
-	</string>
-	<string name="LSLTipText_llRotLookAt" translate="false">
-		llRotLookAt(rotation target, float strength, float damping)
-Causes object to point its forward axis towards target
-	</string>
-	<string name="LSLTipText_llStringLength" translate="false">
-		integer llStringLength(string str)
-Returns the length of string
-	</string>
-	<string name="LSLTipText_llStartAnimation" translate="false">
-		llStartAnimation(string anim)
-Starts animation anim for agent that granted PERMISSION_TRIGGER_ANIMATION if the permission has not been revoked
-	</string>
-	<string name="LSLTipText_llStopAnimation" translate="false">
-		llStopAnimation(string anim)
-Stops animation anim for agent that granted permission
-	</string>
-	<string name="LSLTipText_llPointAt" translate="false">
-		llPointAt(vector pos)
-Makes agent that owns object point at pos
-	</string>
-	<string name="LSLTipText_llStopPointAt" translate="false">
-		llStopPointAt()
-Stops pointing agent that owns object
-	</string>
-	<string name="LSLTipText_llTargetOmega" translate="false">
-		llTargetOmega(vector axis, float spinrate, float gain)
-Rotates the object around axis at spinrate with strength gain
-	</string>
-	<string name="LSLTipText_llGetStartParameter" translate="false">
-		integer llGetStartParameter()
-Returns an integer that is the script start/rez parameter
-	</string>
-	<string name="LSLTipText_llGodLikeRezObject" translate="false">
-		llGodLikeRezObject(key inventory, vector pos)
-Rezzes directly off of UUID if owner is in God Mode
-	</string>
-	<string name="LSLTipText_llRequestPermissions" translate="false">
-		llRequestPermissions(key agent, integer perm)
-Asks the agent for permission to run certain classes of functions
-	</string>
-	<string name="LSLTipText_llGetPermissionsKey" translate="false">
-		key llGetPermissionsKey()
-Returns the key of the avatar that last granted permissions to the script
-	</string>
-	<string name="LSLTipText_llGetPermissions" translate="false">
-		integer llGetPermissions()
-Returns an integer bitfield with the permissions that have been granted
-	</string>
-	<string name="LSLTipText_llGetLinkNumber" translate="false">
-		integer llGetLinkNumber()
-Returns the link number of the prim containing the script (0 means not linked, 1 the prim is the root, 2 the prim is the first child, etc)
-	</string>
-	<string name="LSLTipText_llSetLinkColor" translate="false">
-		llSetLinkColor(integer linknumber, vector color, integer face)
-Sets face to color if a task exists in the link chain at linknumber
-	</string>
-	<string name="LSLTipText_llCreateLink" translate="false">
-		llCreateLink(key target, integer parent)
-Attempts to link the script's object with the target (requires that PERMISSION_CHANGE_LINKS be granted). If parent == TRUE, then the script's object becomes the root
-	</string>
-	<string name="LSLTipText_llBreakLink" translate="false">
-		llBreakLink(integer linknum)
-Delinks the prim with the given link number in a linked object set (requires that PERMISSION_CHANGE_LINKS be granted)
-	</string>
-	<string name="LSLTipText_llBreakAllLinks" translate="false">
-		llBreakAllLinks()
-Delinks all prims in the link set (requires that PERMISSION_CHANGE_LINKS be granted)
-	</string>
-	<string name="LSLTipText_llGetLinkKey" translate="false">
-		key llGetLinkKey(integer linknumber)
-Returns the key of the linked prim linknumber
-	</string>
-	<string name="LSLTipText_llGetLinkName" translate="false">
-		string llGetLinkName(integer linknumber)
-Returns the name of linknumber in a link set
-	</string>
-	<string name="LSLTipText_llGetInventoryNumber" translate="false">
-		integer llGetInventoryNumber(integer type)
-Returns the number of items of a given type (INVENTORY_* flag) in the prim's inventory
-	</string>
-	<string name="LSLTipText_llGetInventoryName" translate="false">
-		string llGetInventoryName(integer type, integer number)
-Returns the name of the inventory item number of a given type
-	</string>
-	<string name="LSLTipText_llSetScriptState" translate="false">
-		llSetScriptState(string name, integer run)
-Sets the running state of the specified script
-	</string>
-	<string name="LSLTipText_llGetEnergy" translate="false">
-		float llGetEnergy()
-Returns how much energy is in the object as a percentage of maximum
-	</string>
-	<string name="LSLTipText_llGiveInventory" translate="false">
-		llGiveInventory(key destination, string inventory)
-Gives inventory to destination
-	</string>
-	<string name="LSLTipText_llRemoveInventory" translate="false">
-		llRemoveInventory(string item)
-Removes the named inventory item
-	</string>
-	<string name="LSLTipText_llSetText" translate="false">
-		llSetText(string text, vector color, float alpha)
-Displays text that hovers over the prim with specific color and translucency specified with alpha
-	</string>
-	<string name="LSLTipText_llWater" translate="false">
-		float llWater(vector offset)
-Returns the water height below the object position + offset
-	</string>
-	<string name="LSLTipText_llPassTouches" translate="false">
-		llPassTouches(integer pass)
-If pass == TRUE, touches are passed from children on to parents
-	</string>
-	<string name="LSLTipText_llRequestAgentData" translate="false">
-		key llRequestAgentData(key id, integer data)
-Requests data about agent id. When data is available the dataserver event will be raised.
-	</string>
-	<string name="LSLTipText_llRequestInventoryData" translate="false">
-		key llRequestInventoryData(string name)
-Requests data from object's inventory object. When data is available the dataserver event will be raised.
-	</string>
-	<string name="LSLTipText_llSetDamage" translate="false">
-		llSetDamage(float damage)
-Sets the amount of damage that will be done when this object hits an avatar.
-	</string>
-	<string name="LSLTipText_llTeleportAgentHome" translate="false">
-		llTeleportAgentHome(key id)
-Teleports avatar on the owner's land to their home location without any warning
-	</string>
-	<string name="LSLTipText_llModifyLand" translate="false">
-		llModifyLand(integer action, integer brush)
-Modifies land using the specified action on the specified brush size of land
-	</string>
-	<string name="LSLTipText_llCollisionSound" translate="false">
-		llCollisionSound(string impact_sound, float impact_volume)
-Suppresses default collision sounds, replaces default impact sounds with impact_sound at the volume impact_volume
-	</string>
-	<string name="LSLTipText_llCollisionSprite" translate="false">
-		llCollisionSprite(string impact_sprite)
-Suppresses default collision sprites, replaces default impact sprite with impact_sprite (use an empty string to just suppress)
-	</string>
-	<string name="LSLTipText_llGetAnimation" translate="false">
-		string llGetAnimation(key id)
-Returns the name of the currently playing locomotion animation for avatar id
-	</string>
-	<string name="LSLTipText_llResetScript" translate="false">
-		llResetScript()
-Resets the script
-	</string>
-	<string name="LSLTipText_llMessageLinked" translate="false">
-		llMessageLinked(integer linknum, integer num, string str, key id)
-Allows scripts in the same object to communicate. Triggers a link_message event with the same parameters num, str, and id in all scripts in the prim(s) described by linknum.
-	</string>
-	<string name="LSLTipText_llPushObject" translate="false">
-		llPushObject(key id, vector impulse, vector ang_impulse, integer local)
-Applies impulse and ang_impulse to object id
-	</string>
-	<string name="LSLTipText_llPassCollisions" translate="false">
-		llPassCollisions(integer pass)
-If pass == TRUE, collisions are passed from children on to parents (default is FALSE)
-	</string>
-	<string name="LSLTipText_llGetScriptName" translate="false">
-		string llGetScriptName()
-Returns the name of the script that this function is used in
-	</string>
-	<string name="LSLTipText_llGetNumberOfSides" translate="false">
-		integer llGetNumberOfSides()
-Returns the number of faces (or sides) of the prim
-	</string>
-	<string name="LSLTipText_llAxisAngle2Rot" translate="false">
-		rotation llAxisAngle2Rot(vector axis, float angle)
-Returns the rotation that is a generated angle about axis
-	</string>
-	<string name="LSLTipText_llRot2Axis" translate="false">
-		vector llRot2Axis(rotation rot)
-Returns the rotation axis represented by rot
-	</string>
-	<string name="LSLTipText_llRot2Angle" translate="false">
-		float llRot2Angle(rotation rot)
-Returns the rotation angle represented by rot
-	</string>
-	<string name="LSLTipText_llAcos" translate="false">
-		float llAcos(float val)
-Returns the arccosine in radians of val
-	</string>
-	<string name="LSLTipText_llAsin" translate="false">
-		float llAsin(float val)
-Returns the arcsine in radians of val
-	</string>
-	<string name="LSLTipText_llAngleBetween" translate="false">
-		float llAngleBetween(rotation a, rotation b)
-Returns angle between rotation a and b
-	</string>
-	<string name="LSLTipText_llGetInventoryKey" translate="false">
-		key llGetInventoryKey(string name)
-Returns the key that is the UUID of the inventory name
-	</string>
-	<string name="LSLTipText_llAllowInventoryDrop" translate="false">
-		llAllowInventoryDrop(integer add)
-If add == TRUE, users without modify permissions can still drop inventory items onto a prim
-	</string>
-	<string name="LSLTipText_llGetSunDirection" translate="false">
-		vector llGetSunDirection()
-Returns a normalized vector of the direction of the sun in the region
-	</string>
-	<string name="LSLTipText_llGetTextureOffset" translate="false">
-		vector llGetTextureOffset(integer face)
-Returns the texture offset of face in the x and y components of a vector
-	</string>
-	<string name="LSLTipText_llGetTextureScale" translate="false">
-		vector llGetTextureScale(integer side)
-Returns the texture scale of side in the x and y components of a vector
-	</string>
-	<string name="LSLTipText_llGetTextureRot" translate="false">
-		float llGetTextureRot(integer side)
-Returns the texture rotation of side
-	</string>
-	<string name="LSLTipText_llSubStringIndex" translate="false">
-		integer llSubStringIndex(string source, string pattern)
-Returns an integer that is the index in source where pattern first appears.
-(Returns -1 if not found)
-	</string>
-	<string name="LSLTipText_llGetOwnerKey" translate="false">
-		key llGetOwnerKey(key id)
-Returns the owner of object id
-	</string>
-	<string name="LSLTipText_llGetCenterOfMass" translate="false">
-		vector llGetCenterOfMass()
-Returns the prim's center of mass (unless called from the root prim, where it returns the object's center of mass)
-	</string>
-	<string name="LSLTipText_llListSort" translate="false">
-		list llListSort(list src, integer stride, integer ascending)
-Sorts the list into blocks of stride, in ascending order if ascending == TRUE.
-The sort order is affected by type.
-	</string>
-	<string name="LSLTipText_llGetListLength" translate="false">
-		integer llGetListLength(list src)
-Returns the number of elements in the list
-	</string>
-	<string name="LSLTipText_llList2Integer" translate="false">
-		integer llList2Integer(list src, integer index)
-Copies the integer at index in the list
-	</string>
-	<string name="LSLTipText_llList2Float" translate="false">
-		float llList2Float(list src, integer index)
-Copies the float at index in the list
-	</string>
-	<string name="LSLTipText_llList2String" translate="false">
-		string llList2String(list src, integer index)
-Copies the string at index in the list
-	</string>
-	<string name="LSLTipText_llList2Key" translate="false">
-		key llList2Key(list src, integer index)
-Copies the key at index in the list
-	</string>
-	<string name="LSLTipText_llList2Vector" translate="false">
-		vector llList2Vector(list src, integer index)
-Copies the vector at index in the list
-	</string>
-	<string name="LSLTipText_llList2Rot" translate="false">
-		rotation llList2Rot(list src, integer index)
-Copies the rotation at index in the list
-	</string>
-	<string name="LSLTipText_llList2List" translate="false">
-		list llList2List(list src, integer start, integer end)
-Copies the slice of the list from start to end
-	</string>
-	<string name="LSLTipText_llDeleteSubList" translate="false">
-		list llDeleteSubList(list src, integer start, integer end)
-Removes the slice from start to end and returns the remainder of the list
-	</string>
-	<string name="LSLTipText_llGetListEntryType" translate="false">
-		integer llGetListEntryType(list src, integer index)
-Returns the type of the index entry in the list
-(TYPE_INTEGER, TYPE_FLOAT, TYPE_STRING, TYPE_KEY, TYPE_VECTOR, TYPE_ROTATION, or TYPE_INVALID if index is off list)
-	</string>
-	<string name="LSLTipText_llList2CSV" translate="false">
-		string llList2CSV(list src)
-Creates a string of comma separated values from list
-	</string>
-	<string name="LSLTipText_llCSV2List" translate="false">
-		list llCSV2List(string src)
-Creates a list from a string of comma separated values
-	</string>
-	<string name="LSLTipText_llListRandomize" translate="false">
-		list llListRandomize(list src, integer stride)
-Returns a randomized list of blocks of size stride
-	</string>
-	<string name="LSLTipText_llList2ListStrided" translate="false">
-		list llList2ListStrided(list src, integer start, integer end, integer stride)
-Copies the strided slice of the list from start to end
-	</string>
-	<string name="LSLTipText_llGetRegionCorner" translate="false">
-		vector llGetRegionCorner()
-Returns a vector in meters that is the global location of the south-west corner of the region which the object is in
-	</string>
-	<string name="LSLTipText_llListInsertList" translate="false">
-		list llListInsertList(list dest, list src, integer start)
-Returns a list that contains all the elements from dest but with the elements from src inserted at position start
-	</string>
-	<string name="LSLTipText_llListFindList" translate="false">
-		integer llListFindList(list src, list test)
-Returns the index of the first instance of test in src.
-(Returns -1 if not found)
-	</string>
-	<string name="LSLTipText_llGetObjectName" translate="false">
-		string llGetObjectName()
-Returns the name of the prim which the script is attached to
-	</string>
-	<string name="LSLTipText_llSetObjectName" translate="false">
-		llSetObjectName(string name)
-Sets the prim's name to the name parameter
-	</string>
-	<string name="LSLTipText_llGetDate" translate="false">
-		string llGetDate()
-Returns the current date in the UTC time zone in the format YYYY-MM-DD
-	</string>
-	<string name="LSLTipText_llEdgeOfWorld" translate="false">
-		integer llEdgeOfWorld(vector pos, vector dir)
-Checks to see whether the border hit by dir from pos is the edge of the world (has no neighboring region)
-	</string>
-	<string name="LSLTipText_llGetAgentInfo" translate="false">
-		integer llGetAgentInfo(key id)
-Returns an integer bitfield containing the agent information about id.
-Returns AGENT_FLYING, AGENT_ATTACHMENTS, AGENT_SCRIPTED, AGENT_SITTING, AGENT_ON_OBJECT, AGENT_MOUSELOOK, AGENT_AWAY, AGENT_BUSY, AGENT_TYPING, AGENT_CROUCHING, AGENT_ALWAYS_RUN, AGENT_WALKING and/or AGENT_IN_AIR.
-	</string>
-	<string name="LSLTipText_llAdjustSoundVolume" translate="false">
-		llAdjustSoundVolume(float volume)
-Adjusts volume of attached sound (0.0 - 1.0)
-	</string>
-	<string name="LSLTipText_llSetSoundQueueing" translate="false">
-		llSetSoundQueueing(integer queue)
-Sets whether attached sounds wait for the current sound to finish (If queue == TRUE then queuing is enabled, if FALSE queuing is disabled [default])
-	</string>
-	<string name="LSLTipText_llSetSoundRadius" translate="false">
-		llSetSoundRadius(float radius)
-Establishes a hard cut-off radius for audibility of scripted sounds (both attached and triggered)
-	</string>
-	<string name="LSLTipText_llKey2Name" translate="false">
-		string llKey2Name(key id)
-Returns the name of the prim or avatar specified by id.
-(The id must be a valid rezzed prim or avatar key in the current simulator, otherwise an empty string is returned.)
-	</string>
-	<string name="LSLTipText_llSetTextureAnim" translate="false">
-		llSetTextureAnim(integer mode, integer face, integer sizex, integer sizey, float start, float length, float rate)
-Animates the texture on the specified face/faces
-	</string>
-	<string name="LSLTipText_llTriggerSoundLimited" translate="false">
-		llTriggerSoundLimited(string sound, float volume, vector top_north_east, vector bottom_south_west)
-Plays sound at volume (0.0 - 1.0), centered at but not attached to object, limited to the box defined by vectors top_north_east and bottom_south_west
-	</string>
-	<string name="LSLTipText_llEjectFromLand" translate="false">
-		llEjectFromLand(key avatar)
-Ejects avatar from the parcel
-	</string>
-	<string name="LSLTipText_llParseString2List" translate="false">
-		list llParseString2List(string src, list separators, list spacers)
-Breaks src into a list, discarding separators, keeping spacers
-(separators and spacers must be lists of strings, maximum of 8 each)
-	</string>
-	<string name="LSLTipText_llOverMyLand" translate="false">
-		integer llOverMyLand(key id)
-Returns TRUE if id is over land owned by the script owner, otherwise FALSE
-	</string>
-	<string name="LSLTipText_llGetLandOwnerAt" translate="false">
-		key llGetLandOwnerAt(vector pos)
-Returns the key of the land owner, returns NULL_KEY if public
-	</string>
-	<string name="LSLTipText_llGetNotecardLine" translate="false">
-		key llGetNotecardLine(string name, integer line)
-Returns line line of notecard name via the dataserver event
-	</string>
-	<string name="LSLTipText_llGetAgentSize" translate="false">
-		vector llGetAgentSize(key id)
-If the avatar is in the same region, returns the size of the bounding box of the requested avatar by id, otherwise returns ZERO_VECTOR
-	</string>
-	<string name="LSLTipText_llSameGroup" translate="false">
-		integer llSameGroup(key id)
-Returns TRUE if avatar id is in the same region and has the same active group, otherwise FALSE
-	</string>
-	<string name="LSLTipText_llUnSit" translate="false">
-		key llUnSit(key id)
-If avatar identified by id is sitting on the object the script is attached to or is over land owned by the object's owner, the avatar is forced to stand up
-	</string>
-	<string name="LSLTipText_llGroundSlope" translate="false">
-		vector llGroundSlope(vector offset)
-Returns the ground slope below the object position + offset
-	</string>
-	<string name="LSLTipText_llGroundNormal" translate="false">
-		vector llGroundNormal(vector offset)
-Returns the ground normal below the object position + offset
-	</string>
-	<string name="LSLTipText_llGroundContour" translate="false">
-		vector llGroundCountour(vector offset)
-Returns the ground contour direction below the object position + offset
-	</string>
-	<string name="LSLTipText_llGetAttached" translate="false">
-		integer llGetAttached()
-Returns the object's attachment point, or 0 if not attached
-	</string>
-	<string name="LSLTipText_llGetFreeMemory" translate="false">
-		integer llGetFreeMemory()
-Returns the number of free bytes of memory the script can use
-	</string>
-	<string name="LSLTipText_llGetRegionName" translate="false">
-		string llGetRegionName()
-Returns the current region name
-	</string>
-	<string name="LSLTipText_llGetRegionTimeDilation" translate="false">
-		float llGetRegionTimeDilation()
-Returns the current time dilation as a float between 0.0 (full dilation) and 1.0 (no dilation)
-	</string>
-	<string name="LSLTipText_llGetRegionFPS" translate="false">
-		float llGetRegionFPS()
-Returns the mean region frames per second
-	</string>
-	<string name="LSLTipText_llParticleSystem" translate="false">
-		llParticleSystem(list rules)
-Creates a particle system based on rules.  An empty list removes the particle system.
-List format is [ rule1, data1, rule2, data2 . . . rulen, datan ]
-	</string>
-	<string name="LSLTipText_llGroundRepel" translate="false">
-		llGroundRepel(float height, integer water, float tau)
-Critically damps to height if within height*0.5 of level (either above ground level, or above the higher of land and water if water == TRUE)
-	</string>
-	<string name="LSLTipText_llGiveInventoryList" translate="false">
-		llGiveInventoryList(key target, string folder, list inventory)
-Gives inventory items to target, creating a new folder to put them in
-	</string>
-	<string name="LSLTipText_llSetVehicleType" translate="false">
-		llSetVehicleType(integer type)
-Sets the vehicle to one of the default types
-	</string>
-	<string name="LSLTipText_llSetVehicleFloatParam" translate="false">
-		llSetVehicleFloatParam(integer param, float value)
-Sets the specified vehicle float parameter
-	</string>
-	<string name="LSLTipText_llSetVehicleVectorParam" translate="false">
-		llSetVehicleVectorParam(integer param, vector vec)
-Sets the specified vehicle vector parameter
-	</string>
-	<string name="LSLTipText_llSetVehicleRotationParam" translate="false">
-		llSetVehicleVectorParam(integer param, rotation rot)
-Sets the specified vehicle rotation parameter
-	</string>
-	<string name="LSLTipText_llSetVehicleFlags" translate="false">
-		llSetVehicleFlags(integer flags)
-Sets the enabled bits in 'flags'
-	</string>
-	<string name="LSLTipText_llRemoveVehicleFlags" translate="false">
-		llRemoveVehicleFlags(integer flags)
-Removes the enabled bits in 'flags'
-	</string>
-	<string name="LSLTipText_llSitTarget" translate="false">
-		llSitTarget(vector offset, rotation rot)
-Sets the sit location for the prim.  If offset == &lt;0,0,0&gt; then the sit target is removed.
-	</string>
-	<string name="LSLTipText_llAvatarOnSitTarget" translate="false">
-		key llAvatarOnSitTarget()
-If an avatar is seated on the sit target, returns the avatar's key, otherwise NULL_KEY
-	</string>
-	<string name="LSLTipText_llAddToLandPassList" translate="false">
-		llAddToLandPassList(key avatar, float hours)
-Adds avatar to the land pass list for hours, or indefinitely if hours is 0
-	</string>
-	<string name="LSLTipText_llSetTouchText" translate="false">
-		llSetTouchText(string text)
-Displays text rather than the default 'Touch' in the pie menu
-	</string>
-	<string name="LSLTipText_llSetSitText" translate="false">
-		llSetSitText(string text)
-Displays text rather than the default 'Sit Here' in the pie menu
-	</string>
-	<string name="LSLTipText_llSetCameraEyeOffset" translate="false">
-		llSetCameraEyeOffset(vector offset)
-Sets the camera eye offset for avatars that sit on the object
-	</string>
-	<string name="LSLTipText_llSetCameraAtOffset" translate="false">
-		llSetCameraAtOffset(vector offset)
-Sets the point the camera is looking at to offset for avatars that sit on the object
-	</string>
-	<string name="LSLTipText_llDumpList2String" translate="false">
-		string llDumpList2String(list src, string separator)
-Returns the list in a single string, using separator between the entries
-	</string>
-	<string name="LSLTipText_llScriptDanger" translate="false">
-		integer llScriptDanger(vector pos)
-Returns TRUE if pos is over public land, sandbox land, land that doesn't allow everyone to edit and build, or land that doesn't allow outside scripts
-	</string>
-	<string name="LSLTipText_llDialog" translate="false">
-		llDialog(key avatar, string message, list buttons, integer chat_channel)
-Shows a dialog box on the avatar's screen with a message and up to 12 buttons.
-If a button is pressed, the avatar says the text of the button label on chat_channel.
-	</string>
-	<string name="LSLTipText_llVolumeDetect" translate="false">
-		llVolumeDetect(integer detect)
-If detect = TRUE, object works much like Phantom, but triggers collision_start and collision_end events when other objects start and stop interpenetrating.
-Must be applied to the root prim.
-	</string>
-	<string name="LSLTipText_llResetOtherScript" translate="false">
-		llResetOtherScript(string name)
-Resets script name
-	</string>
-	<string name="LSLTipText_llGetScriptState" translate="false">
-		integer llGetScriptState(string name)
-Returns TRUE if the script name is running
-	</string>
-	<string name="LSLTipText_llRemoteLoadScript" translate="false">
-		DEPRECATED!  Please use llRemoteLoadScriptPin instead.
-	</string>
-	<string name="LSLTipText_llSetRemoteScriptAccessPin" translate="false">
-		llSetRemoteScriptAccessPin(integer pin)
-If pin is set to a non-zero number, allows a prim to have scripts remotely loaded via llRemoteLoadScriptPin when it passes in the correct pin. Otherwise, llRemoteLoadScriptPin is ignored.
-	</string>
-	<string name="LSLTipText_llRemoteLoadScriptPin" translate="false">
-		llRemoteLoadScriptPin(key target, string name, integer pin, integer running, integer start_param)
-Copies script name onto target, if the owner of this scripted object can modify target and is in the same region, and the matching pin is used.
-If running == TRUE, starts the script with start_param
-	</string>
-	<string name="LSLTipText_llOpenRemoteDataChannel" translate="false">
-		llOpenRemoteDataChannel()
-Creates a channel to listen for XML-RPC calls, and will trigger a remote_data event with channel id once it is available
-	</string>
-	<string name="LSLTipText_llSendRemoteData" translate="false">
-		key llSendRemoteData(key channel, string dest, integer idata, string sdata)
-Sends an XML-RPC request to dest through channel with payload of channel (in a string), integer idata and string sdata.
-Returns a key that is the message_id for the resulting remote_data events.
-	</string>
-	<string name="LSLTipText_llRemoteDataReply" translate="false">
-		llRemoteDataReply(key channel, key message_id, string sdata, integer idata)
-Sends an XML-RPC reply to message_id on channel with payload of string sdata and integer idata
-	</string>
-	<string name="LSLTipText_llCloseRemoteDataChannel" translate="false">
-		llCloseRemoteDataChannel(key channel)
-Closes XML-RPC channel
-	</string>
-	<string name="LSLTipText_llMD5String" translate="false">
-		string llMD5String(string src, integer nonce)
-Returns a string of 32 hex characters that is a RSA Data Security, Inc. MD5 Message-Digest Algorithm of src with nonce
-	</string>
-	<string name="LSLTipText_llSetPrimitiveParams" translate="false">
-		llSetPrimitiveParams(list rules)
-Sets the prim's parameters according to rules
-	</string>
-	<string name="LSLTipText_llStringToBase64" translate="false">
-		string llStringToBase64(string str)
-Converts a string to the Base64 representation of the string
-	</string>
-	<string name="LSLTipText_llBase64ToString" translate="false">
-		string llBase64ToString(string str)
-Converts a Base64 string to a conventional string.
-If the conversion creates any unprintable characters, they are converted to spaces.
-	</string>
+	<string name="Validator_ShouldBeNewLineOrASCIINoPipe">[NR]文字目の文字[CH]は、表示可能なASCII文字（パイプを除く）か改行である必要があります</string>
 	<string name="LSLTipText_llXorBase64Strings" translate="false">
 		string llXorBase64Strings(string s1, string s2)
 DEPRECATED!  Please use llXorBase64StringsCorrect instead.
 Incorrectly performs an exclusive or on two Base64 strings and returns a Base64 string.  s2 repeats if it is shorter than s1.  Retained for backwards compatability.
 	</string>
-	<string name="LSLTipText_llRemoteDataSetRegion" translate="false">
-		llRemoteDataSetRegion()
-DEPRECATED!  Please use llOpenRemoteDataChannel instead.
-If an object using remote data channels changes regions, you must call this function to reregister the remote data channels. This call is not needed if the prim does not change regions.
-	</string>
-	<string name="LSLTipText_llLog10" translate="false">
-		float llLog10(float val)
-Returns the base 10 logarithm of val.  Returns zero if val &lt;= 0.
-	</string>
-	<string name="LSLTipText_llLog" translate="false">
-		float llLog(float val)
-Returns the natural logarithm of val.  Returns zero if val &lt;= 0.
-	</string>
-	<string name="LSLTipText_llGetAnimationList" translate="false">
-		list llGetAnimationList(key id)
-Returns a list of keys of playing animations for avatar described by id
-	</string>
-	<string name="LSLTipText_llSetParcelMusicURL" translate="false">
-		llSetParcelMusicURL(string url)
-Sets the streaming audio URL for the parcel which the object is on
-	</string>
-	<string name="LSLTipText_llGetRootPosition" translate="false">
-		vector llGetRootPosition()
-Returns the position (in region coordinates) of the root prim of the object which the script is attached to
-	</string>
-	<string name="LSLTipText_llGetRootRotation" translate="false">
-		rotation llGetRootRotation()
-Returns the rotation (relative to the region) of the root prim of the object which the script is attached to
-	</string>
-	<string name="LSLTipText_llGetObjectDesc" translate="false">
-		string llGetObjectDesc()
-Returns the description of the prim the script is attached to
-	</string>
-	<string name="LSLTipText_llSetObjectDesc" translate="false">
-		llSetObjectDesc(string name)
-Sets the prim's description
-	</string>
-	<string name="LSLTipText_llGetCreator" translate="false">
-		key llGetCreator()
-Returns a key for the creator of the prim
-	</string>
-	<string name="LSLTipText_llGetTimestamp" translate="false">
-		string llGetTimestamp()
-Returns the timestamp in the UTC time zone in the format: YYYY-MM-DDThh:mm:ss.ff..fZ
-	</string>
-	<string name="LSLTipText_llSetLinkAlpha" translate="false">
-		llSetLinkAlpha(integer linknumber, float alpha, integer face)
-If a prim exists in the link chain at linknumber, sets face to alpha
-	</string>
-	<string name="LSLTipText_llGetNumberOfPrims" translate="false">
-		integer llGetNumberOfPrims()
-Returns the number of prims in a link set the script is attached to
-	</string>
-	<string name="LSLTipText_llGetNumberOfNotecardLines" translate="false">
-		key llGetNumberOfNotecardLines(string name)
-Returns number of lines in notecard name via the dataserver event (cast return value to integer)
-	</string>
-	<string name="LSLTipText_llGetBoundingBox" translate="false">
-		list llGetBoundingBox(key object)
-Returns the bounding box around the object (including any linked prims) relative to its root prim, in a list in the format [ (vector) min_corner, (vector) max_corner ]
-	</string>
-	<string name="LSLTipText_llGetGeometricCenter" translate="false">
-		vector llGetGeometricCenter()
-Returns the geometric center of the linked set the script is attached to.
-	</string>
-	<string name="LSLTipText_llGetPrimitiveParams" translate="false">
-		list llGetPrimitiveParams(list params)
-Returns the primitive parameters specified in the params list.
-	</string>
-	<string name="LSLTipText_llIntegerToBase64" translate="false">
-		string llIntegerToBase64(integer number)
-Returns a string that is a Base64 big endian encode of number
-	</string>
-	<string name="LSLTipText_llBase64ToInteger" translate="false">
-		integer llBase64ToInteger(string str)
-Returns an integer that is the str Base64 decoded as a big endian integer
-	</string>
-	<string name="LSLTipText_llGetGMTclock" translate="false">
-		float llGetGMTclock()
-Returns the time in seconds since midnight GMT
-	</string>
-	<string name="LSLTipText_llGetSimulatorHostname" translate="false">
-		string llGetSimulatorHostname()
-Returns the hostname of the machine which the script is running on (same as string in viewer Help dialog)
-	</string>
-	<string name="LSLTipText_llSetLocalRot" translate="false">
-		llSetLocalRot(rotation rot)
-Sets the rotation of a child prim relative to the root prim
-	</string>
-	<string name="LSLTipText_llParseStringKeepNulls" translate="false">
-		list llParseStringKeepNulls(string src, list separators, list spacers)
-Breaks src into a list, discarding separators, keeping spacers, keeping any null values generated.
-(separators and spacers must be lists of strings, maximum of 8 each)
-	</string>
-	<string name="LSLTipText_llRezAtRoot" translate="false">
-		llRezAtRoot(string inventory, vector pos, vector vel, rotation rot, integer param)
-Instantiates owner's inventory object rotated to rot with its root at pos, moving at vel, using param as the start parameter
-	</string>
-	<string name="LSLTipText_llGetObjectPermMask" translate="false">
-		integer llGetObjectPermMask(integer mask)
-Returns the requested permission mask for the root object the task is attached to
-	</string>
-	<string name="LSLTipText_llSetObjectPermMask" translate="false">
-		llSetObjectPermMask(integer mask, integer value)
-Sets the given permission mask to the new value on the root object the task is attached to (requires God Mode)
-	</string>
-	<string name="LSLTipText_llGetInventoryPermMask" translate="false">
-		integer llGetInventoryPermMask(string item, integer mask)
-Returns the requested permission mask for the inventory item
-	</string>
-	<string name="LSLTipText_llSetInventoryPermMask" translate="false">
-		llSetInventoryPermMask(string item, integer mask, integer value)
-Sets the given permission mask to the new value on the inventory item (requires God Mode)
-	</string>
-	<string name="LSLTipText_llGetInventoryCreator" translate="false">
-		key llGetInventoryCreator(string item)
-Returns a key for the creator of the inventory item
-	</string>
-	<string name="LSLTipText_llOwnerSay" translate="false">
-		llOwnerSay(string msg)
-Says msg to owner only.  (Owner must be in the same region.)
-	</string>
-	<string name="LSLTipText_llRequestSimulatorData" translate="false">
-		key llRequestSimulatorData(string simulator, integer data)
-Requests data about simulator.  When data is available the dataserver event will be raised.
-	</string>
-	<string name="LSLTipText_llForceMouselook" translate="false">
-		llForceMouselook(integer mouselook)
-If mouselook is TRUE, any avatar that sits upon the prim will be forced into mouselook mode
-	</string>
-	<string name="LSLTipText_llGetObjectMass" translate="false">
-		float llGetObjectMass(key id)
-Returns the mass of the avatar or object in the region
-	</string>
-	<string name="LSLTipText_llListReplaceList" translate="false">
-		list llListReplaceList(list dest, list src, integer start, integer end)
-Returns a list that is dest with start through end removed and src inserted at start
-	</string>
-	<string name="LSLTipText_llLoadURL" translate="false">
-		llLoadURL(key avatar, string message, string url)
-Shows a dialog to avatar offering to load the web page at url with a message.
-If user clicks yes, launches the page in their web browser.
-	</string>
-	<string name="LSLTipText_llParcelMediaCommandList" translate="false">
-		llParcelMediaCommandList(list command)
-Sends a list of commands, some with arguments, to a parcel to control the playback of movies and other media
-	</string>
-	<string name="LSLTipText_llParcelMediaQuery" translate="false">
-		list llParcelMediaQuery(list query)
-Returns a list containing results of the sent query
-	</string>
-	<string name="LSLTipText_llModPow" translate="false">
-		integer llModPow(integer a, integer b, integer c)
-Returns a raised to the b power, mod c. ( (a**b)%c )
-b is capped at 0xFFFF (16 bits).
-	</string>
-	<string name="LSLTipText_llGetInventoryType" translate="false">
-		integer llGetInventoryType(string name)
-Returns the type of the inventory item name
-	</string>
-	<string name="LSLTipText_llSetPayPrice" translate="false">
-		llSetPayPrice(integer price, list quick_pay_buttons)
-Sets the default amount on the dialog that appears when someone chooses to pay this prim
-	</string>
-	<string name="LSLTipText_llGetCameraPos" translate="false">
-		vector llGetCameraPos()
-Returns the current camera position for the agent the task has permissions for
-	</string>
-	<string name="LSLTipText_llGetCameraRot" translate="false">
-		rotation llGetCameraRot()
-Returns the current camera orientation for the agent the task has permissions for
-	</string>
-	<string name="LSLTipText_llSetPrimURL" translate="false">
-		llSetPrimURL(string url)
-Updates the URL for the web page shown on the sides of the object
-	</string>
-	<string name="LSLTipText_llRefreshPrimURL" translate="false">
-		llRefreshPrimURL()
-Reloads the web page shown on the sides of the object
-	</string>
-	<string name="LSLTipText_llEscapeURL" translate="false">
-		string llEscapeURL(string url)
-Returns an escaped/encoded version of url, replacing spaces with %20 etc.
-	</string>
-	<string name="LSLTipText_llUnescapeURL" translate="false">
-		string llUnescapeURL(string url)
-Returns an unescaped/ unencoded version of url, replacing %20 with spaces etc.
-	</string>
-	<string name="LSLTipText_llMapDestination" translate="false">
-		llMapDestination(string simname, vector pos, vector look_at)
-Opens the World Map centered on the region simname with pos highlighted. (NOTE: look_at currently does nothing.)
-Only works for scripts attached to avatar, or during touch events.
-	</string>
-	<string name="LSLTipText_llAddToLandBanList" translate="false">
-		llAddToLandBanList(key avatar, float hours)
-Adds avatar to the land ban list for hours, or indefinitely if hours is 0
-	</string>
-	<string name="LSLTipText_llRemoveFromLandPassList" translate="false">
-		llRemoveFromLandPassList(key avatar)
-Removes avatar from the land pass list
-	</string>
-	<string name="LSLTipText_llRemoveFromLandBanList" translate="false">
-		llRemoveFromLandBanList(key avatar)
-Removes avatar from the land ban list
-	</string>
-	<string name="LSLTipText_llSetCameraParams" translate="false">
-		llSetCameraParams(list rules)
-Sets multiple camera parameters at once.
-List format is [ rule1, data1, rule2, data2 . . . rulen, datan ]
-	</string>
-	<string name="LSLTipText_llClearCameraParams" translate="false">
-		llClearCameraParams()
-Resets all camera parameters to default values and turns off scripted camera control
-	</string>
-	<string name="LSLTipText_llListStatistics" translate="false">
-		float llListStatistics(integer operation, list src)
-Performs statistical aggregate functions on list src using LIST_STAT_* operations
-	</string>
-	<string name="LSLTipText_llGetUnixTime" translate="false">
-		integer llGetUnixTime()
-Returns the number of seconds elapsed since 00:00 hours, Jan 1, 1970 UTC from the system clock
-	</string>
-	<string name="LSLTipText_llGetParcelFlags" translate="false">
-		integer llGetParcelFlags(vector pos)
-Returns a mask of the parcel flags (PARCEL_FLAG_*) for the parcel that includes the point pos
-	</string>
-	<string name="LSLTipText_llGetRegionFlags" translate="false">
-		integer llGetRegionFlags()
-Returns the region flags (REGION_FLAG_*) for the region the object is in
-	</string>
-	<string name="LSLTipText_llXorBase64StringsCorrect" translate="false">
-		string llXorBase64StringsCorrect(string s1, string s2)
-Correctly performs an exclusive or on two Base64 strings and returns a Base64 string.
-s2 repeats if it is shorter than s1.
-	</string>
-	<string name="LSLTipText_llHTTPRequest" translate="false">
-		llHTTPRequest(string url, list parameters, string body)
-Sends an HTTP request to the specified url with the body of the request and parameters
-	</string>
-	<string name="LSLTipText_llResetLandBanList" translate="false">
-		llResetLandBanList()
-Removes all Residents from the land ban list
-	</string>
-	<string name="LSLTipText_llResetLandPassList" translate="false">
-		llResetLandPassList()
-Removes all Residents from the land access/pass list
-	</string>
-	<string name="LSLTipText_llGetObjectPrimCount" translate="false">
-		integer llGetObjectPrimCount(key object_id)
-Returns the total number of prims for an object in the region
-	</string>
-	<string name="LSLTipText_llGetParcelPrimOwners" translate="false">
-		list llGetParcelPrimOwners(vector pos)
-Returns a list of all Residents who own objects on the parcel at pos and with individual prim counts.
-Requires owner-like permissions for the parcel.
-	</string>
-	<string name="LSLTipText_llGetParcelPrimCount" translate="false">
-		integer llGetParcelPrimCount(vector pos, integer category, integer sim_wide)
-Returns the number of prims on the parcel at pos of the given category.
-Categories: PARCEL_COUNT_TOTAL, _OWNER, _GROUP, _OTHER, _SELECTED, _TEMP
-	</string>
-	<string name="LSLTipText_llGetParcelMaxPrims" translate="false">
-		integer llGetParcelMaxPrims(vector pos, integer sim_wide)
-Returns the maximum number of prims allowed on the parcel at pos
-	</string>
-	<string name="LSLTipText_llGetParcelDetails" translate="false">
-		list llGetParcelDetails(vector pos, list params)
-Returns the parcel details specified in params for the parcel at pos.
-Params is one or more of: PARCEL_DETAILS_NAME, _DESC, _OWNER, _GROUP, _AREA, _ID, _SEE_AVATARS
-	</string>
-	<string name="LSLTipText_llSetLinkPrimitiveParams" translate="false">
-		llSetLinkPrimitiveParams(integer linknumber, list rules)
-Sets primitive parameters for linknumber based on rules
-	</string>
-	<string name="LSLTipText_llSetLinkTexture" translate="false">
-		llSetLinkTexture(integer linknumber, string texture, integer face)
-Sets the texture of face for a task that exists in the link chain at linknumber
-	</string>
-	<string name="LSLTipText_llStringTrim" translate="false">
-		string llStringTrim(string src, integer trim_type)
-Trims the leading and/or trailing white spaces from a string.
-trim_type can be STRING_TRIM, STRING_TRIM_HEAD or STRING_TRIM_TAIL.
-	</string>
-	<string name="LSLTipText_llRegionSay" translate="false">
-		llRegionSay(integer channel, string msg)
-Broadcasts msg on channel (not 0) that can be heard anywhere in the region by a script listening on channel
-	</string>
-	<string name="LSLTipText_llGetObjectDetails" translate="false">
-		list llGetObjectDetails(key id, list params)
-Returns the object details specified in params for the object with key id.
-Params are OBJECT_NAME, _DESC, _POS, _ROT, _VELOCITY, _OWNER, _GROUP, _CREATOR
-	</string>
-	<string name="LSLTipText_llSetClickAction" translate="false">
-		llSetClickAction(integer action)
-Sets the action performed when a prim is clicked upon
-	</string>
-	<string name="LSLTipText_llGetRegionAgentCount" translate="false">
-		integer llGetRegionAgentCount()
-Returns the number of avatars in the region
-	</string>
-	<string name="LSLTipText_llTextBox" translate="false">
-		llTextBox(key avatar, string message, integer chat_channel)
-Shows a window on the avatar's screen with the message.
-It contains a text box for input, and if entered that text is chatted on chat_channel.
-	</string>
-	<string name="LSLTipText_llGetAgentLanguage" translate="false">
-		string llGetAgentLanguage(key avatar)
-Returns the language code of the preferred interface language of the avatar
-	</string>
-	<string name="LSLTipText_llDetectedTouchUV" translate="false">
-		vector llDetectedTouchUV(integer index)
-Returns the u and v coordinates in the first two components of a vector, for the texture coordinates where the prim was touched in a triggered touch event
-	</string>
-	<string name="LSLTipText_llDetectedTouchFace" translate="false">
-		integer llDetectedTouchFace(integer index)
-Returns the index of the face where the avatar clicked in a triggered touch event
-	</string>
-	<string name="LSLTipText_llDetectedTouchPos" translate="false">
-		vector llDetectedTouchPos(integer index)
-Returns the position where the object was touched in a triggered touch event
-	</string>
-	<string name="LSLTipText_llDetectedTouchNormal" translate="false">
-		vector llDetectedTouchNormal(integer index)
-Returns the surface normal for a triggered touch event
-	</string>
-	<string name="LSLTipText_llDetectedTouchBinormal" translate="false">
-		vector llDetectedTouchBinormal(integer index)
-Returns the surface binormal for a triggered touch event
-	</string>
-	<string name="LSLTipText_llDetectedTouchST" translate="false">
-		vector llDetectedTouchST(integer index)
-Returns the s and t coordinates in the first two components of a vector, for the surface coordinates where the prim was touched in a triggered touch event
-	</string>
-	<string name="LSLTipText_llSHA1String" translate="false">
-		string llSHA1String(string src)
-Returns a string of 40 hex characters that is the SHA1 security Hash of src
-	</string>
-	<string name="LSLTipText_llGetFreeURLs" translate="false">
-		integer llGetFreeURLs()
-Returns the number of available URLs for the current script
-	</string>
-	<string name="LSLTipText_llRequestURL" translate="false">
-		key llRequestURL()
-Requests one HTTP:// url for use by this object.
-An http_request event is triggered with the results.
-	</string>
-	<string name="LSLTipText_llRequestSecureURL" translate="false">
-		key llRequestSecureURL()
-Requests one HTTPS:// (SSL) url for use by this object.
-An http_request event is triggered with the results.
-	</string>
-	<string name="LSLTipText_llReleaseURL" translate="false">
-		llReleaseURL(string url)
-Releases the specified URL, it will no longer be usable
-	</string>
-	<string name="LSLTipText_llHTTPResponse" translate="false">
-		llHTTPResponse(key request_id, integer status, string body)
-Responds to request_id with status and body
-	</string>
-	<string name="LSLTipText_llGetHTTPHeader" translate="false">
-		string llGetHTTPHeader(key request_id, string header)
-Returns the value for header for request_id
-	</string>
-	<string name="LSLTipText_llSetPrimMediaParams" translate="false">
-		llSetPrimMediaParams(integer face, list params)
-Sets the media params for a particular face on an object. If media is not already on this object, add it.
-List is a set of name/value pairs in no particular order.  Params not specified are unchanged, or if new media is added then set to the default specified.
-The possible names are below, along with the types of values and what they mean.
-	</string>
-	<string name="LSLTipText_llGetPrimMediaParams" translate="false">
-		list llGetPrimMediaParams(integer face, list params)
-Returns the media params for a particular face on an object, given the desired list of names, in the order requested.
-(Returns an empty list if no media exists on the face.)
-	</string>
-	<string name="LSLTipText_llClearPrimMedia" translate="false">
-		llClearPrimMedia(integer face)
-Clears (deletes) the media and all params from the given face.
-	</string>
-	<string name="LSLTipText_llSetLinkPrimitiveParamsFast" translate="false">
-		llSetLinkPrimitiveParamsFast(integer linknumber,list rules)
-Set primitive parameters for linknumber based on rules.
-	</string>
-	<string name="LSLTipText_llGetLinkPrimitiveParams" translate="false">
-		llGetLinkPrimitiveParams(integer linknumber,list rules)
-Get primitive parameters for linknumber based on rules.
-	</string>
-	<string name="LSLTipText_llLinkParticleSystem" translate="false">
-		llLinkParticleSystem(integer linknumber,list rules)
-Creates a particle system based on rules.  Empty list removes particle system from object.
-List format is [ rule1, data1, rule2, data2 . . . rulen, datan ].
-	</string>
-	<string name="LSLTipText_llSetLinkTextureAnim" translate="false">
-		llSetLinkTextureAnim(integer link, integer mode, integer face, integer sizex, integer sizey, float start, float length, float rate)
-Animate the texture on the specified prim's face/faces.
-	</string>
-	<string name="LSLTipText_llGetLinkNumberOfSides" translate="false">
-		integer llGetLinkNumberOfSides(integer link)
-Returns the number of sides of the specified linked prim.
-	</string>
-	<string name="LSLTipText_llGetUsername" translate="false">
-		string llGetUsername(key id)
-Returns the single-word username of an avatar, iff the avatar is in the current region, otherwise the empty string.
-	</string>
-	<string name="LSLTipText_llRequestUsername" translate="false">
-		key llRequestUsername(key id)
-Requests single-word username of an avatar.  When data is available the dataserver event will be raised.
-	</string>
-	<string name="LSLTipText_llGetDisplayName" translate="false">
-		string llGetDisplayName(key id)
-Returns the name of an avatar, iff the avatar is in the current simulator, and the name has been cached, otherwise the same as llGetUsername.  Use llRequestDisplayName if you absolutely must have the display name.
-	</string>
-	<string name="LSLTipText_llRequestDisplayName" translate="false">
-		key llRequestDisplayName(key id)
-Requests name of an avatar.  When data is available the dataserver event will be raised.
-	</string>
-	<string name="LSLTipText_llGetEnv" translate="false">
-		llGetEnv(string name)
-Returns a string with the requested data about the region
-	</string>
-	<string name="LSLTipText_llCastRay" translate="false">
-		llCastRay(vector start, vector end, list params)
-Casts a ray into the physics world from 'start' to 'end' and returns data according to details in params.
-	</string>
-	<string name="LSLTipText_llRegionSayTo" translate="false">
-		llRegionSayTo(key target, integer channel, string msg)
-Sends msg on channel (not DEBUG_CHANNEL) directly to prim or avatar target anywhere within the region.
-	</string>
-	<string name="LSLTipText_llGetSPMaxMemory" translate="false">
-		integer llGetSPMaxMemory()
-Returns the maximum used memory for the current script. Only valid after using PROFILE_SCRIPT_MEMORY. Non-mono scripts always use 16k.
-	</string>
-	<string name="LSLTipText_llGetUsedMemory" translate="false">
-		integer llGetUsedMemory()
-Returns the current used memory for the current script. Non-mono scripts always use 16k.
-	</string>
-	<string name="LSLTipText_llScriptProfiler" translate="false">
-		llScriptProfiler(integer flags)
-Enabled or disables script profiling options. Currently only supports PROFILE_SCRIPT_MEMORY (mono only) and PROFILE_NONE.
-MAY SIGNIFICANTLY REDUCE SCRIPT PERFORMANCE!
-	</string>
-	<string name="LSLTipText_llSetMemoryLimit" translate="false">
-		integer llSetMemoryLimit(integer mem)
-	</string>
-	<string name="LSLTipText_llGetMemoryLimit" translate="false">
-		integer llGetMemoryLimit()
-	</string>
-	<string name="LSLTipText_llSetLinkMedia" translate="false">
-		llSetLinkMedia(integer link, integer face, list params)
-Set the media params for a particular face on linked prim.  List is a set of name/value pairs (in no particular order). The possible names are below, along with the types of values and what they mean.  If media is not already on this object, add it. Params not specified are unchanged, or if new media is added set to the default specified.
-	</string>
-	<string name="LSLTipText_llGetLinkMedia" translate="false">
-		list llGetLinkMedia(integer link, integer face, list params)
-Get the media params for a particular face on linked prim, given the desired list of names. Returns a list of values in the order requested.  Returns an empty list if no media exists on the face.
-	</string>
-	<string name="LSLTipText_llClearLinkMedia" translate="false">
-		llClearLinkMedia(integer link, integer face)
-Clears (deletes) the media and all params from the given face on linked prim.
-	</string>
-	<string name="LSLTipText_llSetContentType" translate="false">
-		llSetContentType(key id, integer content_type)
-	</string>
-	<string name="LSLTipText_llLinkSitTarget" translate="false">
-		llLinkSitTarget(integer link, vector offset, rotation rot)
-Set the sit location for this object (if offset == &lt;0,0,0&gt; clear it)
-	</string>
-	<string name="LSLTipText_llAvatarOnLinkSitTarget" translate="false">
-		key llAvatarOnLinkSitTarget(integer link)
-If an avatar is sitting on the sit target, return the avatar's key, NULL_KEY otherwise
-	</string>
-	<string name="LSLTipText_llSetLinkCamera" translate="false">
-		llSetLinkCamera(integer link, vector eye, vector at)
-	</string>
-	<string name="LSLTipText_llSetVelocity" translate="false">
-		llSetVelocity(vector velocity, integer local)
-Sets an objects velocity, in local coords if local == TRUE (if the script is physical)
-	</string>
-	<string name="LSLTipText_llSetAngularVelocity" translate="false">
-		llSetAngularVelocity(vector angular_velocity, integer local)
-Sets an objects angular velocity, in local coords if local == TRUE (if the script is physical)
-	</string>
-	<string name="LSLTipText_llSetPhysicsMaterial" translate="false">
-		llSetPhysicsMaterial(integer flags, float gravity_multiplier, float restitution, float friction, float density )
-Sets the requested attributes of the root object's physics material.
-	</string>
-	<string name="LSLTipText_llGetPhysicsMaterial" translate="false">
-		llGetPhysicsMaterial() returns the gravity multiplier, restitution, friction, and density of the linkset as a list in that order.
-	</string>
-	<string name="LSLTipText_llGetMassMKS" translate="false">
-		llGetMassMKS() returns the mass of the linkset in kilograms.
-	</string>
 	<string name="LSLTipText_llGenerateKey" translate="false">
 		llGenerateKey()
 Retun a unique generated key
-	</string>
-	<string name="LSLTipText_llSetKeyframedMotion" translate="false">
-		llSetKeyframedMotion(list keyframes, list options)
-Requests that a nonphysical object be keyframed according to keyframe list.
-	</string>
-	<string name="LSLTipText_llTransferLindenDollars" translate="false">
-		key llTransferLindenDollars(key destination, integer amount)
-Transfer amount of linden dollars (L$) from script owner to destination. Returns a key to a corresponding transaction_result event for the success of the transfer.
-	</string>
-	<string name="LSLTipText_llGetParcelMusicURL" translate="false">
-		string llGetParcelMusicURL()
-Gets the streaming audio URL for the parcel of land on which the object is located.
-	</string>
-	<string name="LSLTipText_llSetRegionPos" translate="false">
-		integer llSetRegionPos(vector pos)
-Sets the position anywhere within the region (if the object isn't physical)
-	</string>
-	<string name="LSLTipText_llNavigateTo" translate="false">
-		llNavigateTo(vector point, list options)
-For AI Character: Navigate to destination.
-	</string>
-	<string name="LSLTipText_llCreateCharacter" translate="false">
-		llCreateCharacter(list options)
-Convert linkset to AI Character which can navigate the world.
-	</string>
-	<string name="LSLTipText_llPursue" translate="false">
-		llPursue(key target, list options)
-For AI Character: Chase after a target.
-	</string>
-	<string name="LSLTipText_llWanderWithin" translate="false">
-		llWanderWithin(vector center, float radius, list options)
-For AI Character: Wander within a specified volume.
-	</string>
-	<string name="LSLTipText_llFleeFrom" translate="false">
-		llFleeFrom(vector source, float radius, list options)
-For AI Character: Flee from a point.
-	</string>
-	<string name="LSLTipText_llPatrolPoints" translate="false">
-		llPatrolPoints(list points, list options)
-For AI Character: Patrol a list of points.
-	</string>
-	<string name="LSLTipText_llExecCharacterCmd" translate="false">
-		llExecCharacterCmd(integer cmd, list options)
-For AI Character: Execute a character command.
-	</string>
-	<string name="LSLTipText_llDeleteCharacter" translate="false">
-		llDeleteCharacter()
-Convert linkset from AI Character to Physics object.
-	</string>
-	<string name="LSLTipText_llUpdateCharacter" translate="false">
-		llUpdateCharacter(list options)
-Change the AI Character's settings.
-	</string>
-	<string name="LSLTipText_llEvade" translate="false">
-		llEvade(key target, list options)
-For AI Character: Evade a specified target.
-	</string>
-	<string name="LSLTipText_llGetClosestNavPoint" translate="false">
-		list llGetClosestNavPoint(vector point, list options)
-For AI Character: Get the closest navigable point to the point provided.
 	</string>
 	<string name="shape">
 		シェイプ
@@ -2957,7 +1407,7 @@ For AI Character: Get the closest navigable point to the point provided.
 		新しい靴下を作成
 	</string>
 	<string name="create_new_jacket">
-		新しい上着を作成
+		新しいジャケットを作成
 	</string>
 	<string name="create_new_gloves">
 		新しい手袋を作成
@@ -2993,7 +1443,7 @@ For AI Character: Get the closest navigable point to the point provided.
 		次へ
 	</string>
 	<string name="ok">
-		OK
+		ＯＫ
 	</string>
 	<string name="GroupNotifyGroupNotice">
 		グループ通知
@@ -3017,7 +1467,7 @@ For AI Character: Get the closest navigable point to the point provided.
 		添付アイテムを保存
 	</string>
 	<string name="TeleportOffer">
-		テレポートを送る
+		テレポートのオファー
 	</string>
 	<string name="StartUpNotifications">
 		不在中に新しい通知が届きました。
@@ -3059,84 +1509,102 @@ For AI Character: Get the closest navigable point to the point provided.
 		ESCキーを押してワールドビューに戻ります
 	</string>
 	<string name="InventoryNoMatchingItems">
-		お探しのものは見つかりましたか？[secondlife:///app/search/all/[SEARCH_TERM] 検索]をお試しください。
+		一致するアイテムはありません。
+	</string>
+	<string name="InventoryNoMatchingFavorites">
+		お気に入りとしてマークしたアイテムはありません。
 	</string>
 	<string name="InventoryNoMatchingRecentItems">
 		お探しのものは見つかりましたか？[secondlife:///app/inventory/filters フィルタを表示]をお試しください。
 	</string>
 	<string name="PlacesNoMatchingItems">
-		お探しのものは見つかりましたか？[secondlife:///app/search/places/[SEARCH_TERM] 検索]をお試しください。
+		場所をランドマークに追加するには、場所の名前の右にある星をクリックしてください。
 	</string>
 	<string name="FavoritesNoMatchingItems">
 		ここにランドマークをドラッグしてお気に入りに追加します。
 	</string>
+	<string name="MarketplaceNoListing">
+		まだ何も出品していません。
+	</string>
 	<string name="MarketplaceNoMatchingItems">
 		アイテムが見つかりませんでした。検索文字列のスペルを確認して、もう一度やり直してください。
 	</string>
+	<string name="InventorySingleFolderEmpty">
+		フォルダは空です。
+	</string>
+	<string name="InventorySingleFolderNoMatches">
+		一致するものはありませんでした。
+	</string>
 	<string name="InventoryNoTexture">
-		インベントリ内にこのテクスチャのコピーがありません
+		インベントリ内にこのテクスチャの複製がありません。
+	</string>
+	<string name="InventoryNoMaterial">
+		インベントリ内にこのマテリアルの複製がありません。
 	</string>
 	<string name="InventoryInboxNoItems">
 		マーケットプレイスで購入した商品はここに表示されます。その後、アイテムをインベントリにドラッグすれば、それらのアイテムを使用できます。
 	</string>
-	<string name="MarketplaceURL">
-		https://marketplace.[MARKETPLACE_DOMAIN_NAME]/?lang=ja-JP
-	</string>
+	<string name="MarketplaceURL">https://marketplace.[MARKETPLACE_DOMAIN_NAME]/?lang=ja-JP</string>
 	<string name="MarketplaceURL_CreateStore">
 		https://community.secondlife.com/knowledgebase/%E6%97%A5%E6%9C%AC%E8%AA%9E%E3%83%8A%E3%83%AC%E3%83%83%E3%82%B8%E3%83%99%E3%83%BC%E3%82%B9/%E3%83%9E%E3%83%BC%E3%82%B1%E3%83%83%E3%83%88%E3%83%97%E3%83%AC%E3%82%A4%E3%82%B9%E3%81%A7%E8%B2%A9%E5%A3%B2%E3%81%99%E3%82%8B-r769/
 	</string>
-	<string name="MarketplaceURL_Dashboard">
-		https://marketplace.[MARKETPLACE_DOMAIN_NAME]/merchants/store/dashboard?lang=ja-JP
-	</string>
-	<string name="MarketplaceURL_Imports">
-		https://marketplace.[MARKETPLACE_DOMAIN_NAME]/merchants/store/imports?lang=ja-JP
-	</string>
-	<string name="MarketplaceURL_LearnMore">
-		https://marketplace.[MARKETPLACE_DOMAIN_NAME]/learn_more?lang=ja-JP
-	</string>
+	<string name="MarketplaceURL_Dashboard">https://marketplace.[MARKETPLACE_DOMAIN_NAME]/merchants/store/dashboard?lang=ja-JP</string>
+	<string name="MarketplaceURL_Imports">https://marketplace.[MARKETPLACE_DOMAIN_NAME]/merchants/store/imports?lang=ja-JP</string>
+	<string name="MarketplaceURL_LearnMore">https://marketplace.[MARKETPLACE_DOMAIN_NAME]/learn_more?lang=ja-JP</string>
 	<string name="InventoryPlayAnimationTooltip">
-		[再生]オプションでウィンドウを開ける。
+		「再生」オプションでウィンドウを開きます。
 	</string>
 	<string name="InventoryPlayGestureTooltip">
-		インワールドで選択済みのジェスチャーを実行する。
+		インワールドで選択済みのジェスチャーを実行します。
 	</string>
 	<string name="InventoryPlaySoundTooltip">
-		[再生]オプションでウィンドウを開ける。
+		「再生」オプションでウィンドウを開きます。
 	</string>
 	<string name="InventoryOutboxNotMerchantTitle">
 		マーケットプレイスでは誰でもアイテムを売ることができます。
 	</string>
-	<string name="InventoryOutboxNotMerchantTooltip"/>
 	<string name="InventoryOutboxNotMerchant">
 		販売者になりたい方は、[[MARKETPLACE_CREATE_STORE_URL] マーケットプレイスストアを作成]する必要があります。
 	</string>
 	<string name="InventoryOutboxNoItemsTitle">
 		アウトボックスは空です。
 	</string>
-	<string name="InventoryOutboxNoItemsTooltip"/>
 	<string name="InventoryOutboxNoItems">
 		[[MARKETPLACE_DASHBOARD_URL] マーケットプレイス]に販売するアイテムを一覧するには、フォルダをこのエリアにドラッグし、「マーケットプレイスに送信」をクリックします。
 	</string>
 	<string name="InventoryOutboxInitializingTitle">
-		マーケットプレイスの初期化。
+		マーケットプレイスの出品リストを初期化しています。
 	</string>
 	<string name="InventoryOutboxInitializing">
-		[[MARKETPLACE_CREATE_STORE_URL] マーケットプレイス ストア]のアカウントにアクセスしています。
+		[[MARKETPLACE_CREATE_STORE_URL] マーケットプレイスストア]のアカウントにアクセスしています。
 	</string>
 	<string name="InventoryOutboxErrorTitle">
-		マーケットプレイス エラー
+		マーケットプレイスの出品時にエラーが発生しました。
 	</string>
 	<string name="InventoryOutboxError">
 		[[MARKETPLACE_CREATE_STORE_URL] マーケットプレイスストア]がエラーを返しています。
 	</string>
 	<string name="InventoryMarketplaceError">
-		マーケットプレイスのリストを開くときにエラーが発生しました。引き続きこのメッセージを受信するには、Second Lifeのサポート（http://support.secondlife.com）にお問い合わせください
+		マーケットプレイスの出品リストを開くときにエラーが発生しました。引き続きこのメッセージを受信するには、Second Lifeのサポート（http://support.secondlife.com）にお問い合わせください
+	</string>
+	<string name="InventoryMarketplaceConnectionError">
+		マーケットプレイス出品時の接続に失敗しました。
+このメッセージが続けて表示される場合は、
+https://support.secondlife.com よりSecond Lifeのサポートまでお問い合わせください。
+	</string>
+	<string name="InventoryMarketplaceConnectionErrorReason">
+		マーケットプレイス出品時の接続に失敗しました：[REASON]
+このメッセージが続けて表示される場合は、
+https://support.secondlife.com よりSecond Lifeのサポートまでお問い合わせください。
 	</string>
 	<string name="InventoryMarketplaceListingsNoItemsTitle">
-		マーケットプレイスのリストフォルダが空です。
+		マーケットプレイスの出品リストフォルダが空です。
 	</string>
 	<string name="InventoryMarketplaceListingsNoItems">
-		[[MARKETPLACE_DASHBOARD_URL] マーケットプレイス]に販売するアイテムを一覧するには、フォルダをこのエリアにドラッグします。
+		[[MARKETPLACE_DASHBOARD_URL] マーケットプレイス]に販売するアイテムを出品するには、フォルダをこのエリアにドラッグします。
+	</string>
+	<string name="InventoryFolderDebug">
+		（Ｆ：[FOLDER_COUNT]　Ｉ：[ITEMS_COUNT]　Ｖ：[VERSION]　ＤＣ：[VIEWER_DESCENDANT_COUNT]／[SERVER_DESCENDANT_COUNT]）
 	</string>
 	<string name="InventoryItemsCount">
 		（[ITEMS_COUNT]個のアイテム）
@@ -3145,7 +1613,7 @@ For AI Character: Get the closest navigable point to the point provided.
 		バージョンフォルダには、在庫フォルダが含まれなければなりません。
 	</string>
 	<string name="Marketplace Validation Error Mixed Stock">
-		エラー：在庫フォルダ内のすべてのアイテムは、コピー不可で同じ種類でなければなりません。
+		エラー：在庫フォルダ内のすべてのアイテムは、複製不可で同じ種類でなければなりません。
 	</string>
 	<string name="Marketplace Validation Error Subfolder In Stock">
 		エラー：在庫フォルダにサブフォルダを含めることはできません。
@@ -3160,16 +1628,16 @@ For AI Character: Get the closest navigable point to the point provided.
 		警告：バージョンフォルダを作成しています。
 	</string>
 	<string name="Marketplace Validation Warning Move">
-		: 警告：アイテムを移動しています。
+		：警告：アイテムを移動しています。
 	</string>
 	<string name="Marketplace Validation Warning Delete">
 		: 警告：フォルダの中身が在庫フォルダに移されました。空のフォルダを削除します。
 	</string>
 	<string name="Marketplace Validation Error Stock Item">
-		: エラー：在庫フォルダには、コピー不可アイテムを含める必要があります。
+		：エラー：在庫フォルダには、複製不可アイテムを含める必要があります。
 	</string>
 	<string name="Marketplace Validation Warning Unwrapped Item">
-		: 警告：バージョンフォルダには、アイテムが含まれていなければなりません。
+		：警告：バージョンフォルダには、アイテムが含まれていなければなりません。
 	</string>
 	<string name="Marketplace Validation Error">
 		エラー：
@@ -3202,10 +1670,10 @@ For AI Character: Get the closest navigable point to the point provided.
 		このアイテムをマーケットプレイスで販売することはできません。
 	</string>
 	<string name="MarketplaceNoID">
-		Mkt ID なし
+		Mkt ＩＤ なし
 	</string>
 	<string name="MarketplaceLive">
-		リスト掲載済み
+		出品リスト掲載済み
 	</string>
 	<string name="MarketplaceActive">
 		有効
@@ -3226,25 +1694,29 @@ For AI Character: Get the closest navigable point to the point provided.
 		料金はサブスクリプションのレベルにより異なります。レベルが高いほど、料金が下がります。[https://accounts.secondlife.com/change_membership/?lang=ja-JP 詳細]
 	</string>
 	<string name="Open landmarks">
-		ランドマーク一覧を開く
+		ランドマークを開く
 	</string>
 	<string name="Unconstrained">
 		アンコンストレインド（制約なし）
 	</string>
-	<string name="no_transfer" value=" （再販・譲渡不可）"/>
-	<string name="no_modify" value=" （編集不可）"/>
-	<string name="no_copy" value=" （コピー不可）"/>
-	<string name="worn" value=" （着用中）"/>
-	<string name="link" value=" （リンク）"/>
-	<string name="broken_link" value=" （壊れたリンク）"/>
+	<string name="active" value="（アクティブ）"/>
+	<string name="no_transfer" value="（再販・譲渡不可）"/>
+	<string name="no_modify" value="（編集不可）"/>
+	<string name="no_copy" value="（複製不可）"/>
+	<string name="worn" value="（着用中）"/>
+	<string name="link" value="　リンク"/>
+	<string name="broken_link" value="　壊れたリンク"/>
+	<string name="no_transfer_lbl" value="　再販・譲渡不可"/>
+	<string name="no_modify_lbl" value="　編集不可"/>
+	<string name="no_copy_lbl" value="　複製不可"/>
 	<string name="LoadingContents">
-		コンテンツをロード中です…
+		コンテンツを読み込んでいます…
 	</string>
 	<string name="NoContents">
 		コンテンツなし
 	</string>
-	<string name="WornOnAttachmentPoint" value=" （[ATTACHMENT_POINT]に装着中）"/>
-	<string name="AttachmentErrorMessage" value="([ATTACHMENT_ERROR])"/>
+	<string name="WornOnAttachmentPoint" value="（[ATTACHMENT_POINT]に装着中）"/>
+	<string name="AttachmentErrorMessage" value="（[ATTACHMENT_ERROR]）"/>
 	<string name="ActiveGesture" value="[GESLABEL]（アクティブ）"/>
 	<string name="PermYes">
 		はい
@@ -3252,28 +1724,30 @@ For AI Character: Get the closest navigable point to the point provided.
 	<string name="PermNo">
 		いいえ
 	</string>
-	<string name="Chat Message" value="チャット："/>
-	<string name="Sound" value=" サウンド："/>
-	<string name="Wait" value=" --- 待機：:"/>
-	<string name="AnimFlagStop" value=" アニメーションを停止："/>
-	<string name="AnimFlagStart" value=" アニメーションを開始："/>
-	<string name="Wave" value=" 手を振る"/>
+	<string name="Chat Message" value="　チャット："/>
+	<string name="Sound" value="　サウンド："/>
+	<string name="Wait" value="－待機："/>
+	<string name="AnimFlagStop" value="　アニメーションを停止："/>
+	<string name="AnimFlagStart" value="　アニメーションを開始："/>
+	<string name="Wave" value="　手を振る"/>
 	<string name="GestureActionNone" value="なし"/>
-	<string name="HelloAvatar" value=" やあ、アバター！"/>
-	<string name="ViewAllGestures" value="すべて表示 &gt;&gt;"/>
-	<string name="GetMoreGestures" value="ショッピング &gt;&gt;"/>
+	<string name="HelloAvatar" value="　やあ、アバター！"/>
+	<string name="ViewAllGestures" value="　すべて表示　≫"/>
+	<string name="GetMoreGestures" value="　ショッピング　≫"/>
 	<string name="Animations" value="アニメーション、"/>
 	<string name="Calling Cards" value="コーリングカード、"/>
-	<string name="Clothing" value="服装、"/>
+	<string name="Clothing" value="衣装、"/>
 	<string name="Gestures" value="ジェスチャー、"/>
 	<string name="Landmarks" value="ランドマーク、"/>
+	<string name="Materials" value=" マテリアル、"/>
 	<string name="Notecards" value="ノートカード、"/>
 	<string name="Objects" value="オブジェクト、"/>
 	<string name="Scripts" value="スクリプト、"/>
 	<string name="Sounds" value="サウンド、"/>
 	<string name="Textures" value="テクスチャ、"/>
+	<string name="Settings" value="自然環境の設定、"/>
 	<string name="Snapshots" value="スナップショット、"/>
-	<string name="No Filters" value="いいえ"/>
+	<string name="No Filters" value="なし"/>
 	<string name="Since Logoff" value="–ログオフ以来"/>
 	<string name="InvFolder My Inventory">
 		インベントリ
@@ -3297,7 +1771,7 @@ For AI Character: Get the closest navigable point to the point provided.
 		スクリプト
 	</string>
 	<string name="InvFolder Clothing">
-		服装
+		衣装
 	</string>
 	<string name="InvFolder Objects">
 		オブジェクト
@@ -3336,16 +1810,16 @@ For AI Character: Get the closest navigable point to the point provided.
 		ジェスチャー
 	</string>
 	<string name="InvFolder Favorite">
-		お気に入り
+		お気に入りバー
 	</string>
 	<string name="InvFolder favorite">
-		お気に入り
+		お気に入りバー
 	</string>
 	<string name="InvFolder Favorites">
-		お気に入り
+		お気に入りバー
 	</string>
 	<string name="InvFolder favorites">
-		お気に入り
+		お気に入りバー
 	</string>
 	<string name="InvFolder Current Outfit">
 		着用中のアウトフィット
@@ -3367,6 +1841,15 @@ For AI Character: Get the closest navigable point to the point provided.
 	</string>
 	<string name="InvFolder Merchant Outbox">
 		販売品ボックス
+	</string>
+	<string name="InvFolder Settings">
+		自然環境の設定
+	</string>
+	<string name="InvFolder Material">
+		マテリアル
+	</string>
+	<string name="InvFolder Materials">
+		マテリアル
 	</string>
 	<string name="InvFolder Friends">
 		フレンド
@@ -3399,7 +1882,7 @@ For AI Character: Get the closest navigable point to the point provided.
 		木
 	</string>
 	<string name="Flesh">
-		肌
+		肉
 	</string>
 	<string name="Plastic">
 		プラスチック
@@ -3409,12 +1892,6 @@ For AI Character: Get the closest navigable point to the point provided.
 	</string>
 	<string name="Light">
 		ライト
-	</string>
-	<string name="KBShift">
-		Shift
-	</string>
-	<string name="KBCtrl">
-		Ctrl
 	</string>
 	<string name="Chest">
 		胸部
@@ -3450,7 +1927,7 @@ For AI Character: Get the closest navigable point to the point provided.
 		口
 	</string>
 	<string name="Chin">
-		あご
+		顎
 	</string>
 	<string name="Left Ear">
 		左耳
@@ -3567,43 +2044,33 @@ For AI Character: Get the closest navigable point to the point provided.
 		エラー：ベースアイテムが見つかりません。
 	</string>
 	<string name="ATTACHMENT_NOT_ATTACHED">
-		エラー：オブジェクトは現在のアウトフィットにありますが、添付されていません。
+		エラー：オブジェクトは現在のアウトフィットにありますが、装着されていません。
 	</string>
 	<string name="YearsMonthsOld">
 		[AGEYEARS][AGEMONTHS]
 	</string>
-	<string name="YearsOld">
-		[AGEYEARS]
-	</string>
-	<string name="MonthsOld">
-		[AGEMONTHS]
-	</string>
-	<string name="WeeksOld">
-		[AGEWEEKS]
-	</string>
-	<string name="DaysOld">
-		[AGEDAYS]
-	</string>
-	<string name="TodayOld">
-		本日参加
-	</string>
+	<string name="YearsOld">[AGEYEARS]前</string>
+	<string name="MonthsOld">[AGEMONTHS]前</string>
+	<string name="WeeksOld">[AGEWEEKS]前</string>
+	<string name="DaysOld">[AGEDAYS]前</string>
+	<string name="TodayOld">本日参加</string>
 	<string name="av_render_everyone_now">
 		あなたは、全員から見えるようになりました。
 	</string>
 	<string name="av_render_not_everyone">
-		あなたは、周囲にいる一部の人から、見えない可能性があります。
+		あなたは、周囲にいる一部の人から見えていない可能性があります。
 	</string>
 	<string name="av_render_over_half">
-		あなたは、周囲にいる半分以上の人から、見えない可能性があります。
+		あなたは、周囲にいる半分以上の人から見えていない可能性があります。
 	</string>
 	<string name="av_render_most_of">
-		あなたは、周囲にいるほとんどの人から、見えない可能性があります。
+		あなたは、周囲にいるほとんどの人から見えていない可能性があります。
 	</string>
 	<string name="av_render_anyone">
 		あなたは、周囲の誰からも見えていない可能性があります。
 	</string>
 	<string name="hud_description_total">
-		利用中のHUD
+		利用中のＨＵＤ
 	</string>
 	<string name="hud_name_with_joint">
 		[OBJ_NAME]（[JNT_NAME]に装着中）
@@ -3651,13 +2118,13 @@ For AI Character: Get the closest navigable point to the point provided.
 		[COUNT]週間
 	</string>
 	<string name="AgeDaysA">
-		[COUNT]日間
+		[COUNT]日
 	</string>
 	<string name="AgeDaysB">
-		[COUNT]日間
+		[COUNT]日
 	</string>
 	<string name="AgeDaysC">
-		[COUNT]日間
+		[COUNT]日
 	</string>
 	<string name="GroupMembersA">
 		[COUNT]人
@@ -3696,28 +2163,28 @@ For AI Character: Get the closest navigable point to the point provided.
 		年齢未確認
 	</string>
 	<string name="Center 2">
-		中央2
+		中央２
 	</string>
 	<string name="Top Right">
-		右上
+		右上　↗
 	</string>
 	<string name="Top">
-		上部
+		上部　↑
 	</string>
 	<string name="Top Left">
-		左上
+		左上　↖
 	</string>
 	<string name="Center">
 		中央
 	</string>
 	<string name="Bottom Left">
-		左下
+		左下　↙
 	</string>
 	<string name="Bottom">
-		下部
+		下部　↓
 	</string>
 	<string name="Bottom Right">
-		右下
+		右下　↘
 	</string>
 	<string name="CompileQueueDownloadedCompiling">
 		ダウンロードが完了しました。コンパイルしています。
@@ -3729,22 +2196,22 @@ For AI Character: Get the closest navigable point to the point provided.
 		サーバー上にスクリプトが見つかりません。
 	</string>
 	<string name="CompileQueueProblemDownloading">
-		ダウンロードに問題があります
+		ダウンロードに問題があります。
 	</string>
 	<string name="CompileQueueInsufficientPermDownload">
-		権限不足のためスクリプトをダウンロードできません。
+		権限が不足しているためスクリプトをダウンロードできません。
 	</string>
 	<string name="CompileQueueInsufficientPermFor">
-		権限不足：
+		以下の操作を実行する権限が不足しています：
 	</string>
 	<string name="CompileQueueUnknownFailure">
-		原因不明の失敗によりダウンロードができません
+		ダウンロード時に不明なエラーが発生しました。
 	</string>
 	<string name="CompileNoExperiencePerm">
-		[EXPERIENCE]体験による[SCRIPT]スクリプトのスキップ。
+		[EXPERIENCE]体験による[SCRIPT]スクリプトをスキップします。
 	</string>
 	<string name="CompileQueueTitle">
-		再コンパイル進行
+		再コンパイルしています。
 	</string>
 	<string name="CompileQueueStart">
 		再コンパイル
@@ -3771,10 +2238,10 @@ For AI Character: Get the closest navigable point to the point provided.
 		コンパイルが完了しました！
 	</string>
 	<string name="CompileSuccessfulSaving">
-		コンパイル完了、保存しています…
+		コンパイルが完了しました。保存しています…
 	</string>
 	<string name="SaveComplete">
-		保存完了。
+		保存しました。
 	</string>
 	<string name="UploadFailed">
 		ファイルのアップロードが失敗しました:
@@ -3800,8 +2267,8 @@ For AI Character: Get the closest navigable point to the point provided.
 	<string name="GroupPlanningDate">
 		[year,datetime,utc]年[mthnum,datetime,utc]月[day,datetime,utc]日
 	</string>
-	<string name="GroupIndividualShare" value="グループ 個人の割り当て"/>
-	<string name="GroupColumn" value="グループの設定"/>
+	<string name="GroupIndividualShare" value="　　　　　　　　　　　グループ　　　　個人の割り当て"/>
+	<string name="GroupColumn" value="　　　　　　　　　　　グループの設定"/>
 	<string name="Balance">
 		残高
 	</string>
@@ -3815,7 +2282,10 @@ For AI Character: Get the closest navigable point to the point provided.
 		合計
 	</string>
 	<string name="NoGroupDataFound">
-		グループのデータが見つかりませんでした。
+		グループのデータが見つかりませんでした：
+	</string>
+	<string name="AlreadyInGroup">
+		すでにグループに入っています：
 	</string>
 	<string name="IMParentEstate">
 		親の不動産
@@ -3842,13 +2312,16 @@ For AI Character: Get the closest navigable point to the point provided.
 		あなたが[OWNER]のために管理するすべての不動産
 	</string>
 	<string name="RegionInfoAllowedResidents">
-		常に許可：（[ALLOWEDAGENTS]人、最大[MAXACCESS]人）
+		常時許可：（全[MAXACCESS]人中[ALLOWEDAGENTS]人）
 	</string>
 	<string name="RegionInfoAllowedGroups">
-		グループを常に許可：（[ALLOWEDGROUPS]、最大[MAXACCESS]）
+		常に許可するグループ：（全[MAXACCESS]グループ中[ALLOWEDGROUPS]グループ）
+	</string>
+	<string name="RegionInfoEstateManagers">
+		不動産マネージャー数：（全[MAXMANAGERS]人中[ESTATEMANAGERS]人）
 	</string>
 	<string name="RegionInfoBannedResidents">
-		常に禁止：（[BANNEDAGENTS]人、最大[MAXBANNED]人）
+		常時バン：（全[MAXBANNED]人中[BANNEDAGENTS]人）
 	</string>
 	<string name="RegionInfoListTypeAllowedAgents">
 		常に許可
@@ -3866,7 +2339,7 @@ For AI Character: Get the closest navigable point to the point provided.
 		この不動産
 	</string>
 	<string name="AndNMore">
-		および[EXTRA_COUNT]つの不動産
+		および[EXTRA_COUNT]個の不動産
 	</string>
 	<string name="ScriptLimitsParcelScriptMemory">
 		区画スクリプトメモリ
@@ -3875,19 +2348,19 @@ For AI Character: Get the closest navigable point to the point provided.
 		区画一覧：[PARCELS]個
 	</string>
 	<string name="ScriptLimitsMemoryUsed">
-		使用されたメモリ：[MAX]㎅中[COUNT]㎅ [AVAILABLE]㎅利用可
+		使用されたメモリ：全[MAX]㎅中[COUNT]㎅使用（残り[AVAILABLE]㎅利用可）
 	</string>
 	<string name="ScriptLimitsMemoryUsedSimple">
 		使用されたメモリ：[COUNT]㎅
 	</string>
 	<string name="ScriptLimitsParcelScriptURLs">
-		区画のスクリプトURL
+		区画のスクリプトＵＲＬ
 	</string>
 	<string name="ScriptLimitsURLsUsed">
-		使用されたURL：[MAX]件中[COUNT]件 [AVAILABLE]件利用可
+		使用されたＵＲＬ：全[MAX]件中[COUNT]件使用（残り[AVAILABLE]件利用可）
 	</string>
 	<string name="ScriptLimitsURLsUsedSimple">
-		使用されたURL：[COUNT]件
+		使用されたＵＲＬ：[COUNT]件
 	</string>
 	<string name="ScriptLimitsRequestError">
 		情報のリクエスト中にエラーが発生しました
@@ -3941,7 +2414,7 @@ For AI Character: Get the closest navigable point to the point provided.
 		口
 	</string>
 	<string name="ATTACH_CHIN">
-		あご
+		顎
 	</string>
 	<string name="ATTACH_LEAR">
 		左耳
@@ -3998,28 +2471,28 @@ For AI Character: Get the closest navigable point to the point provided.
 		右胸筋
 	</string>
 	<string name="ATTACH_HUD_CENTER_2">
-		HUD（中央 2）
+		ＨＵＤ（中央２）
 	</string>
 	<string name="ATTACH_HUD_TOP_RIGHT">
-		HUD（右上）
+		ＨＵＤ（右上）↗
 	</string>
 	<string name="ATTACH_HUD_TOP_CENTER">
-		HUD（上・中央）
+		ＨＵＤ（上）↑
 	</string>
 	<string name="ATTACH_HUD_TOP_LEFT">
-		HUD（左上）
+		ＨＵＤ（左上）↖
 	</string>
 	<string name="ATTACH_HUD_CENTER_1">
-		HUD（中央 1）
+		ＨＵＤ（中央１）
 	</string>
 	<string name="ATTACH_HUD_BOTTOM_LEFT">
-		HUD（左下）
+		ＨＵＤ（左下）↙
 	</string>
 	<string name="ATTACH_HUD_BOTTOM">
-		HUD（下）
+		ＨＵＤ（下）↓
 	</string>
 	<string name="ATTACH_HUD_BOTTOM_RIGHT">
-		HUD（右下）
+		ＨＵＤ（右下）↘
 	</string>
 	<string name="ATTACH_NECK">
 		首
@@ -4079,19 +2552,19 @@ For AI Character: Get the closest navigable point to the point provided.
 		[COUNT]件見つかりました
 	</string>
 	<string name="PanelDirTimeStr">
-		[ampm,datetime,utc] [hour12,datetime,utc]:[min,datetime,utc]
+		[ampm,datetime,slt]　[hour12,datetime,slt]：[min,datetime,slt]
 	</string>
 	<string name="PanelDirEventsDateText">
-		[mthnum,datetime,slt]/[day,datetime,slt]
+		[mthnum,datetime,slt]／[day,datetime,slt]
 	</string>
 	<string name="PanelContentsTooltip">
 		オブジェクトの中身
 	</string>
 	<string name="PanelContentsNewScript">
-		新規スクリプト
+		新しいスクリプト
 	</string>
 	<string name="DoNotDisturbModeResponseDefault">
-		この住民が「着信拒否」をオンにすると、あなたのメッセージが後で表示されるようになります。
+		この住民が「取り込み中」をオンにすると、あなたのメッセージが後で表示されるようになります。
 	</string>
 	<string name="MuteByName">
 		（名前で）
@@ -4127,10 +2600,10 @@ For AI Character: Get the closest navigable point to the point provided.
 		ローカル設定
 	</string>
 	<string name="RegionSettings">
-		リージョン（地域）の設定
+		リージョンの設定
 	</string>
 	<string name="NoEnvironmentSettings">
-		このリージョンは環境設定をサポートしていません。
+		このリージョンは自然環境の設定をサポートしていません。
 	</string>
 	<string name="EnvironmentSun">
 		太陽
@@ -4139,31 +2612,31 @@ For AI Character: Get the closest navigable point to the point provided.
 		月
 	</string>
 	<string name="EnvironmentBloom">
-		花
+		ブルーム
 	</string>
 	<string name="EnvironmentCloudNoise">
 		雲の音
 	</string>
 	<string name="EnvironmentNormalMap">
-		ノーマル・マップ
+		法線（ノーマル）マップ
 	</string>
 	<string name="EnvironmentTransparent">
 		透過
 	</string>
 	<string name="ClassifiedClicksTxt">
-		クリック数：[TELEPORT]テレポート、[MAP]マップ、[PROFILE]プロフィール
+		クリック回数：[TELEPORT]テレポート、[MAP]マップ、[PROFILE]プロフィール
 	</string>
 	<string name="ClassifiedUpdateAfterPublish">
-		（掲載後更新）
+		（掲載後に更新）
 	</string>
 	<string name="NoPicksClassifiedsText">
 		ピックやクラシファイド広告を作成していません。作成するには、下にある「＋」ボタンをクリックします。
 	</string>
 	<string name="NoPicksText">
-		ピックを作成していません。「新規」ボタンをクリックしてピックを作成する。
+		ピックを作成していません。「新規」ボタンをクリックしてピックを作成できます。
 	</string>
 	<string name="NoClassifiedsText">
-		クラシファイド広告を作成していません。「新規」ボタンをクリックしてクラシファイド広告を作成する。
+		クラシファイド広告を作成していません。「新規」ボタンをクリックしてクラシファイド広告を作成できます。
 	</string>
 	<string name="NoAvatarPicksClassifiedsText">
 		ピック、またはクラシファイド広告がありません
@@ -4187,19 +2660,19 @@ For AI Character: Get the closest navigable point to the point provided.
 		オブジェクト名
 	</string>
 	<string name="InvOfferOwnedByGroup">
-		グループが所有している
+		グループの所有する
 	</string>
 	<string name="InvOfferOwnedByUnknownGroup">
-		不明なグループが所有している
+		不明なグループの所有する
 	</string>
 	<string name="InvOfferOwnedBy">
-		が所有している
+		を所有する
 	</string>
 	<string name="InvOfferOwnedByUnknownUser">
-		不明なユーザーが所有している
+		不明なユーザの所有する
 	</string>
 	<string name="InvOfferGaveYou">
-		を渡してきました。
+		から以下のアイテムが渡されました：
 	</string>
 	<string name="InvOfferDecline">
 		&lt;nolink&gt;[NAME]&lt;/nolink&gt;からの[DESC]を拒否しました。
@@ -4234,8 +2707,8 @@ For AI Character: Get the closest navigable point to the point provided.
 	<string name="GroupMoneyDebits">
 		支出
 	</string>
-	<string name="GroupMoneyDate">
-		[year,datetime,utc]年[mth,datetime,utc]月[day,datetime,utc]日　[weekday,datetime,utc]
+	<string name="GroupMoneyStartDate">
+		[year,datetime,utc]年[month,datetime,utc]月[day,datetime,utc]日　[weekday,datetime,utc]から取引開始
 	</string>
 	<string name="AcquiredItems">
 		取得アイテム
@@ -4246,12 +2719,9 @@ For AI Character: Get the closest navigable point to the point provided.
 	<string name="UploadingCosts">
 		[NAME]のアップロード料金は L$ [AMOUNT]です。
 	</string>
-	<string name="BuyingCosts">
-		これをL$ [AMOUNT]で購入します。
-	</string>
 	<string name="UnknownFileExtension">
 		不明な拡張子：%s
-使用可能な拡張子：.wav，.tga，.bmp，.jpg，.jpeg，.bvh
+使用可能な拡張子：.wav，.tga，.bmp，.jpg，.jpeg，.anim
 	</string>
 	<string name="MuteObject2">
 		オブジェクトのブロック
@@ -4271,18 +2741,6 @@ For AI Character: Get the closest navigable point to the point provided.
 	<string name="EditLandmarkNavBarMenu">
 		ランドマークを編集…
 	</string>
-	<string name="accel-mac-control">
-		⌃
-	</string>
-	<string name="accel-mac-command">
-		⌘
-	</string>
-	<string name="accel-mac-option">
-		⌥
-	</string>
-	<string name="accel-mac-shift">
-		⇧
-	</string>
 	<string name="accel-win-control">
 		Ctrl＋
 	</string>
@@ -4296,7 +2754,7 @@ For AI Character: Get the closest navigable point to the point provided.
 		ファイルが保存されました。
 	</string>
 	<string name="Receiving">
-		取得中
+		取得しています。
 	</string>
 	<string name="AM">
 		午前
@@ -4350,7 +2808,7 @@ For AI Character: Get the closest navigable point to the point provided.
 		土地のレンタル
 	</string>
 	<string name="Property Rental">
-		プロパティのレンタル
+		財産のレンタル
 	</string>
 	<string name="Special Attraction">
 		特別なアトラクション
@@ -4374,10 +2832,10 @@ For AI Character: Get the closest navigable point to the point provided.
 		なし
 	</string>
 	<string name="Linden Location">
-		Linden 所在地
+		Linden所在地
 	</string>
 	<string name="Adult">
-		成人向け
+		Adult
 	</string>
 	<string name="Arts&amp;Culture">
 		芸術と文化
@@ -4427,9 +2885,6 @@ For AI Character: Get the closest navigable point to the point provided.
 	<string name="...">
 		…
 	</string>
-	<string name="***">
-		***
-	</string>
 	<string name="(">
 		（
 	</string>
@@ -4438,9 +2893,6 @@ For AI Character: Get the closest navigable point to the point provided.
 	</string>
 	<string name=".">
 		。
-	</string>
-	<string name="'">
-		'
 	</string>
 	<string name="---">
 		─
@@ -4451,15 +2903,9 @@ For AI Character: Get the closest navigable point to the point provided.
 	<string name="Play Media">
 		メディアの再生／一時停止
 	</string>
-	<string name="IntelDriverPage">
-		https://www.intel.co.jp/content/www/jp/ja/support/detect.html
-	</string>
-	<string name="NvidiaDriverPage">
-		https://www.nvidia.com/Download/index.aspx?lang=ja-jp
-	</string>
-	<string name="AMDDriverPage">
-		https://www.amd.com/ja/support
-	</string>
+	<string name="IntelDriverPage">https://www.intel.co.jp/content/www/jp/ja/support/detect.html</string>
+	<string name="NvidiaDriverPage">https://www.nvidia.com/Download/index.aspx?lang=ja-jp</string>
+	<string name="AMDDriverPage">https://www.amd.com/ja/support</string>
 	<string name="MBCmdLineError">
 		コマンドラインにエラーが見つかりました。
 リンク先を参照してください：https://wiki.secondlife.com/wiki/%E3%83%93%E3%83%A5%E3%83%BC%E3%83%AF%E5%BC%95%E6%95%B0
@@ -4489,6 +2935,9 @@ For AI Character: Get the closest navigable point to the point provided.
 	<string name="MBFrozenCrashed">
 		[APP_NAME]は前回の実行時にフリーズしています。
 クラッシュ報告を送信しますか？
+	</string>
+	<string name="MBFreezeDetected">
+		[APP_NAME]がフリーズしたようです。この問題が頻繁に発生する場合は、 https://support.secondlife.com のサポートまでお問い合わせください。
 	</string>
 	<string name="MBAlert">
 		通知
@@ -4524,7 +2973,7 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 		シャットダウンエラー
 	</string>
 	<string name="MBDevContextErr">
-		GL ディバイスコンテキストが作れません
+		ＧＬデバイスのコンテキストが作れません
 	</string>
 	<string name="MBPixelFmtErr">
 		適切なピクセル形式が見つかりません
@@ -4532,24 +2981,14 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 	<string name="MBPixelFmtDescErr">
 		ピクセル形式情報が見つかりません
 	</string>
-	<string name="MBTrueColorWindow">
-		[APP_NAME]を実行するには、True Color（３２ビット）が必要です。
-お使いのコンピューターの「コントロールパネル」＞「画面」＞「設定」に行き、「最高 （３２ビット）」に設定してください。
-	</string>
-	<string name="MBAlpha">
-		[APP_NAME]は８ビットのアルファチャンネルを取得できないため実行できません。通常ビデオカードのドライバの問題で起こります。
-お使いのコンピューターに最新のビデオカードドライバがインストールされているかご確認ください。
-また、「コントロールパネル」＞「画面」＞「設定」内で、モニターが「最高 （３２ビット）」に設定されていることもご確認ください。
-このメッセージが何度も出る場合は、 [SUPPORT_SITE] へご連絡ください。
-	</string>
 	<string name="MBPixelFmtSetErr">
 		ピクセル形式が設定できません。
 	</string>
 	<string name="MBGLContextErr">
-		GLレンダーコンテキストが作れません
+		ＧＬレンダーコンテキストが作れません
 	</string>
 	<string name="MBGLContextActErr">
-		GLレンダーコンテキストを有効化できません。
+		ＧＬレンダーコンテキストを有効化できません。
 	</string>
 	<string name="MBVideoDrvErr">
 		お使いのコンピューターのビデオカードのドライバが正常にインストールされていないか、古いまたはサポート対象外のため、[APP_NAME]を実行することができませんでした。
@@ -4557,8 +2996,20 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 
 このメッセージが何度も出る場合は、[SUPPORT_SITE]へご連絡ください。
 	</string>
+	<string name="MBOutOfMemoryTitle">
+		メモリが超過
+	</string>
+	<string name="MBOutOfMemoryErr">
+		[APP_NAME]は、メモリの確保に失敗しました。実行に必要なメモリを確保できないため終了します。
+コンピュータのＲＡＭが少ない場合は、Second Lifeを実行する前に重いアプリケーションを終了し、ページファイルを割り当てるか、描画距離などのグラフィック設定を軽くしてください。
+	</string>
+	<string name="MBMissingFile">
+		[APP_NAME]は、実行に必要なファイルの一部にアクセスできないか、ファイルが見つからなかったため閉じられます。
+
+https://secondlife.com/support/downloads/ からビューアを再インストールてください。再インストール後も問題が解決しない場合は、https://support.secondlife.com に連絡してください。
+	</string>
 	<string name="5 O'Clock Shadow">
-		うっすらとしたヒゲ
+		不精ひげ
 	</string>
 	<string name="All White">
 		真っ白
@@ -4594,10 +3045,10 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 		お腹の大きさ
 	</string>
 	<string name="Big">
-		大
+		大きい
 	</string>
 	<string name="Big Butt">
-		大
+		大きく
 	</string>
 	<string name="Big Hair Back">
 		髪の大部分：後ろ
@@ -4609,10 +3060,10 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 		髪の大部分：上部
 	</string>
 	<string name="Big Head">
-		大
+		大きく
 	</string>
 	<string name="Big Pectorals">
-		大
+		大きく
 	</string>
 	<string name="Big Spikes">
 		とげあり
@@ -4627,19 +3078,19 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 		ブロンドの髪
 	</string>
 	<string name="Blush">
-		チーク
+		頬紅
 	</string>
 	<string name="Blush Color">
-		チークカラー
+		頬の色
 	</string>
 	<string name="Blush Opacity">
-		チークの濃さ
+		頬の濃さ
 	</string>
 	<string name="Body Definition">
 		体の精細度
 	</string>
 	<string name="Body Fat">
-		体脂肪
+		太った
 	</string>
 	<string name="Body Freckles">
 		体のしみ・そばかす
@@ -4651,13 +3102,13 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 		体の厚み
 	</string>
 	<string name="Body Thin">
-		細め
+		痩せた
 	</string>
 	<string name="Bow Legged">
 		股
 	</string>
 	<string name="Breast Buoyancy">
-		胸の重力
+		胸の弾み
 	</string>
 	<string name="Breast Cleavage">
 		胸の谷間
@@ -4669,13 +3120,13 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 		両目の間の幅
 	</string>
 	<string name="Broad">
-		広
+		広く
 	</string>
 	<string name="Brow Size">
 		眉毛上の隆起
 	</string>
 	<string name="Bug Eyes">
-		Bug Eyes
+		丸い目
 	</string>
 	<string name="Bugged Eyes">
 		突き出た目
@@ -4687,16 +3138,16 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 		だんご鼻
 	</string>
 	<string name="Breast Physics Mass">
-		胸の豊かさ
+		胸の動きの大きさ
 	</string>
 	<string name="Breast Physics Smoothing">
-		胸の平滑化
+		胸の動きの滑らかさ
 	</string>
 	<string name="Breast Physics Gravity">
 		胸の垂れ具合
 	</string>
 	<string name="Breast Physics Drag">
-		胸の空気抵抗
+		胸の揺れ具合
 	</string>
 	<string name="Breast Physics InOut Max Effect">
 		最大エフェクト数
@@ -4723,7 +3174,7 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 		減衰
 	</string>
 	<string name="Breast Physics LeftRight Max Effect">
-		最大エフェクト数
+		最大効果数
 	</string>
 	<string name="Breast Physics LeftRight Spring">
 		振動速度
@@ -4735,19 +3186,19 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 		減衰
 	</string>
 	<string name="Belly Physics Mass">
-		お腹の豊かさ
+		腹部の動きの大きさ
 	</string>
 	<string name="Belly Physics Smoothing">
-		お腹の平滑化
+		腹部の動きの滑らかさ
 	</string>
 	<string name="Belly Physics Gravity">
-		お腹の垂れ具合
+		腹部の垂れ具合
 	</string>
 	<string name="Belly Physics Drag">
-		お腹の空気抵抗
+		腹部の揺れ具合
 	</string>
 	<string name="Belly Physics UpDown Max Effect">
-		最大エフェクト数
+		最大効果数
 	</string>
 	<string name="Belly Physics UpDown Spring">
 		振動速度
@@ -4759,52 +3210,52 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 		減衰
 	</string>
 	<string name="Butt Physics Mass">
-		お尻の豊かさ
+		尻の動きの大きさ
 	</string>
 	<string name="Butt Physics Smoothing">
-		お尻の平滑化
+		尻の動きの滑らかさ
 	</string>
 	<string name="Butt Physics Gravity">
-		お尻の垂れ具合
+		尻の垂れ具合
 	</string>
 	<string name="Butt Physics Drag">
-		お尻の空気抵抗
+		尻の揺れ具合
 	</string>
 	<string name="Butt Physics UpDown Max Effect">
-		最大エフェクト数
+		上下の最大効果数
 	</string>
 	<string name="Butt Physics UpDown Spring">
-		振動速度
+		上下の振動速度
 	</string>
 	<string name="Butt Physics UpDown Gain">
-		増加率
+		上下の増加率
 	</string>
 	<string name="Butt Physics UpDown Damping">
-		減衰
+		上下の減衰
 	</string>
 	<string name="Butt Physics LeftRight Max Effect">
-		最大エフェクト数
+		左右の最大効果数
 	</string>
 	<string name="Butt Physics LeftRight Spring">
-		振動速度
+		左右の振動速度
 	</string>
 	<string name="Butt Physics LeftRight Gain">
-		増加率
+		左右の増加率
 	</string>
 	<string name="Butt Physics LeftRight Damping">
-		減衰
+		左右の減衰
 	</string>
 	<string name="Bushy Eyebrows">
-		太
+		太く
 	</string>
 	<string name="Bushy Hair">
 		ぼさぼさヘア
 	</string>
 	<string name="Butt Size">
-		お尻の大きさ
+		尻の大きさ
 	</string>
 	<string name="Butt Gravity">
-		お尻の垂れ具合
+		尻の垂れ具合
 	</string>
 	<string name="bustle skirt">
 		後ろの膨らみ
@@ -4819,34 +3270,34 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 		チャップリン
 	</string>
 	<string name="Cheek Bones">
-		ほお骨
+		頬骨
 	</string>
 	<string name="Chest Size">
-		胸部の大きさ
+		胸の大きさ
 	</string>
 	<string name="Chin Angle">
-		あごの角度
+		顎の角度
 	</string>
 	<string name="Chin Cleft">
-		あごの先の割れ
+		顎先の割れ
 	</string>
 	<string name="Chin Curtains">
-		あごに沿ったひげ
+		顎髭
 	</string>
 	<string name="Chin Depth">
-		あごの長さ
+		顎の長さ
 	</string>
 	<string name="Chin Heavy">
-		あごを強調
+		顎を強調
 	</string>
 	<string name="Chin In">
-		ひいたあご
+		ひいた顎
 	</string>
 	<string name="Chin Out">
-		突き出たあご
+		突き出た顎
 	</string>
 	<string name="Chin-Neck">
-		あごと首
+		顎と首
 	</string>
 	<string name="Clear">
 		クリア
@@ -4858,28 +3309,28 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 		顔の中心寄りの目
 	</string>
 	<string name="Closed">
-		クローズ
+		閉じた
 	</string>
 	<string name="Closed Back">
-		後ろとじ
+		後ろ閉じ
 	</string>
 	<string name="Closed Front">
-		前とじ
+		前閉じ
 	</string>
 	<string name="Closed Left">
-		左とじ
+		左閉じ
 	</string>
 	<string name="Closed Right">
-		右とじ
+		右閉じ
 	</string>
 	<string name="Coin Purse">
 		コイン入れ
 	</string>
 	<string name="Collar Back">
-		後ろえり
+		後ろ襟
 	</string>
 	<string name="Collar Front">
-		前えり
+		前襟
 	</string>
 	<string name="Corner Down">
 		ダウン
@@ -4894,7 +3345,7 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 		曲がった鼻
 	</string>
 	<string name="Cuff Flare">
-		袖口のフレア
+		袖の広がり
 	</string>
 	<string name="Dark">
 		ダーク
@@ -4909,10 +3360,10 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 		尖った
 	</string>
 	<string name="Default Heels">
-		デフォルトのかかと
+		デフォルトの踵
 	</string>
 	<string name="Dense">
-		濃
+		濃さ
 	</string>
 	<string name="Double Chin">
 		二重あご
@@ -4996,7 +3447,7 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 		離れた目
 	</string>
 	<string name="Fat Lips">
-		大
+		厚く
 	</string>
 	<string name="Female">
 		女性
@@ -5011,28 +3462,28 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 		広がった袖口
 	</string>
 	<string name="Flat">
-		平ら
+		平坦
 	</string>
 	<string name="Flat Butt">
-		小
+		平坦に
 	</string>
 	<string name="Flat Head">
-		絶壁頭
+		平坦な頭
 	</string>
 	<string name="Flat Toe">
-		フラット
+		扁平足
 	</string>
 	<string name="Foot Size">
 		足の大きさ
 	</string>
 	<string name="Forehead Angle">
-		ひたいの角度
+		額の角度
 	</string>
 	<string name="Forehead Heavy">
-		ひたいを強調
+		額の重さ
 	</string>
 	<string name="Freckles">
-		しみ・そばかす
+		そばかす
 	</string>
 	<string name="Front Fringe">
 		前髪の毛先
@@ -5047,7 +3498,7 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 		刈られていない髪
 	</string>
 	<string name="Full Hair Sides">
-		サイドの髪
+		横髪
 	</string>
 	<string name="Full Sides">
 		生え揃ったサイド
@@ -5071,7 +3522,7 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 		髪：前
 	</string>
 	<string name="Hair Sides">
-		髪：サイド
+		髪：横
 	</string>
 	<string name="Hair Sweep">
 		流す
@@ -5122,13 +3573,13 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 		身長
 	</string>
 	<string name="High">
-		高
+		高く
 	</string>
 	<string name="High Heels">
 		ハイヒール
 	</string>
 	<string name="High Jaw">
-		高
+		長く
 	</string>
 	<string name="High Platforms">
 		厚底
@@ -5137,7 +3588,7 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 		高めでタイト
 	</string>
 	<string name="Higher">
-		高
+		高く
 	</string>
 	<string name="Hip Length">
 		腰の長さ
@@ -5167,19 +3618,19 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 		内側のシャドウ
 	</string>
 	<string name="Jacket Length">
-		ジャケット丈
+		ジャケットの丈
 	</string>
 	<string name="Jacket Wrinkles">
-		ジャケットのしわ
+		ジャケットの皺
 	</string>
 	<string name="Jaw Angle">
-		あごの角度
+		顎の角度
 	</string>
 	<string name="Jaw Jut">
-		あごの突出
+		顎の突出
 	</string>
 	<string name="Jaw Shape">
-		あごの形
+		顎の形
 	</string>
 	<string name="Join">
 		寄せた胸
@@ -5194,10 +3645,10 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 		内股
 	</string>
 	<string name="Large">
-		大
+		広く
 	</string>
 	<string name="Large Hands">
-		大
+		大きく
 	</string>
 	<string name="Left Part">
 		左分け
@@ -5209,31 +3660,31 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 		脚の筋肉
 	</string>
 	<string name="Less">
-		小
+		少なく
 	</string>
 	<string name="Less Body Fat">
-		少なめ
+		痩せた
 	</string>
 	<string name="Less Curtains">
-		少なめ
+		少なく
 	</string>
 	<string name="Less Freckles">
-		少なめ
+		少なく
 	</string>
 	<string name="Less Full">
-		薄い
+		薄く
 	</string>
 	<string name="Less Gravity">
-		少
+		軽く
 	</string>
 	<string name="Less Love">
-		少
+		愛らしくない
 	</string>
 	<string name="Less Muscles">
-		少なめ
+		少なく
 	</string>
 	<string name="Less Muscular">
-		少なめ
+		少なく
 	</string>
 	<string name="Less Rosy">
 		少な目
@@ -5242,25 +3693,25 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 		丸み少な目
 	</string>
 	<string name="Less Saddle">
-		小
+		少なく
 	</string>
 	<string name="Less Square">
-		小
+		角を少なく
 	</string>
 	<string name="Less Volume">
 		ボリューム少な目
 	</string>
 	<string name="Less soul">
-		小
+		小さく
 	</string>
 	<string name="Lighter">
-		ライト
+		軽く
 	</string>
 	<string name="Lip Cleft">
-		唇の山
+		唇の裂け目
 	</string>
 	<string name="Lip Cleft Depth">
-		唇の山の高さ
+		唇の裂け目の深さ
 	</string>
 	<string name="Lip Fullness">
 		唇の厚み
@@ -5275,7 +3726,7 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 		唇の前後幅
 	</string>
 	<string name="Lip Width">
-		口の大きさ
+		口の幅
 	</string>
 	<string name="Lipgloss">
 		リップグロス
@@ -5287,67 +3738,67 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 		口紅の色
 	</string>
 	<string name="Long">
-		ロング
+		長さ
 	</string>
 	<string name="Long Head">
 		前後幅が広い頭
 	</string>
 	<string name="Long Hips">
-		長
+		長く
 	</string>
 	<string name="Long Legs">
-		長
+		長く
 	</string>
 	<string name="Long Neck">
-		長
+		長く
 	</string>
 	<string name="Long Pigtails">
-		長
+		長く
 	</string>
 	<string name="Long Ponytail">
-		長
+		長く
 	</string>
 	<string name="Long Torso">
-		長
+		長く
 	</string>
 	<string name="Long arms">
-		長
+		長く
 	</string>
 	<string name="Loose Pants">
-		ゆったり
+		ゆるく
 	</string>
 	<string name="Loose Shirt">
-		ゆるめ
+		ゆるく
 	</string>
 	<string name="Loose Sleeves">
-		ゆるめ
+		ゆるく
 	</string>
 	<string name="Love Handles">
 		ウエスト周り
 	</string>
 	<string name="Low">
-		低
+		低く
 	</string>
 	<string name="Low Heels">
 		ローヒール
 	</string>
 	<string name="Low Jaw">
-		低
+		短く
 	</string>
 	<string name="Low Platforms">
-		低め
+		低く
 	</string>
 	<string name="Low and Loose">
 		低めでゆったり
 	</string>
 	<string name="Lower">
-		低
+		低く
 	</string>
 	<string name="Lower Bridge">
 		鼻筋
 	</string>
 	<string name="Lower Cheeks">
-		ほおの下部
+		下頬
 	</string>
 	<string name="Male">
 		男性
@@ -5356,70 +3807,70 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 		真ん中分け
 	</string>
 	<string name="More">
-		大
+		より多く
 	</string>
 	<string name="More Blush">
 		きつめ
 	</string>
 	<string name="More Body Fat">
-		多め
+		太く
 	</string>
 	<string name="More Curtains">
-		多め
+		多く
 	</string>
 	<string name="More Eyeshadow">
-		あり
+		多く
 	</string>
 	<string name="More Freckles">
-		多め
+		多く
 	</string>
 	<string name="More Full">
-		厚い
+		厚く
 	</string>
 	<string name="More Gravity">
-		大
+		重く
 	</string>
 	<string name="More Lipstick">
 		あり
 	</string>
 	<string name="More Love">
-		大
+		愛らしく
 	</string>
 	<string name="More Lower Lip">
-		大
+		下唇
 	</string>
 	<string name="More Muscles">
-		多め
+		多く
 	</string>
 	<string name="More Muscular">
-		筋骨隆々
+		筋肉質に
 	</string>
 	<string name="More Rosy">
 		多め
 	</string>
 	<string name="More Round">
-		まる
+		丸顔
 	</string>
 	<string name="More Saddle">
-		大
+		広く
 	</string>
 	<string name="More Sloped">
 		なだらか
 	</string>
 	<string name="More Square">
-		四角
+		角顔
 	</string>
 	<string name="More Upper Lip">
-		大
+		上唇
 	</string>
 	<string name="More Vertical">
-		垂直
+		垂直に
 	</string>
 	<string name="More Volume">
-		大
+		多く
 	</string>
 	<string name="More soul">
-		大
+		多く
 	</string>
 	<string name="Moustache">
 		口ひげ
@@ -5446,19 +3897,19 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 		マニキュアの色
 	</string>
 	<string name="Narrow">
-		狭
+		狭く
 	</string>
 	<string name="Narrow Back">
-		狭
+		狭く
 	</string>
 	<string name="Narrow Front">
-		狭
+		狭く
 	</string>
 	<string name="Narrow Lips">
 		おちょぼ口
 	</string>
 	<string name="Natural">
-		ナチュラル
+		自然に
 	</string>
 	<string name="Neck Length">
 		首の長さ
@@ -5527,7 +3978,7 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 		鼻の幅
 	</string>
 	<string name="Nostril Division">
-		鼻の穴の高さ
+		鼻の穴の位置
 	</string>
 	<string name="Nostril Width">
 		鼻の穴の幅
@@ -5539,16 +3990,16 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 		オープン
 	</string>
 	<string name="Open Back">
-		後ろあき
+		後開き
 	</string>
 	<string name="Open Front">
-		前あき
+		前開き
 	</string>
 	<string name="Open Left">
-		左あき
+		左開き
 	</string>
 	<string name="Open Right">
-		右あき
+		右開き
 	</string>
 	<string name="Orange">
 		オレンジ
@@ -5581,7 +4032,7 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 		あり
 	</string>
 	<string name="Pale">
-		悪い
+		血相
 	</string>
 	<string name="Pants Crotch">
 		ズボンの股
@@ -5596,7 +4047,7 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 		ウエスト
 	</string>
 	<string name="Pants Wrinkles">
-		ズボンのしわ
+		ズボンの皺
 	</string>
 	<string name="Part">
 		あり
@@ -5617,7 +4068,7 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 		ピンク
 	</string>
 	<string name="Pinker">
-		ピンク
+		ピンクに
 	</string>
 	<string name="Platform Height">
 		靴底の高さ
@@ -5629,7 +4080,7 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 		尖った
 	</string>
 	<string name="Pointy Heels">
-		幅狭
+		尖ったヒール
 	</string>
 	<string name="Ponytail">
 		ポニーテール
@@ -5668,10 +4119,10 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 		まるっこい
 	</string>
 	<string name="Ruddiness">
-		血色
+		血色の良さ
 	</string>
 	<string name="Ruddy">
-		良い
+		血色
 	</string>
 	<string name="Rumpled Hair">
 		くしゃくしゃヘア
@@ -5725,58 +4176,58 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 		シャツのフィット感
 	</string>
 	<string name="Shirt Wrinkles">
-		シャツのしわ
+		シャツの皺
 	</string>
 	<string name="Shoe Height">
-		靴の長さ
+		靴の高さ
 	</string>
 	<string name="Short">
-		ショート
+		短く
 	</string>
 	<string name="Short Arms">
-		短
+		短く
 	</string>
 	<string name="Short Legs">
-		短
+		短く
 	</string>
 	<string name="Short Neck">
-		短
+		短く
 	</string>
 	<string name="Short Pigtails">
-		短
+		短く
 	</string>
 	<string name="Short Ponytail">
-		短
+		短く
 	</string>
 	<string name="Short Sideburns">
-		短め
+		短く
 	</string>
 	<string name="Short Torso">
-		短
+		短く
 	</string>
 	<string name="Short hips">
-		短
+		短く
 	</string>
 	<string name="Shoulders">
-		肩
+		肩幅
 	</string>
 	<string name="Side Fringe">
-		サイドの毛先
+		横髪の毛先
 	</string>
 	<string name="Sideburns">
 		もみあげ
 	</string>
 	<string name="Sides Hair">
-		サイドの髪
+		横髪
 	</string>
 	<string name="Sides Hair Down">
-		ダウン
+		伸ばす
 	</string>
 	<string name="Sides Hair Up">
-		アップ
+		刈り上げる
 	</string>
 	<string name="Skinny Neck">
-		細
+		細い首
 	</string>
 	<string name="Skirt Fit">
 		スカートのフィット感
@@ -5806,13 +4257,13 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 		スリット：右
 	</string>
 	<string name="Small">
-		小
+		小さい
 	</string>
 	<string name="Small Hands">
-		小
+		小さく
 	</string>
 	<string name="Small Head">
-		小
+		小さく
 	</string>
 	<string name="Smooth">
 		滑らか
@@ -5827,7 +4278,7 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 		ソウルパッチ
 	</string>
 	<string name="Sparse">
-		薄
+		まばら
 	</string>
 	<string name="Spiked Hair">
 		とげとげヘア
@@ -5836,7 +4287,7 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 		角張った
 	</string>
 	<string name="Square Toe">
-		スクエアトゥ
+		つま先が四角い
 	</string>
 	<string name="Squash Head">
 		カボチャ型
@@ -5845,10 +4296,10 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 		縦長
 	</string>
 	<string name="Sunken">
-		こけたほお
+		痩けた頬
 	</string>
 	<string name="Sunken Chest">
-		小
+		平坦に
 	</string>
 	<string name="Sunken Eyes">
 		くぼんだ目
@@ -5860,7 +4311,7 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 		前へ
 	</string>
 	<string name="Tall">
-		トール
+		高さ
 	</string>
 	<string name="Taper Back">
 		後ろに先細
@@ -5872,25 +4323,25 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 		幅広
 	</string>
 	<string name="Thick Neck">
-		太
+		太く
 	</string>
 	<string name="Thick Toe">
-		厚め
+		厚く
 	</string>
 	<string name="Thin">
 		薄い
 	</string>
 	<string name="Thin Eyebrows">
-		細
+		細く
 	</string>
 	<string name="Thin Lips">
-		小
+		細く
 	</string>
 	<string name="Thin Nose">
-		細い鼻
+		細く
 	</string>
 	<string name="Tight Chin">
-		ひきしまったあご
+		引き締まった顎
 	</string>
 	<string name="Tight Cuffs">
 		タイト
@@ -5938,10 +4389,10 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 		両目のあいだ
 	</string>
 	<string name="Upper Cheeks">
-		ほおの上部
+		上頬
 	</string>
 	<string name="Upper Chin Cleft">
-		あご上部の割れ
+		上顎の割れ
 	</string>
 	<string name="Upper Eyelid Fold">
 		二重の幅
@@ -5956,28 +4407,28 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 		ウエストの高さ
 	</string>
 	<string name="Well-Fed">
-		つまったほお
+		太った
 	</string>
 	<string name="White Hair">
 		白髪
 	</string>
 	<string name="Wide">
-		広
+		広く
 	</string>
 	<string name="Wide Back">
-		広
+		背面を広く
 	</string>
 	<string name="Wide Front">
-		広
+		前面を広く
 	</string>
 	<string name="Wide Lips">
-		大きい口
+		広く
 	</string>
 	<string name="Wild">
 		ワイルド
 	</string>
 	<string name="Wrinkles">
-		しわ
+		皺
 	</string>
 	<string name="LocationCtrlAddLandmarkTooltip">
 		ランドマークに追加
@@ -5992,7 +4443,7 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 		ロケーション履歴
 	</string>
 	<string name="LocationCtrlForSaleTooltip">
-		この土地を購入
+		この土地を購入する
 	</string>
 	<string name="LocationCtrlVoiceTooltip">
 		ここではボイスを利用できません。
@@ -6004,7 +4455,7 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 		プッシュ禁止
 	</string>
 	<string name="LocationCtrlBuildTooltip">
-		オブジェクトの制作や落とす事は禁止されています。
+		オブジェクトのビルドや設置は禁止されています。
 	</string>
 	<string name="LocationCtrlScriptsTooltip">
 		スクリプト不可
@@ -6025,40 +4476,48 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 		この区画内のアバターは、この区画の外にいるアバターからは見ることも聞くこともできません。
 	</string>
 	<string name="LocationCtrlPathfindingDirtyTooltip">
-		リージョン（地域）が再構築されるまで、移動するオブジェクトは正しく動作しない可能性があります。
+		リージョンが再構築されるまで、移動するオブジェクトは正しく動作しない可能性があります。
 	</string>
 	<string name="LocationCtrlPathfindingDisabledTooltip">
-		このリージョン（地域）では、動的経路探索が有効になっていません。
+		このリージョンでは、動的経路探索が有効になっていません。
 	</string>
 	<string name="UpdaterWindowTitle">
 		[APP_NAME]の更新
 	</string>
 	<string name="UpdaterNowUpdating">
-		只今[APP_NAME]を更新中です…
+		只今[APP_NAME]を更新しています…
 	</string>
 	<string name="UpdaterNowInstalling">
-		[APP_NAME]をインストール中です…
+		[APP_NAME]をインストールしています…
 	</string>
 	<string name="UpdaterUpdatingDescriptive">
 		お使いの[APP_NAME]ビューアを最新バージョンに更新しています。数分かかることがありますのでしばらくお待ちください。
 	</string>
 	<string name="UpdaterProgressBarTextWithEllipses">
-		アップデートをダウンロード中です…
+		更新をダウンロードしています…
 	</string>
 	<string name="UpdaterProgressBarText">
-		更新をダウンロード中…
+		更新をダウンロードしています…
+	</string>
+	<string name="UpdaterProgressBarCheckingText">
+		更新を確認しています…
 	</string>
 	<string name="UpdaterFailDownloadTitle">
 		更新のダウンロードに失敗しました。
 	</string>
 	<string name="UpdaterFailUpdateDescriptive">
-		[APP_NAME]の更新中にエラーが発生しました。www.secondlife.com から最新バージョンをダウンロードしてください。
+		[APP_NAME]の更新時にエラーが発生しました。www.secondlife.comから最新バージョンをダウンロードしてください。
 	</string>
 	<string name="UpdaterFailInstallTitle">
 		更新のインストールに失敗しました。
 	</string>
 	<string name="UpdaterFailStartTitle">
 		ビューアの起動に失敗しました。
+	</string>
+	<string name="UpdaterProgressDownloadingUpdate">
+更新[VERSION]をダウンロードしています。
+しばらく時間がかかることがあります。ダウンロードが完了すると、[APP_NAME]は再起動します。
+閉じるとダウンロードは中止されます。
 	</string>
 	<string name="ItemsComingInTooFastFrom">
 		[APP_NAME]：アイテムが[FROM_NAME]から同時にたくさん読み込まれているため、自動プレビューが[TIME]秒間無効となります。
@@ -6070,7 +4529,7 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 		－インスタントメッセージの保存開始－
 	</string>
 	<string name="IM_typing_start_string">
-		[NAME]は入力中です…
+		[NAME]は入力しています…
 	</string>
 	<string name="Unnamed">
 		（名前なし）
@@ -6094,7 +4553,7 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 		（保存日時：[LONG_TIMESTAMP]）
 	</string>
 	<string name="IM_unblock_only_groups_friends">
-		このメッセージを表示するには、「初期設定」の「プライバシー」で「フレンドとグループ以外からはコールとIMを受信しない」チェックボックスをオフにします。
+		このメッセージを表示するには、「初期設定」の「プライバシー」で「フレンドとグループ以外からはコールとＩＭを受信しない」チェックボックスをオフにします。
 	</string>
 	<string name="OnlineStatus">
 		オンライン
@@ -6103,10 +4562,10 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 		オフライン
 	</string>
 	<string name="not_online_msg">
-		ユーザーがオンラインでありません－メッセージは保存され、後で配信されます。
+		ユーザがオンラインでありません－メッセージは保存され、後で配信されます。
 	</string>
 	<string name="not_online_inventory">
-		ユーザーがオンラインでありません–インベントリに保存されました。
+		ユーザがオンラインでありません－インベントリに保存されました。
 	</string>
 	<string name="answered_call">
 		相手がコールを受けました。
@@ -6155,13 +4614,13 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 		インベントリからここにアイテムをドラッグします。
 	</string>
 	<string name="no_session_message">
-		（IMセッションが存在しません）
+		（ＩＭセッションが存在しません）
 	</string>
 	<string name="only_user_message">
-		このセッションにいるユーザーはあなただけです。
+		このセッションにいるユーザはあなただけです。
 	</string>
 	<string name="offline_message">
-		[NAME]はオフライン中です。
+		[NAME]はオフラインです。
 	</string>
 	<string name="invite_message">
 		このボイスチャットに応答・接続する場合は、[BUTTON NAME]をクリックしてください。
@@ -6197,7 +4656,7 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 		グループモデレータが、あなたのテキストチャットを無効化しました。
 	</string>
 	<string name="add_session_event">
-		[RECIPIENT]とのチャットセッションにユーザーを追加することができません。
+		[RECIPIENT]とのチャットセッションにユーザを追加することができません。
 	</string>
 	<string name="message">
 		[RECIPIENT]とのチャットセッションに、メッセージを送信することができません。
@@ -6223,27 +4682,18 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 	<string name="unread_chat_multiple">
 		[SOURCES]は、何か新しいことを言いました。
 	</string>
+	<string name="teleport_preamble_compact_chat">
+		現在地：
+	</string>
 	<string name="session_initialization_timed_out_error">
 		セッションの初期化がタイムアウトしました。
 	</string>
 	<string name="Home position set.">
-		家の配置の設定。
+		ホーム配置を設定しました。
 	</string>
-	<string name="voice_morphing_url">
-		https://secondlife.com/destination/voice-island
-	</string>
-	<string name="premium_voice_morphing_url">
-		https://secondlife.com/destination/voice-morphing-premium
-	</string>
-	<string name="lindenhomes_get_home_url">
-		https://secondlife.com/land/lindenhomes/member.php?lang=ja-JP
-	</string>
-	<string name="lindenhomes_my_home_url">
-		https://land.secondlife.com/ja-JP/lindenhomes/my-home.php
-	</string>
-	<string name="membership_url">
-		https://accounts.secondlife.com/change_membership/?lang=ja-JP
-	</string>
+	<string name="lindenhomes_get_home_url">https://secondlife.com/land/lindenhomes/member.php?lang=ja-JP</string>
+	<string name="lindenhomes_my_home_url">https://secondlife.com/ja-JP/land/lindenhomes</string>
+	<string name="membership_url">https://accounts.secondlife.com/change_membership/?lang=ja-JP</string>
 	<string name="paid_you_ldollars">
 		[NAME]は、[REASON]費用のL$ [AMOUNT]を支払いました。
 	</string>
@@ -6293,7 +4743,7 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 		土地への入場許可
 	</string>
 	<string name="for deeding land">
-		土地を譲渡
+		土地を寄贈
 	</string>
 	<string name="to create a group">
 		グループ作成
@@ -6335,9 +4785,9 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 		オンライン
 	</string>
 	<string name="uploading_abuse_report">
-		アップロード中…
+		アップロードしています…
 
-嫌がらせの報告
+		嫌がらせの報告
 	</string>
 	<string name="New Shape">
 		新しいシェイプ
@@ -6388,7 +4838,7 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 		新しいユニバーサル
 	</string>
 	<string name="New Physics">
-		新規の物理作用
+		新しいの物理作用
 	</string>
 	<string name="Invalid Wearable">
 		無効な着用物
@@ -6396,14 +4846,17 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 	<string name="New Gesture">
 		ジェスチャー
 	</string>
+	<string name="New Material">
+		新しいマテリアル
+	</string>
 	<string name="New Script">
-		新規スクリプト
+		新しいスクリプト
 	</string>
 	<string name="New Note">
 		ノート
 	</string>
 	<string name="New Folder">
-		新規フォルダ
+		新しいフォルダ
 	</string>
 	<string name="Contents">
 		コンテンツ
@@ -6442,7 +4895,7 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 		男性－退屈
 	</string>
 	<string name="Male - Hey">
-		男性－–やぁ
+		男性－やぁ
 	</string>
 	<string name="Male - Laugh">
 		男性－笑う
@@ -6475,7 +4928,7 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 		女性－あっち行ってよ
 	</string>
 	<string name="Female - Blow kiss">
-		女性–投げキッス
+		女性－投げキッス
 	</string>
 	<string name="Female - Boo">
 		女性－ぶー
@@ -6580,37 +5033,44 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 		一時退席中
 	</string>
 	<string name="dance1">
-		ダンス1
+		ダンス１
 	</string>
 	<string name="dance2">
-		ダンス2
+		ダンス２
 	</string>
 	<string name="dance3">
-		ダンス3
+		ダンス３
 	</string>
 	<string name="dance4">
-		ダンス4
+		ダンス４
 	</string>
 	<string name="dance5">
-		ダンス5
+		ダンス５
 	</string>
 	<string name="dance6">
-		ダンス6
+		ダンス６
 	</string>
 	<string name="dance7">
-		ダンス7
+		ダンス７
 	</string>
 	<string name="dance8">
-		ダンス8
+		ダンス８
 	</string>
-	<string name="AvatarBirthDateFormat">
-		[year,datetime,slt]年[mthnum,datetime,slt]月[day,datetime,slt]日
+	<string name="AvatarBirthDateFormatFull">[year,datetime,slt]年[mthnum,datetime,slt]月[day,datetime,slt]日</string>
+	<string name="AvatarBirthDateFormatShort">
+		[mthnum,datetime,slt]月[day,datetime,slt]日
 	</string>
-	<string name="DefaultMimeType">
-		none/none
+	<string name="texture_load_area_error">
+		[PIXELS]ピクセルよりも大きな画像は、読み込むことができません。
 	</string>
 	<string name="texture_load_dimensions_error">
 		[WIDTH]✕[HEIGHT]以上の画像は読み込めません。
+	</string>
+	<string name="texture_load_format_error">
+		無効な画像ファイル形式です。
+	</string>
+	<string name="texture_load_empty_file">
+		ファイルが空です。
 	</string>
 	<string name="outfit_photo_load_dimensions_error">
 		アウトフィット画像の最大サイズは、[WIDTH]✕[HEIGHT]です。画像のサイズを調整するか、別の画像を使用してください。
@@ -6621,7 +5081,6 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 	<string name="outfit_photo_verify_dimensions_error">
 		画像の寸法を確認できません。画像サイズがピッカーに表示されるまでお待ちください。
 	</string>
-	<string name="sentences_separator" value=" "/>
 	<string name="words_separator" value="、"/>
 	<string name="server_is_down">
 		大変申し訳ございませんが、予期しない問題が発生しました。サービスに関する既知の問題については、 https://status.secondlifegrid.net/?lang=ja-JP をご覧ください。
@@ -6634,13 +5093,10 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 		日:月:火:水:木:金:土
 	</string>
 	<string name="dateTimeMonthNames">
-		1月:2月:3月:4月:5月:6月:7月:8月:9月:10月:11月:12月
+		1:2:3:4:5:6:7:8:9:10:11:12
 	</string>
 	<string name="dateTimeMonthShortNames">
 		㋀:㋁:㋂:㋃:㋄:㋅:㋆:㋇:㋈:㋉:㋊:㋋
-	</string>
-	<string name="dateTimeDayFormat">
-		[MDAY]
 	</string>
 	<string name="dateTimeAM">
 		午前
@@ -6690,7 +5146,7 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 	<string name="Notices">
 		通知
 	</string>
-	<string name="Chat" value="チャット：">
+	<string name="Chat">
 		チャット
 	</string>
 	<string name="BaseMembership">
@@ -6700,10 +5156,10 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 		プレミアム
 	</string>
 	<string name="Premium_PlusMembership">
-		プレミアムプラス
+		プレミアム・プラス
 	</string>
 	<string name="InternalMembership">
-		Internal
+		内部
 	</string>
 	<string name="MembershipUpgradeText">
 		メンバーシッププランの変更…
@@ -6733,44 +5189,17 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 	<string name="ExternalEditorFailedToRun">
 		外部エディターを実行できませんでした。
 	</string>
+	<string name="ExternalEditorFailedToStart">WebSocketサーバーを開始できませんでした。ExternalWebsocketSyncEnableの設定がオンになっていることを確認してください。</string>
+	<string name="VSCodeLaunchFailed">VS Codeを起動できませんでした。「code」コマンドがPATHから利用できることを確認してください。</string>
 	<string name="TranslationFailed">
 		翻訳できませんでした：[REASON]
 	</string>
 	<string name="TranslationResponseParseError">
 		翻訳の応答にエラーが発生しました。
 	</string>
-	<string name="Esc">
-		Esc
-	</string>
-	<string name="Space">
-		Space
-	</string>
-	<string name="Enter">
-		Enter
-	</string>
-	<string name="Tab">
-		Tab
-	</string>
-	<string name="Ins">
-		Ins
-	</string>
-	<string name="Del">
-		Del
-	</string>
+	<string name="Space">スペース</string>
 	<string name="Backsp">
 		BackSp
-	</string>
-	<string name="Shift">
-		Shift
-	</string>
-	<string name="Ctrl">
-		Ctrl
-	</string>
-	<string name="Alt">
-		Alt
-	</string>
-	<string name="CapsLock">
-		CapsLock
 	</string>
 	<string name="Left">
 		←
@@ -6785,52 +5214,7 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 		↓
 	</string>
 	<string name="Home">
-		Home
-	</string>
-	<string name="End">
-		End
-	</string>
-	<string name="PgUp">
-		PgUp
-	</string>
-	<string name="PgDn">
-		PgDn
-	</string>
-	<string name="F1">
-		F1
-	</string>
-	<string name="F2">
-		F2
-	</string>
-	<string name="F3">
-		F3
-	</string>
-	<string name="F4">
-		F4
-	</string>
-	<string name="F5">
-		F5
-	</string>
-	<string name="F6">
-		F6
-	</string>
-	<string name="F7">
-		F7
-	</string>
-	<string name="F8">
-		F8
-	</string>
-	<string name="F9">
-		F9
-	</string>
-	<string name="F10">
-		F10
-	</string>
-	<string name="F11">
-		F11
-	</string>
-	<string name="F12">
-		F12
+		ホーム
 	</string>
 	<string name="Add">
 		追加
@@ -6844,222 +5228,6 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 	<string name="Divide">
 		除算
 	</string>
-	<string name="PAD_DIVIDE">
-		PAD_DIVIDE
-	</string>
-	<string name="PAD_LEFT">
-		PAD_LEFT
-	</string>
-	<string name="PAD_RIGHT">
-		PAD_RIGHT
-	</string>
-	<string name="PAD_DOWN">
-		PAD_DOWN
-	</string>
-	<string name="PAD_UP">
-		PAD_UP
-	</string>
-	<string name="PAD_HOME">
-		PAD_HOME
-	</string>
-	<string name="PAD_END">
-		PAD_END
-	</string>
-	<string name="PAD_PGUP">
-		PAD_PGUP
-	</string>
-	<string name="PAD_PGDN">
-		PAD_PGDN
-	</string>
-	<string name="PAD_CENTER">
-		PAD_CENTER
-	</string>
-	<string name="PAD_INS">
-		PAD_INS
-	</string>
-	<string name="PAD_DEL">
-		PAD_DEL
-	</string>
-	<string name="PAD_Enter">
-		PAD_Enter
-	</string>
-	<string name="PAD_BUTTON0">
-		PAD_BUTTON0
-	</string>
-	<string name="PAD_BUTTON1">
-		PAD_BUTTON1
-	</string>
-	<string name="PAD_BUTTON2">
-		PAD_BUTTON2
-	</string>
-	<string name="PAD_BUTTON3">
-		PAD_BUTTON3
-	</string>
-	<string name="PAD_BUTTON4">
-		PAD_BUTTON4
-	</string>
-	<string name="PAD_BUTTON5">
-		PAD_BUTTON5
-	</string>
-	<string name="PAD_BUTTON6">
-		PAD_BUTTON6
-	</string>
-	<string name="PAD_BUTTON7">
-		PAD_BUTTON7
-	</string>
-	<string name="PAD_BUTTON8">
-		PAD_BUTTON8
-	</string>
-	<string name="PAD_BUTTON9">
-		PAD_BUTTON9
-	</string>
-	<string name="PAD_BUTTON10">
-		PAD_BUTTON10
-	</string>
-	<string name="PAD_BUTTON11">
-		PAD_BUTTON11
-	</string>
-	<string name="PAD_BUTTON12">
-		PAD_BUTTON12
-	</string>
-	<string name="PAD_BUTTON13">
-		PAD_BUTTON13
-	</string>
-	<string name="PAD_BUTTON14">
-		PAD_BUTTON14
-	</string>
-	<string name="PAD_BUTTON15">
-		PAD_BUTTON15
-	</string>
-	<string name="-">
-		-
-	</string>
-	<string name="=">
-		=
-	</string>
-	<string name="`">
-		`
-	</string>
-	<string name=";">
-		;
-	</string>
-	<string name="[">
-		[
-	</string>
-	<string name="]">
-		]
-	</string>
-	<string name="\">
-		\
-	</string>
-	<string name="0">
-		0
-	</string>
-	<string name="1">
-		1
-	</string>
-	<string name="2">
-		2
-	</string>
-	<string name="3">
-		3
-	</string>
-	<string name="4">
-		4
-	</string>
-	<string name="5">
-		5
-	</string>
-	<string name="6">
-		6
-	</string>
-	<string name="7">
-		7
-	</string>
-	<string name="8">
-		8
-	</string>
-	<string name="9">
-		9
-	</string>
-	<string name="A">
-		A
-	</string>
-	<string name="B">
-		B
-	</string>
-	<string name="C">
-		C
-	</string>
-	<string name="D">
-		D
-	</string>
-	<string name="E">
-		E
-	</string>
-	<string name="F">
-		F
-	</string>
-	<string name="G">
-		G
-	</string>
-	<string name="H">
-		H
-	</string>
-	<string name="I">
-		I
-	</string>
-	<string name="J">
-		J
-	</string>
-	<string name="K">
-		K
-	</string>
-	<string name="L">
-		L
-	</string>
-	<string name="M">
-		M
-	</string>
-	<string name="N">
-		N
-	</string>
-	<string name="O">
-		O
-	</string>
-	<string name="P">
-		P
-	</string>
-	<string name="Q">
-		Q
-	</string>
-	<string name="R">
-		R
-	</string>
-	<string name="S">
-		S
-	</string>
-	<string name="T">
-		T
-	</string>
-	<string name="U">
-		U
-	</string>
-	<string name="V">
-		V
-	</string>
-	<string name="W">
-		W
-	</string>
-	<string name="X">
-		X
-	</string>
-	<string name="Y">
-		Y
-	</string>
-	<string name="Z">
-		Z
-	</string>
 	<string name="LMB">
 		左クリック
 	</string>
@@ -7070,43 +5238,43 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 		右クリック
 	</string>
 	<string name="MB4">
-		進むボタン
+		戻るボタン
 	</string>
 	<string name="MB5">
-		戻るボタン
+		進むボタン
 	</string>
 	<string name="Double LMB">
 		左ダブルクリック
 	</string>
 	<string name="BeaconParticle">
-		パーティクル源ビーコン（青）を表示中
+		パーティクル源のビーコン（青）を表示しています。
 	</string>
 	<string name="BeaconPhysical">
-		物理的オブジェクトのビーコン（緑）を表示中
+		物理的オブジェクトのビーコン（緑）を表示しています。
 	</string>
 	<string name="BeaconScripted">
-		スクリプトのオブジェクトのビーコン（赤）を表示中
+		スクリプトのオブジェクトのビーコン（赤）を表示しています。
 	</string>
 	<string name="BeaconScriptedTouch">
-		タッチ機能のビーコンが付いたスクリプトのオブジェクト（赤）を表示中
+		タッチ機能のビーコンが付いたスクリプトのオブジェクト（赤）を表示しています。
 	</string>
 	<string name="BeaconSound">
-		サウンドビーコン（黄）を表示中
+		サウンドビーコン（黄）を表示しています。
 	</string>
 	<string name="BeaconMedia">
-		メディアビーコン（白）を表示中
+		メディアビーコン（白）を表示しています。
 	</string>
 	<string name="BeaconSun">
-		太陽の方角ビーコン（オレンジ）を表示中
+		太陽の方角ビーコン（橙）を表示しています。
 	</string>
 	<string name="BeaconMoon">
-		月の方角ビーコン（紫）を表示中
+		月の方角ビーコン（紫）を表示しています。
 	</string>
 	<string name="ParticleHiding">
-		パーティクルを非表示
+		パーティクルを非表示にします。
 	</string>
 	<string name="Command_360_Capture_Label">
-		360度スナップショット
+		３６０度Ｓショット
 	</string>
 	<string name="Command_AboutLand_Label">
 		土地情報
@@ -7115,10 +5283,10 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 		アウトフィット
 	</string>
 	<string name="Command_Avatar_Label">
-		アバター一式
+		アバターウェルカムパック
 	</string>
 	<string name="Command_Build_Label">
-		制作
+		ビルド
 	</string>
 	<string name="Command_Chat_Label">
 		チャット
@@ -7133,7 +5301,7 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 		行き先
 	</string>
 	<string name="Command_Environments_Label">
-		環境
+		自然環境の設定
 	</string>
 	<string name="Command_Gestures_Label">
 		ジェスチャー
@@ -7151,16 +5319,19 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 		マーケットプレイス
 	</string>
 	<string name="Command_MarketplaceListings_Label">
-		マーケットプレイス
+		マーケットプレイスに出品
 	</string>
 	<string name="Command_MiniMap_Label">
 		ミニマップ
 	</string>
 	<string name="Command_Move_Label">
-		歩行／走行／飛行
+		歩く／走る／飛ぶ
 	</string>
 	<string name="Command_People_Label">
 		人物
+	</string>
+	<string name="Command_Performance_Label">
+		グラフィック最適化
 	</string>
 	<string name="Command_Picks_Label">
 		ピック
@@ -7192,8 +5363,9 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 	<string name="Command_Voice_Label">
 		ボイス設定
 	</string>
+
 	<string name="Command_360_Capture_Tooltip">
-		360度の正距円筒図法のスナップショット画像を撮影します。
+		３６０度の正距円筒図法のスナップショット画像を撮影します。
 	</string>
 	<string name="Command_AboutLand_Tooltip">
 		訪問先に関する情報を表示します。
@@ -7202,10 +5374,10 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 		アバターの外観を変更します。
 	</string>
 	<string name="Command_Avatar_Tooltip">
-		アバター一式を選択します。
+		アバターウェルカムパックを開きます。
 	</string>
 	<string name="Command_Build_Tooltip">
-		オブジェクトの制作や地形の変形をします。
+		オブジェクトのビルドや地形の変形をします。
 	</string>
 	<string name="Command_Chat_Tooltip">
 		近くにいる人物とテキストチャットします。
@@ -7220,7 +5392,7 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 		行ってみたい場所を表示します。
 	</string>
 	<string name="Command_Environments_Tooltip">
-		自分の環境を表示します。
+		自分の自然環境の設定を表示します。
 	</string>
 	<string name="Command_Gestures_Tooltip">
 		アバターのジェスチャーを表示します。
@@ -7235,19 +5407,22 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 		ワールドマップを表示します。
 	</string>
 	<string name="Command_Marketplace_Tooltip">
-		ショッピングに出掛ける
+		ショッピングに出掛けます。
 	</string>
 	<string name="Command_MarketplaceListings_Tooltip">
-		創作アイテムを販売します。
+		あなたが制作したアイテムを販売します。
 	</string>
 	<string name="Command_MiniMap_Tooltip">
-		近隣の人を表示します。
+		近くの人を表示します。
 	</string>
 	<string name="Command_Move_Tooltip">
 		アバターの移動操作をします。
 	</string>
 	<string name="Command_People_Tooltip">
-		フレンド、グループ、近隣の人物を表示します。
+		フレンド、グループ、近くの人物を表示します。
+	</string>
+	<string name="Command_Performance_Tooltip">
+		グラフィック性能を向上させます。
 	</string>
 	<string name="Command_Picks_Tooltip">
 		プロフィールで紹介しているお気に入りの場所を表示します。
@@ -7274,19 +5449,19 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 		マイクを使って近くの人と話します。
 	</string>
 	<string name="Command_View_Tooltip">
-		カメラアングルの変更を表示します。
+		カメラアングルを調整します。
 	</string>
 	<string name="Command_Voice_Tooltip">
 		インワールドでのコールや近くにいる人物の音量調整します。
 	</string>
 	<string name="Toolbar_Bottom_Tooltip">
-		現在、下のツールバーにあります。
+		現在、下部のツールバー（↓）にあります。
 	</string>
 	<string name="Toolbar_Left_Tooltip">
-		現在、左のツールバーにあります。
+		現在、左部のツールバー（←）にあります。
 	</string>
 	<string name="Toolbar_Right_Tooltip">
-		現在、右のツールバーにあります。
+		現在、右部のツールバー（→）にあります。
 	</string>
 	<string name="Retain%">
 		維持率
@@ -7343,11 +5518,9 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 		最高
 	</string>
 	<string name="TeleportMaturityExceeded">
-		住人はこのリージョン（地域）を訪問できません。
+		住人はこのリージョンを訪問できません。
 	</string>
-	<string name="UserDictionary">
-		[User]
-	</string>
+	<string name="UserDictionary">［ユーザ］</string>
 	<string name="experience_tools_experience">
 		体験
 	</string>
@@ -7367,7 +5540,7 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 		許可
 	</string>
 	<string name="Blocked_Experiences_Tab">
-		停止
+		ブロック
 	</string>
 	<string name="Contrib_Experiences_Tab">
 		貢献者
@@ -7382,10 +5555,10 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 		所有
 	</string>
 	<string name="ExperiencesCounter">
-		（[EXPERIENCES]、最大[MAXEXPERIENCES]）
+		（全[MAXEXPERIENCES]件中[EXPERIENCES]件）
 	</string>
 	<string name="ExperiencePermission1">
-		コントロールを引き継ぐ
+		操作を引き継ぐ
 	</string>
 	<string name="ExperiencePermission3">
 		アバターでアニメーションをトリガー
@@ -7394,10 +5567,10 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 		アバターに装着
 	</string>
 	<string name="ExperiencePermission9">
-		カメラ追従
+		カメラの追従
 	</string>
 	<string name="ExperiencePermission10">
-		カメラのコントロール
+		カメラの制御
 	</string>
 	<string name="ExperiencePermission11">
 		あなたをテレポート
@@ -7415,7 +5588,7 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 		が、不明な操作を実行しました：[Permission]
 	</string>
 	<string name="ExperiencePermissionShort1">
-		コントロールする
+		操作する
 	</string>
 	<string name="ExperiencePermissionShort3">
 		アニメーションをトリガー
@@ -7424,10 +5597,10 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 		取り付ける
 	</string>
 	<string name="ExperiencePermissionShort9">
-		カメラを追跡
+		カメラ追跡
 	</string>
 	<string name="ExperiencePermissionShort10">
-		カメラを制御
+		カメラ制御
 	</string>
 	<string name="ExperiencePermissionShort11">
 		テレポート
@@ -7439,8 +5612,12 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 		座る
 	</string>
 	<string name="ExperiencePermissionShort17">
-		環境
+		自然環境の設定
 	</string>
+	<string name="Material Texture Name Header">テクスチャはこのマテリアルを表しています：</string>
+	<string name="material_selection_title">マテリアルの選択</string>
+	<string name="material_selection_text">マテリアル選択：</string>
+	<string name="material_batch_import_text">─全てを一括アップロード─</string>
 	<string name="logging_calls_disabled_log_empty">
 		会話はログに記録されていません。ログの記録を開始するには、「初期設定」＞「チャット」で「保存：ログのみ」または「保存：ログと会話のテキスト」を選択します。
 	</string>
@@ -7451,7 +5628,7 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 		ログイン時の会話はありません。誰かと話した後や、誰かがあなたに話しかけた後に、そのときのログがここに記載されます。
 	</string>
 	<string name="loading_chat_logs">
-		読み込み中…
+		読み込んでいます…
 	</string>
 	<string name="na">
 		該当なし
@@ -7475,18 +5652,18 @@ www.secondlife.com から最新バージョンをダウンロードしてくだ�
 		物理形状に不正な確認データがあります。物理モデルを修正してください。
 	</string>
 	<string name="Mav_Details_MAV_BLOCK_MISSING">
-		データがありません。高LODが存在し、有効であることを確認してください。設定されていない場合は、物理モデルを設定します。
+		データがありません。高ＬｏＤが存在し、有効であることを確認してください。設定されていない場合は、物理モデルを設定します。
 	</string>
 	<string name="Mav_Details_MAV_UNKNOWN_VERSION">
 		物理形状のバージョンが正しくありません。物理モデルに正しいバージョンを設定してください。
 	</string>
 	<string name="couldnt_resolve_host">
-		DNSがホスト名 ([HOSTNAME]) を解決できませんでした。
+		ＤＮＳがホスト名 ([HOSTNAME]) を解決できませんでした。
 www.secondlife.com のウェブサイトに接続できるかご確認ください。
 接続できても、このエラーが継続的に起こる場合は、サポートセクションから問題を報告してください。
 	</string>
 	<string name="ssl_peer_certificate">
-		ログインサーバーがSSL経由で確認できませんでした。
+		ログインサーバーがＳＳＬ経由で確認できませんでした。
 このエラーが継続的に起こる場合は、Secondlife.com のサポートセクションから問題を報告してください。
 	</string>
 	<string name="ssl_connect_error">

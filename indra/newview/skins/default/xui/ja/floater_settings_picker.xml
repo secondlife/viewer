@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8" standalone="yes"?>
-<floater name="settings picker" title="選択：設定">
+<floater title="選択：設定" name="settings picker">
 	<floater.string name="pick title">
 		選択：
 	</floater.string>
@@ -7,20 +7,20 @@
 		トラックを選択
 	</floater.string>
 	<floater.string name="pick_settings">
-		設定を選択
+		自然環境の設定を選択
 	</floater.string>
 	<floater.string name="track_water">
 		水面
 	</floater.string>
 	<floater.string name="track_ground">
-		地面
+		地表
 	</floater.string>
 	<floater.string name="track_sky">
-		空[NUM]
+		スカイ[NUM]
 	</floater.string>
 	<layout_stack name="test_stack">
 		<layout_panel name="inv_list">
-			<filter_editor label="テクスチャをフィルタ" name="flt_inventory_search"/>
+			<filter_editor label="自然環境の設定をフィルタ" name="flt_inventory_search"/>
 		</layout_panel>
 		<layout_panel name="temp">
 			<button label="ＯＫ" label_selected="ＯＫ" name="btn_select"/>

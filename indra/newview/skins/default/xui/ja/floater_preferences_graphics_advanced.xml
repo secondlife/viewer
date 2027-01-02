@@ -1,29 +1,39 @@
 <?xml version="1.0" encoding="utf-8" standalone="yes"?>
-<floater name="prefs_graphics_advanced" title="グラフィック詳細設定">
+<floater title="高度なグラフィック設定" name="prefs_graphics_advanced">
 	<text name="GeneralText">
 		全般
 	</text>
 	<slider label="描画距離：" name="DrawDistance"/>
 	<text name="DrawDistanceMeterText2">
-		m
+		ｍ
 	</text>
 	<slider label="最大パーティクル数：" name="MaxParticleCount"/>
-	<slider label="ポストプロセス品質：" name="RenderPostProcess"/>
+	<slider label="グローの品質：" name="GlowResolution"/>
+	<text name="GlowResolutionText">低</text>
+	<slider label="ポストプロセスの品質：" name="RenderPostProcess"/>
 	<text name="PostProcessText">
 		低
 	</text>
-	<check_box label="垂直同期を有効化" name="vsync" tool_tip="フレームレートをモニターのリフレッシュレートに同期させ、スムーズなパフォーマンスを実現します。"/>
+	<slider label="近くの最大光源数：" name="MaxLights"/>
+	<text name="MaxTextureResolutionLabel">
+		最大ＬｏＤ解像度：
+	</text>
+	<combo_box tool_tip="「詳細レベル」テクスチャの最大解像度を指定します。" name="MaxTextureResolution">
+	</combo_box>
+	<check_box label="垂直同期を有効化" tool_tip="フレームレートをモニターのリフレッシュレートに同期させ、スムーズなパフォーマンスを実現します。" name="vsync"/>
 	<text name="AvatarText">
 		アバター
 	</text>
-	<slider tool_tip="複雑なアバターがどの時点でJellyDollとして描画されるかを制御します。" label="最大複雑度：" name="IndirectMaxComplexity"/>
-	<text name="IndirectMaxComplexityText">
-		0
+	<text name="AvatarComplexityModeLabel">
+		アバターの表示：
 	</text>
+	<combo_box name="AvatarComplexityMode">
+		<combo_box.item label="複雑度で制限" name="0"/>
+		<combo_box.item label="フレンドは常に表示" name="1"/>
+		<combo_box.item label="フレンドのみ表示" name="2"/>
+	</combo_box>
+	<slider label="最大複雑度：" tool_tip="複雑なアバターがどの時点でJellyDollとして描画されるかを制御します。" name="IndirectMaxComplexity"/>
 	<slider label="簡略化せずに描画する最大数：" name="IndirectMaxNonImpostors"/>
-	<text name="IndirectMaxNonImpostorsText">
-		0
-	</text>
 	<slider label="詳細：" name="AvatarMeshDetail"/>
 	<text name="AvatarMeshDetailText">
 		低
@@ -35,29 +45,29 @@
 	<text name="HardwareText">
 		ハードウェア
 	</text>
-	<slider label="テクスチャメモリ（㎆）：" name="GraphicsCardTextureMemory" tool_tip="テクスチャに割り当てるメモリの量を指定します。デフォルトはビデオカードの搭載メモリの値です。この値を減らすとパフォーマンスが向上する可能性がありますが、テクスチャがぼやける可能性があります。"/>
-	<slider label="フォグの距離比率：" name="fog"/>
-	<slider label="ガンマ：" name="gamma"/>
-	<text name="(brightness, lower is brighter)">
-		（０がデフォルトです。低い値ほど明るくなります。）
-	</text>
-	<check_box label="異方的フィルタリング（有効にすると速度が低下します）" name="ani"/>
-	<check_box control_name="RenderCompressTextures" label="テクスチャ圧縮の有効化 (再起動後に反映)" name="texture compression" tool_tip="ビデオメモリ内のテクスチャを圧縮し、色の品質をある程度犠牲にして、より高解像度のテクスチャを読み込むようにします。"/>
-	<check_box control_name="HiDPIディスプレイのサポートを有効にする（再起動後に反映）" name="高解像度の描画のためにOpenGLを有効にします。"/>
+	<check_box label="テクスチャ圧縮の有効化 (再起動後に反映)" tool_tip="ビデオメモリ内のテクスチャを圧縮し、色の品質をある程度犠牲にして、より高解像度のテクスチャを読み込むようにします。" name="texture compression" control_name="RenderCompressTextures"/>
+	<check_box label="ＨｉＤＰＩディスプレイのサポートを有効にする（再起動後に反映）" tool_tip="ＯｐｅｎＧＬの高解像描画を有効化します。" name="use HiDPI"/>
+	<text name="af strength label">異方性フィルタリング：</text>
+	<combo_box label="異方性フィルタリング" name="anisotropic_filter">
+		<combo_box.item label="無効" name="disabled"/>
+	</combo_box>
 	<text name="antialiasing label">
 		アンチエイリアス：
 	</text>
-	<combo_box label="アンチエイリアス" name="fsaa">
-		<combo_box.item label="無効" name="FSAADisabled" value="0"/>
-		<combo_box.item label="2x" name="2x" value="2"/>
-		<combo_box.item label="4x" name="4x" value="4"/>
-		<combo_box.item label="8x" name="8x" value="8"/>
-		<combo_box.item label="16x" name="16x" value="16"/>
+	<combo_box label="アンチエイリアシング" name="fsaa">
+		<combo_box.item label="無効" name="FSAADisabled"/>
+		<combo_box.item label="ＦＸＡＡ" name="FXAA"/>
+		<combo_box.item label="ＳＭＡＡ" name="SMAA"/>
 	</combo_box>
-	<text name="antialiasing restart">
-		（再起動後に反映）
+	<text name="antialiasing quality label">
+		アンチエイリアスの品質：
 	</text>
-	<view_border name="vert_border"/>
+	<combo_box label="アンチエイリアス" name="fsaa quality">
+		<combo_box.item label="低" name="Low"/>
+		<combo_box.item label="中" name="Medium"/>
+		<combo_box.item label="高" name="High"/>
+		<combo_box.item label="最高" name="Ultra"/>
+	</combo_box>
 	<text name="MeshText">
 		メッシュ
 	</text>
@@ -77,37 +87,16 @@
 	<text name="FlexibleMeshDetailText">
 		低
 	</text>
+	<text name="antialiasing restart">
+		（再起動後に反映）
+	</text>
 	<text name="ShadersText">
 		シェーダー
 	</text>
 	<check_box label="透明な水" name="TransparentWater"/>
-	<check_box label="バンプマッピングと光沢" name="BumpShiny"/>
-	<check_box label="ローカル光源" name="LocalLights"/>
-	<slider label="地形の詳細：" name="TerrainDetail"/>
-	<text name="TerrainDetailText">
-		低
-	</text>
-	<check_box label="アバターの衣類" name="AvatarCloth"/>
-	<text name="ReflectionsText">
-		水面の反射：
-	</text>
-	<combo_box name="Reflections">
-		<combo_box.item label="無し；不透明" name="0" value="-2"/>
-		<combo_box.item label="無し；透明" name="0" value="-1"/>
-		<combo_box.item label="最小限" name="0" value="0"/>
-		<combo_box.item label="地形と樹木" name="1" value="1"/>
-		<combo_box.item label="すべての静止オブジェクト" name="2" value="2"/>
-		<combo_box.item label="すべてのアバターとオブジェクト" name="3" value="3"/>
-		<combo_box.item label="すべて" name="4" value="4"/>
-	</combo_box>
-	<check_box label="大気（周囲）シェーダー" name="WindLightUseAtmosShaders"/>
-	<slider label="空：" name="SkyMeshDetail"/>
-	<text name="SkyMeshDetailText">
-		低
-	</text>
-	<check_box label="高度な光源モデル" name="UseLightShaders"/>
 	<check_box label="アンビエントオクルージョン" name="UseSSAO"/>
-	<check_box label="被写界深度（DoF）" name="UseDoF"/>
+	<check_box label="被写界深度（ＤｏＦ）" name="UseDoF"/>
+	<check_box label="ＨＤＲと放射" name="VintageMode"/>
 	<text name="RenderShadowDetailText">
 		影：
 	</text>
@@ -116,10 +105,58 @@
 		<combo_box.item label="太陽／月" name="1"/>
 		<combo_box.item label="太陽／月＋プロジェクタ" name="2"/>
 	</combo_box>
-	<view_border name="horiz_border"/>
+	<check_box label="スクリーンスペースリフレクション" name="ScreenSpaceReflections"/>
+	<text name="ReflectionDetailText">
+		反射の詳細：
+	</text>
+	<combo_box name="ReflectionDetail">
+		<combo_box.item label="静的のみ" name="0"/>
+		<combo_box.item label="静的＋動的" name="1"/>
+		<combo_box.item label="リアルタイム" name="2"/>
+	</combo_box>
+	<text name="ReflectionProbeText">
+		反射範囲：
+	</text>
+	<combo_box name="ReflectionLevel">
+		<combo_box.item label="なし" name="0"/>
+		<combo_box.item label="マニュアルのみ" name="1"/>
+		<combo_box.item label="マニュアル＋地形" name="2"/>
+		<combo_box.item label="全てのシーン" name="3"/>
+	</combo_box>
+	<text name="ReflectionProbeCount">
+		最大反射プローブ数：
+	</text>
+	<combo_box label="最大反射プローブ数：" name="ProbeCount">
+		<combo_box.item label="なし" name="1"/>
+		<combo_box.item label="低" name="32"/>
+		<combo_box.item label="中" name="64"/>
+		<combo_box.item label="高" name="128" />
+		<combo_box.item label="最高" name="256"/>
+	</combo_box>
+	<slider label="露光：" name="RenderExposure"/>
+	<check_box label="ミラー" name="Mirrors"/>
+	<text name="MirrorResolutionText">
+		ミラーの解像度：
+	</text>
+	<text name="HeroProbeUpdateText">
+		ミラーの更新頻度：
+	</text>
+	<combo_box name="HeroProbeUpdateRate">
+		<combo_box.item label="低" name="6"/>
+		<combo_box.item label="中" name="3"/>
+		<combo_box.item label="高" name="1"/>
+		<combo_box.item label="最高" name="0"/>
+	</combo_box>
+	<slider label="鮮明化：" name="RenderSharpness"/>
+	<text name="TonemapTypeText">
+		トーンマッパ：
+	</text>
+	<combo_box name="TonemapType">
+		<combo_box.item label="Khronosナチュラル" name="0"/>
+		<combo_box.item label="ＡＣＥＳ" name="1"/>
+	</combo_box>
+	<slider label="トーンマップ混合：" tool_tip="リニアカラーとトーンマップカラーの混合値を指定します。" name="TonemapMix"/>
 	<button label="推奨設定値にリセット" name="Defaults"/>
 	<button label="ＯＫ" label_selected="ＯＫ" name="OK"/>
 	<button label="キャンセル" label_selected="キャンセル" name="Cancel"/>
-	<check_box label="RenderAvatarMaxComplexity" name="RenderAvatarMaxComplexity"/>
-	<check_box label="RenderAvatarMaxNonImpostors" name="RenderAvatarMaxNonImpostors"/>
 </floater>

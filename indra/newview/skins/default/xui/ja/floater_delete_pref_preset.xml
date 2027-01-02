@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8" standalone="yes"?>
-<floater name="delete_pref_preset" title="プリセットの削除">
+<floater title="プリセットの削除" name="delete_pref_preset">
 	<string name="title_graphic">
 		グラフィックのプリセットを削除
 	</string>
@@ -9,7 +9,6 @@
 	<text name="Preset">
 		プリセットを選択
 	</text>
-	<combo_box name="preset_combo"/>
 	<button label="削除" name="delete"/>
 	<button label="キャンセル" name="cancel"/>
 </floater>

@@ -1,13 +1,10 @@
 <?xml version="1.0" encoding="utf-8" standalone="yes"?>
-<floater name="outgoing call" title="コール中">
-	<floater.string name="lifetime">
-		5
-	</floater.string>
+<floater title="コール中" name="outgoing call">
 	<floater.string name="localchat">
 		近くのボイスチャット
 	</floater.string>
 	<floater.string name="anonymous">
-		匿名ユーザー
+		匿名ユーザ
 	</floater.string>
 	<floater.string name="VoiceInviteP2P">
 		がコールしています。
@@ -16,10 +13,10 @@
 		が会話チャットで、ボイスチャットに参加しました。
 	</floater.string>
 	<text name="connecting">
-		[CALLEE_NAME]に接続中
+		[CALLEE_NAME]に接続しています。
 	</text>
 	<text name="calling">
-		[CALLEE_NAME]をコール中
+		[CALLEE_NAME]にコールしています。
 	</text>
 	<text name="noanswer">
 		繋がりませんでした。あとでもう一度お試しください。

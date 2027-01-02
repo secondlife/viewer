@@ -1,7 +1,4 @@
 <?xml version="1.0" encoding="utf-8" standalone="yes"?>
-<floater name="floater_marketplace_validation" title="マーケットプレイスのリストの監査">
+<floater title="マーケットプレイスの出品リストの監査" name="floater_marketplace_validation">
 	<button label="ＯＫ" label_selected="ＯＫ" name="OK"/>
-	<text_editor name="validation_text">
-		MARKETPLACE_VALIDATION_TEXT
-	</text_editor>
 </floater>

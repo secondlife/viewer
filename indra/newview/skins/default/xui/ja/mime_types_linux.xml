@@ -1,11 +1,5 @@
 <?xml version="1.0" encoding="utf-8" standalone="yes"?>
 <mimetypes name="default">
-	<defaultlabel>
-		（不明）
-	</defaultlabel>
-	<defaultwidget>
-		なし
-	</defaultwidget>
 	<widgetset name="web">
 		<label name="web_label">
 			Webコンテンツ
@@ -65,12 +59,12 @@
 	</scheme>
 	<mimetype name="blank">
 		<label name="blank_label">
-			─なし─
+			－なし－
 		</label>
 	</mimetype>
 	<mimetype name="none/none">
 		<label name="none/none_label">
-			─なし─
+			－なし－
 		</label>
 	</mimetype>
 	<mimetype name="audio/*">
@@ -105,7 +99,7 @@
 	</mimetype>
 	<mimetype name="application/pdf">
 		<label name="application/pdf_label">
-			PDFドキュメント
+			ＰＤＦドキュメント
 		</label>
 	</mimetype>
 	<mimetype name="application/postscript">
@@ -115,72 +109,67 @@
 	</mimetype>
 	<mimetype name="application/rtf">
 		<label name="application/rtf_label">
-			リッチテキスト（RTF）
+			リッチテキスト（ＲＴＦ）
 		</label>
 	</mimetype>
 	<mimetype name="application/smil">
 		<label name="application/smil_label">
-			同期マルチメディア統合言語（SMIL）
+			同期マルチメディア統合言語（ＳＭＩＬ）
 		</label>
 	</mimetype>
 	<mimetype name="application/xhtml+xml">
 		<label name="application/xhtml+xml_label">
-			Webページ（XHTML）
-		</label>
-	</mimetype>
-	<mimetype name="application/x-director">
-		<label name="application/x-director_label">
-			Macromedia Director
+			Webページ（ＸＨＴＭＬ）
 		</label>
 	</mimetype>
 	<mimetype name="audio/mid">
 		<label name="audio/mid_label">
-			オーディオ（MIDI）
+			オーディオ（ＭＩＤＩ）
 		</label>
 	</mimetype>
 	<mimetype name="audio/mpeg">
 		<label name="audio/mpeg_label">
-			オーディオ（MP3）
+			オーディオ（ＭＰ３）
 		</label>
 	</mimetype>
 	<mimetype name="audio/x-aiff">
 		<label name="audio/x-aiff_label">
-			オーディオ（AIFF）
+			オーディオ（ＡＩＦＦ）
 		</label>
 	</mimetype>
 	<mimetype name="audio/x-wav">
 		<label name="audio/x-wav_label">
-			オーディオ（WAV）
+			オーディオ（ＷＡＶ）
 		</label>
 	</mimetype>
 	<mimetype name="image/bmp">
 		<label name="image/bmp_label">
-			画像（BMP）
+			画像（ＢＭＰ）
 		</label>
 	</mimetype>
 	<mimetype name="image/gif">
 		<label name="image/gif_label">
-			画像（GIF）
+			画像（ＧＩＦ）
 		</label>
 	</mimetype>
 	<mimetype name="image/jpeg">
 		<label name="image/jpeg_label">
-			画像（JPEG）
+			画像（ＪＰＥＧ）
 		</label>
 	</mimetype>
 	<mimetype name="image/png">
 		<label name="image/png_label">
-			画像（PNG）
+			画像（ＰＮＧ）
 		</label>
 	</mimetype>
 	<mimetype name="image/svg+xml">
 		<label name="image/svg+xml_label">
-			画像（SVG）
+			画像（ＳＶＧ）
 		</label>
 	</mimetype>
 	<mimetype name="image/tiff">
 		<label name="image/tiff_label">
-			画像（TIFF）
+			画像（ＴＩＦＦ）
 		</label>
 	</mimetype>
 	<mimetype name="text/html">
@@ -193,19 +182,14 @@
 			テキスト
 		</label>
 	</mimetype>
-	<mimetype name="text/xml">
-		<label name="text/xml_label">
-			XML
-		</label>
-	</mimetype>
 	<mimetype name="video/mpeg">
 		<label name="video/mpeg_label">
-			ムービー（MPEG）
+			ムービー（ＭＰＥＧ）
 		</label>
 	</mimetype>
 	<mimetype name="video/mp4">
 		<label name="video/mp4_label">
-			ムービー（MP4）
+			ムービー（ＭＰ４）
 		</label>
 	</mimetype>
 	<mimetype name="video/quicktime">
@@ -215,17 +199,17 @@
 	</mimetype>
 	<mimetype name="video/x-ms-asf">
 		<label name="video/x-ms-asf_label">
-			ムービー（Windows Media ASF）
+			ムービー（Windows Media ＡＳＦ）
 		</label>
 	</mimetype>
 	<mimetype name="video/x-ms-wmv">
 		<label name="video/x-ms-wmv_label">
-			ムービー（Windows Media WMV）
+			ムービー（Windows Media ＷＭＶ）
 		</label>
 	</mimetype>
 	<mimetype name="video/x-msvideo">
 		<label name="video/x-msvideo_label">
-			ムービー（AVI）
+			ムービー（ＡＶＩ）
 		</label>
 	</mimetype>
 </mimetypes>

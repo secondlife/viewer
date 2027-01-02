@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8" standalone="yes"?>
-<floater name="whitelist_entry" title="ホワイトリストの入力">
+<floater title="ホワイトリストの入力" name="whitelist_entry">
 	<text name="media_label">
-		URLかURLパターンを入力して、許可するドメインをリストに追加します。
+		ＵＲＬかＵＲＬパターンを入力して、許可するドメインをリストに追加します。
 	</text>
-	<line_editor name="whitelist_entry" tool_tip="URLかURLパターンをホワイトリストに入力します。"/>
+	<line_editor tool_tip="ＵＲＬかＵＲＬパターンをホワイトリストに入力します。" name="whitelist_entry"/>
 	<button label="ＯＫ" name="ok_btn"/>
 	<button label="キャンセル" name="cancel_btn"/>
 </floater>

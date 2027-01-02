@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="utf-8" standalone="yes"?>
 <panel name="edit_hair_panel">
 	<panel name="avatar_hair_color_panel">
-		<texture_picker label="テクスチャ" name="Texture" tool_tip="クリックして画像を選択"/>
+		<texture_picker label="テクスチャ" tool_tip="クリックで画像を選択します。" name="Texture"/>
 	</panel>
 	<panel name="accordion_panel">
 		<accordion name="wearable_accordion">
-			<accordion_tab name="hair_color_tab" title="色"/>
-			<accordion_tab name="hair_style_tab" title="スタイル"/>
-			<accordion_tab name="hair_eyebrows_tab" title="眉毛"/>
-			<accordion_tab name="hair_facial_tab" title="フェイシャル"/>
+			<accordion_tab title="色" name="hair_color_tab"/>
+			<accordion_tab title="スタイル" name="hair_style_tab"/>
+			<accordion_tab title="眉毛" name="hair_eyebrows_tab"/>
+			<accordion_tab title="顔面" name="hair_facial_tab"/>
 		</accordion>
 	</panel>
 </panel>

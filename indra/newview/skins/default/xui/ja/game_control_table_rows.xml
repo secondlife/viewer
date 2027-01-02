@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<contents>
+	<rows name="avatar_actions">
+		<columns label="アバターの動き" name="action"/>
+	</rows>
+	<rows name="push">
+		<columns name="action" value="前進／後退"/>
+	</rows>
+	<rows name="slide">
+		<columns name="action" value="平行移動"/>
+	</rows>
+	<rows name="jump">
+		<columns name="action" value="ジャンプ／上昇"/>
+	</rows>
+	<rows name="crouch">
+		<columns name="action" value="しゃがむ／下降"/>
+	</rows>
+	<rows name="turn">
+		<columns name="action" value="旋回"/>
+	</rows>
+	<rows name="look">
+		<columns name="action" value="上下を見る"/>
+	</rows>
+	<rows name="stop">
+		<columns name="action" value="停止"/>
+	</rows>
+	<rows name="toggle_run">
+		<columns name="action" value="走る"/>
+	</rows>
+	<rows name="toggle_fly">
+		<columns name="action" value="飛ぶ"/>
+	</rows>
+	<rows name="toggle_flycam">
+		<columns name="action" value="フライカム"/>
+	</rows>
+</contents>

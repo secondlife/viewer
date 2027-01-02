@@ -1,12 +1,11 @@
 <?xml version="1.0" encoding="utf-8" standalone="yes"?>
 <panel label="チャット" name="chat">
-	<check_box initial_value="true" label="近隣チャットでジェスチャーを自動補完する" name="auto_complete_gestures"/>
+	<check_box initial_value="true" label="近くのチャットでジェスチャーを自動補完する" name="auto_complete_gestures"/>
 	<panel name="general_chat_settings">
 		<check_box initial_value="true" label="チャット中にタイピング動作のアニメーションを再生" name="play_typing_animation"/>
-		<check_box label="オフライン時に受け取ったＩＭはメールで受信する" name="send_im_to_email"/>
-		<check_box label="フレンドとグループ以外からのコールとIMは受信しない" name="voice_call_friends_only_check"/>
+		<check_box label="自分にコールやＩＭができるのはフレンドとグループのみに限定する" name="voice_call_friends_only_check"/>
 		<text name="email_settings">
-			[https://accounts.secondlife.com/change_email?lang=ja オフライン時のIMのメール送信先の設定]
+			[https://accounts.secondlife.com/change_email?lang=ja オフライン時のＩＭのメール送信先の設定]
 		</text>
 		<text name="font_size">
 			フォントサイズ：
@@ -20,67 +19,67 @@
 	</panel>
 	<panel name="im_notification_settings">
 		<text name="friend_ims">
-			フレンドからのIM：
+			フレンドからのＩＭ：
 		</text>
 		<combo_box name="FriendIMOptions">
-			<item label="開いている会話ウィンドウ" name="OpenConversationsWindow" value="openconversations"/>
-			<item label="メッセージをポップアップ表示" name="PopUpMessage" value="トースト"/>
-			<item label="フラッシュ ツールバー ボタン" name="FlashToolbarButton" value="フラッシュ"/>
-			<item label="動作なし" name="NoAction" value="noaction"/>
+			<item label="会話ウィンドウを開く" name="OpenConversationsWindow" value="openconversations"/>
+			<item label="メッセージをポップアップ表示" name="PopUpMessage" value="toast"/>
+			<item label="ツールバーのボタンを点滅" name="FlashToolbarButton" value="flash"/>
+			<item label="何もしない" name="NoAction" value="noaction"/>
 		</combo_box>
 		<check_box label="サウンドを再生" name="play_sound_friend_im"/>
 		<text name="non_friend_ims">
-			フレンド以外からのIM：
+			フレンド以外からのＩＭ：
 		</text>
 		<combo_box name="NonFriendIMOptions">
-			<item label="開いている会話ウィンドウ" name="OpenConversationsWindow" value="openconversations"/>
-			<item label="メッセージをポップアップ表示" name="PopUpMessage" value="トースト"/>
-			<item label="フラッシュ ツールバー ボタン" name="FlashToolbarButton" value="フラッシュ"/>
-			<item label="動作なし" name="NoAction" value="noaction"/>
+			<item label="会話ウィンドウを開く" name="OpenConversationsWindow" value="openconversations"/>
+			<item label="メッセージをポップアップ表示" name="PopUpMessage" value="toast"/>
+			<item label="ツールバーのボタンを点滅" name="FlashToolbarButton" value="flash"/>
+			<item label="何もしない" name="NoAction" value="noaction"/>
 		</combo_box>
 		<check_box label="サウンドを再生" name="play_sound_non_friend_im"/>
 		<text name="conference_ims">
-			会議IM：
+			会議ＩＭ：
 		</text>
 		<combo_box name="ConferenceIMOptions">
-			<item label="開いている会話ウィンドウ" name="OpenConversationsWindow" value="openconversations"/>
-			<item label="メッセージをポップアップ表示" name="PopUpMessage" value="トースト"/>
-			<item label="フラッシュ ツールバー ボタン" name="FlashToolbarButton" value="フラッシュ"/>
-			<item label="動作なし" name="NoAction" value="noaction"/>
+			<item label="会話ウィンドウを開く" name="OpenConversationsWindow" value="openconversations"/>
+			<item label="メッセージをポップアップ表示" name="PopUpMessage" value="toast"/>
+			<item label="ツールバーのボタンを点滅" name="FlashToolbarButton" value="flash"/>
+			<item label="何もしない" name="NoAction" value="noaction"/>
 		</combo_box>
 		<check_box label="サウンドを再生" name="play_sound_conference_im"/>
 		<text name="group_chat">
 			グループチャット：
 		</text>
 		<combo_box name="GroupChatOptions">
-			<item label="開いている会話ウィンドウ" name="OpenConversationsWindow" value="openconversations"/>
-			<item label="メッセージをポップアップ表示" name="PopUpMessage" value="トースト"/>
-			<item label="フラッシュ ツールバー ボタン" name="FlashToolbarButton" value="フラッシュ"/>
-			<item label="動作なし" name="NoAction" value="noaction"/>
+			<item label="会話ウィンドウを開く" name="OpenConversationsWindow" value="openconversations"/>
+			<item label="メッセージをポップアップ表示" name="PopUpMessage" value="toast"/>
+			<item label="ツールバーのボタンを点滅" name="FlashToolbarButton" value="flash"/>
+			<item label="何もしない" name="NoAction" value="noaction"/>
 		</combo_box>
 		<check_box label="サウンドを再生" name="play_sound_group_chat_im"/>
 		<text name="nearby_chat">
-			近隣チャット：
+			近くのチャット：
 		</text>
 		<combo_box name="NearbyChatOptions">
-			<item label="開いている会話ウィンドウ" name="OpenConversationsWindow" value="openconversations"/>
-			<item label="メッセージをポップアップ表示" name="PopUpMessage" value="トースト"/>
-			<item label="フラッシュ ツールバー ボタン" name="FlashToolBarButton" value="フラッシュ"/>
-			<item label="動作なし" name="NoAction" value="noaction"/>
+			<item label="会話ウィンドウを開く" name="OpenConversationsWindow" value="openconversations"/>
+			<item label="メッセージをポップアップ表示" name="PopUpMessage" value="toast"/>
+			<item label="ツールバーのボタンを点滅" name="FlashToolBarButton" value="flash"/>
+			<item label="何もしない" name="NoAction" value="noaction"/>
 		</combo_box>
 		<check_box label="サウンドを再生" name="play_sound_nearby_chat_im"/>
 		<text name="object_ims">
-			オブジェクトによるIM：
+			オブジェクトからのＩＭ：
 		</text>
 		<combo_box name="ObjectIMOptions">
-			<item label="開いている会話ウィンドウ" name="OpenConversationsWindow" value="openconversations"/>
-			<item label="メッセージをポップアップ表示" name="PopUpMessage" value="トースト"/>
-			<item label="フラッシュ ツールバー ボタン" name="FlashToolBarButton" value="フラッシュ"/>
-			<item label="動作なし" name="NoAction" value="noaction"/>
+			<item label="会話ウィンドウを開く" name="OpenConversationsWindow" value="openconversations"/>
+			<item label="メッセージをポップアップ表示" name="PopUpMessage" value="toast"/>
+			<item label="ツールバーのボタンを点滅" name="FlashToolBarButton" value="flash"/>
+			<item label="何もしない" name="NoAction" value="noaction"/>
 		</combo_box>
 		<check_box label="サウンドを再生" name="play_sound_object_im"/>
 		<text name="notifications_alert">
-			一時的にすべての通知を停止するには、「コミュニケーション」＞「着信拒否」を使用します。
+			一時的にすべての通知を停止するには、「コミュニケーション」＞「取り込み中」を使用します。
 		</text>
 	</panel>
 	<panel name="play_sound_settings">
@@ -88,27 +87,28 @@
 			サウンドを再生：
 		</text>
 		<check_box label="新しい会話" name="new_conversation"/>
-		<check_box label="受信音声コール" name="incoming_voice_call"/>
-		<check_box label="テレポートを送る" name="teleport_offer"/>
-		<check_box label="インベントリを送る" name="inventory_offer"/>
+		<check_box label="ボイスコールの着信" name="incoming_voice_call"/>
+		<check_box label="テレポートのオファー" name="teleport_offer"/>
+		<check_box label="インベントリを受け取った" name="inventory_offer"/>
+		<check_box name="chat_mention" label="メンション"/>
 	</panel>
 	<panel name="log_settings">
 		<text name="logging_label">
 			保存：
 		</text>
 		<combo_box name="conversation_log_combo">
-			<item label="ログとテキストチャット" name="log_and_transcripts" value="2"/>
+			<item label="ログと会話履歴" name="log_and_transcripts" value="2"/>
 			<item label="ログのみ" name="log_only" value="1"/>
-			<item label="ログかテキストチャットなし" name="no_log_or_transcript" value="0"/>
+			<item label="ログや会話履歴なし" name="no_log_or_transcript" value="0"/>
 		</combo_box>
-		<button label="ログを消去…" name="clear_log"/>
-		<button label="テキストチャットを削除…" name="delete_transcripts"/>
+		<button label="ログをクリア…" name="clear_log"/>
+		<button label="会話履歴を削除…" name="delete_transcripts"/>
 		<text name="log_location_label">
 			場所：
 		</text>
 		<button label="参照…" label_selected="参照" name="log_path_button"/>
 	</panel>
-	<button label="他の言語…" name="ok_btn"/>
+	<button label="翻訳…" name="ok_btn"/>
 	<button label="自動置換…" name="autoreplace_showgui"/>
 	<button label="スペルチェック…" name="spellcheck_showgui"/>
 </panel>

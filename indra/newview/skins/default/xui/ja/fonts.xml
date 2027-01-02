@@ -4,9 +4,9 @@
 		<file>
 			NotoSansCJKjp-SemiBold.otf
 		</file>
-        <file load_collection="true" font_weight="400">InterVariableFont.ttf</file>
+		<file>InterVariableFont.ttf</file>
 		<os name="Windows">
-			<file load_collection="true">
+			<file>
 				YuGothM.ttc
 			</file>
 			<file>
@@ -27,14 +27,11 @@
 			<file>
 				msyh.ttc
 			</file>
-			<file load_collection="true">
+			<file>
 				Cambria.ttc
 			</file>
 			<file>
 				malgun.ttf
-			</file>
-			<file>
-				micross.ttf
 			</file>
 		</os>
 		<os name="Mac">
@@ -46,6 +43,9 @@
 			</file>
 			<file>
 				ヒラギノ角ゴ Pro W3.otf
+			</file>
+			<file>
+				ヒラギノ角ゴ ProN W3.otf
 			</file>
 			<file>
 				ヒラギノ角ゴ ProN W3.otf
@@ -71,30 +71,21 @@
 			<file>
 				STIXGeneral.otf
 			</file>
-			<file>
-				Thonburi.ttc
-			</file>
 		</os>
 	</font>
 	<font name="SansSerifBold" comment="Name of bold sans-serif font">
 		<file>
 			NotoSansCJKjp-Bold.otf
 		</file>
-        <file load_collection="true" font_weight="700" flags="bold">InterVariableFont.ttf</file>
+		<file>InterVariableFont.ttf</file>
 		<os name="Windows">
-			<file load_collection="true">
-				YuGothB.ttc
-			</file>
 			<file>
-				arialbd.ttf
+				YuGothB.ttc
 			</file>
 		</os>
 		<os name="Mac">
 			<file>
 				YuGothic-Bold.otf
-			</file>
-			<file>
-				Helvetica.dfont
 			</file>
 		</os>
 	</font>
@@ -102,111 +93,33 @@
 		<file>
 			NotoSansCJKjp-SemiBold.otf
 		</file>
-        <file load_collection="true" font_weight="400">InterVariableFont.ttf</file>
-		<os name="Windows">
-			<file>
-				arial.ttf
-			</file>
-		</os>
-		<os name="Mac">
-			<file>
-				Helvetica.dfont
-			</file>
-		</os>
+		<file>InterVariableFont.ttf</file>
 	</font>
 	<font name="SansSerif" comment="Name of bold sans-serif font" font_style="BOLD">
-        <file load_collection="true" font_weight="700" flags="bold">InterVariableFont.ttf</file>
+		<file load_collection="true" font_weight="700" flags="bold">InterVariableFont.ttf</file>
 	</font>
 	<font name="SansSerif" comment="Name of italic sans-serif font" font_style="ITALIC">
-        <file load_collection="true" font_weight="400">InterItalicVariableFont.ttf</file>
+		<file load_collection="true" font_weight="400">InterItalicVariableFont.ttf</file>
 	</font>
 	<font name="SansSerif" comment="Name of bold italic sans-serif font" font_style="BOLD|ITALIC">
-        <file load_collection="true" flags="bold" font_weight="700">InterItalicVariableFont.ttf</file>
+		<file load_collection="true" flags="bold" font_weight="700">InterItalicVariableFont.ttf</file>
 	</font>
 	<font name="Monospace" comment="Name of monospace font">
 		<file>
 			NotoSansMonoCJKjp-Regular.otf
 		</file>
-		<file>
-			DejaVuSansMono.ttf
-		</file>
 	</font>
-	<font name="DejaVu" comment="Name of DejaVu font">
-        <file>DejaVuSans.ttf</file>
-	</font>
-	<font name="DejaVu" comment="Name of DejaVu font (bold)" font_style="BOLD">
-        <file>
-            DejaVuSans-Bold.ttf
-        </file>
-	</font>
-	<font name="DejaVu" comment="Name of DejaVu font (italic)" font_style="ITALIC">
-        <file>
-            DejaVuSans-Oblique.ttf
-        </file>
-	</font>
-	<font name="DejaVu" comment="Name of DejaVu font (bold italic)" font_style="BOLD|ITALIC">
-        <file>
-            DejaVuSans-BoldOblique.ttf
-        </file>
-	</font>
-	<font name="Helvetica" comment="Name of Helvetica font">
-        <file load_collection="true" font_weight="400">InterVariableFont.ttf</file>
-		<os name="Windows">
-			<file>
-				arial.ttf
-			</file>
-		</os>
-		<os name="Mac">
-			<file>
-				arial.ttf
-			</file>
-		</os>
-	</font>
+	<font name="DejaVu" comment="Name of DejaVu font"/>
+	<font name="DejaVu" comment="Name of DejaVu font (bold)" font_style="BOLD"/>
+	<font name="DejaVu" comment="Name of DejaVu font (italic)" font_style="ITALIC"/>
+	<font name="DejaVu" comment="Name of DejaVu font (bold italic)" font_style="BOLD|ITALIC"/>
+	<font name="Helvetica" comment="Name of Helvetica font"/>
 	<font name="Helvetica" comment="Name of Helvetica font (bold)" font_style="BOLD">
-        <file load_collection="true" font_weight="700" flags="bold">InterVariableFont.ttf</file>
-		<os name="Windows">
-			<file>
-				arialbd.ttf
-			</file>
-		</os>
-		<os name="Mac">
-			<file>
-				arialbd.ttf
-			</file>
-		</os>
+		<file font_weight="700" flags="bold">InterVariableFont.ttf</file>
 	</font>
-	<font name="Helvetica" comment="Name of Helvetica font (italic)" font_style="ITALIC">
-        <file load_collection="true" font_weight="400">InterItalicVariableFont.ttf</file>
-		<os name="Windows">
-			<file>
-				ariali.ttf
-			</file>
-		</os>
-		<os name="Mac">
-			<file>
-				ariali.ttf
-			</file>
-		</os>
-	</font>
-	<font name="Helvetica" comment="Name of Helvetica font (bold italic)" font_style="BOLD|ITALIC">
-        <file load_collection="true" flags="bold" font_weight="700">InterItalicVariableFont.ttf</file>
-		<os name="Windows">
-			<file>
-				arialbi.ttf
-			</file>
-		</os>
-		<os name="Mac">
-			<file>
-				arialbi.ttf
-			</file>
-		</os>
-	</font>
-	<font name="OverrideTest" comment="Name of font to test overriding">
-		<file>
-			times.ttf
-		</file>
-        <file font_weight="400">InterVariableFont.ttf</file>
-	</font>
+	<font name="Helvetica" comment="Name of Helvetica font (italic)" font_style="ITALIC"/>
+	<font name="Helvetica" comment="Name of Helvetica font (bold italic)" font_style="BOLD|ITALIC"/>
+	<font name="OverrideTest" comment="Name of font to test overriding"/>
 	<font_size name="Monospace" comment="Size for monospaced font (points, or 1/72 of an inch)" size="8.0"/>
 	<font_size name="Huge" comment="Size of huge font (points, or 1/72 of an inch)" size="16.0"/>
 	<font_size name="Large" comment="Size of large font (points, or 1/72 of an inch)" size="11"/>
